@@ -127,7 +127,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.72.0" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.72.1-test1" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -530,7 +530,16 @@ func cspHost(host string) string {
 func secHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		if strings.HasPrefix(r.URL.Path, "/webcraft/") { // Webcraft-Apps: eigene Skripte/WebAssembly, die CSP der Oberflaeche wuerde sie sperren
+		if strings.HasPrefix(r.URL.Path, "/webcraft/") { // Webcraft-Apps: eigene Skripte/WebAssembly, die volle CSP der Oberflaeche wuerde sie sperren
+			// F-23 (AUDIT-0.72.0.md): /webcraft/ ist unauthenticated und war bis
+			// hierher komplett ohne Frame-Schutz -- jede fremde Seite konnte die
+			// Editoren in ein Clickjacking-Overlay einbetten. X-Frame-Options/
+			// frame-ancestors schraenken nur das Einbetten ein (wer darf diese
+			// Seite framen), nicht script-src/wasm-unsafe-eval o.ae. -- bricht
+			// also nichts am WASM-Laden der Apps selbst. cs-team bettet die Apps
+			// nur vom eigenen Origin aus ein (SAMEORIGIN/'self').
+			h.Set("X-Frame-Options", "SAMEORIGIN")
+			h.Set("Content-Security-Policy", "frame-ancestors 'self'")
 			h.Set("X-Content-Type-Options", "nosniff")
 			h.Set("Referrer-Policy", "no-referrer")
 			if r.TLS != nil {

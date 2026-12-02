@@ -988,7 +988,12 @@ func TestCalendarScopes(t *testing.T) {
 		t.Fatalf("fred list: %s", fl)
 	}
 
-	ev := `{"summary":"Termin","start":"2026-11-01T10:00:00Z"}`
+	// F-24 (AUDIT-0.72.0.md): ein fest verdrahtetes Datum wandert aus dem
+	// Standardfenster der Terminliste (cal/events.go: defPast = 31 Tage), wenn
+	// genug Zeit vergangen ist -- genau diese Bugklasse hat schon einmal
+	// TestCalendarAPI rot gemacht (0.69.1/0.69.2). Relativ zu time.Now() bleibt
+	// der Termin dauerhaft innerhalb des Fensters.
+	ev := fmt.Sprintf(`{"summary":"Termin","start":%q}`, time.Now().UTC().Add(-48*time.Hour).Format("2006-01-02T15:04:05Z"))
 	// global: nur Admin schreibt; alle lesen
 	if c, _ := do("lisa", "lisalisa1", "POST", "/api/cal/_global~feiertage/events", ev); c != 403 {
 		t.Fatalf("lisa write global: %d", c)
