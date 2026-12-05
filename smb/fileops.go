@@ -118,6 +118,9 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 		}
 		return statusSuccess
 	case 10: // FileRenameInformation (SMB2-Form, MS-FSCC 2.4.37.2)
+		if !of.may(RightDelete) { // wie NTFS: Umbenennen braucht DELETE am Objekt (access.go)
+			return statusAccessDenied
+		}
 		if len(data) < 20 {
 			return statusInvalidInfo
 		}
@@ -182,6 +185,9 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 		}
 		return statusSuccess
 	case 13, 64: // FileDispositionInformation / FileDispositionInformationEx
+		if !of.may(RightDelete) {
+			return statusAccessDenied
+		}
 		if len(data) < 1 {
 			return statusInvalidInfo
 		}
@@ -203,6 +209,9 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 		c.mu.Unlock()
 		return statusSuccess
 	case 19, 20: // FileAllocationInformation / FileEndOfFileInformation
+		if !of.may(RightWrite) {
+			return statusAccessDenied
+		}
 		if len(data) < 8 || of.f == nil {
 			return statusInvalidInfo
 		}

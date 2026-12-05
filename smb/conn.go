@@ -50,6 +50,9 @@ type openFile struct {
 	deleteOnClose bool        // FILE_DELETE_ON_CLOSE bzw. SetInfo Disposition (fileops.go): beim Close loeschen
 	written       atomic.Bool // mindestens ein Write: beim Close ChangeNotify ausloesen (notify.go)
 
+	granted    Rights // beim Create gewaehrte Rechte (access.go), nur wirksam mit aclChecked
+	aclChecked bool
+
 	isPipe bool       // \PIPE\lsarpc (2026-12-05, Schritt 4 - IPC$-Baum, siehe handleCreate/handleRead/handleWrite)
 	pipe   *pipeState // nil ausser bei isPipe (lsarpc.go)
 }
@@ -388,7 +391,8 @@ func (c *conn) treeOf(treeID uint32) (*tree, bool) {
 // --- Create ---
 
 func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
-	if _, ok := c.authed(h.sessionID); !ok {
+	sess, ok := c.authed(h.sessionID)
+	if !ok {
 		return fail(cmdCreate, statusAccessDenied, h)
 	}
 	t, ok := c.treeOf(h.treeID)
@@ -428,7 +432,15 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	if req.delOnClose && req.name == "" {
 		return fail(cmdCreate, statusCannotDelete, h) // Freigabewurzel nie loeschen
 	}
-	of := &openFile{path: p, relPath: req.name, isDir: req.wantDir || (exists && fi.IsDir()), deleteOnClose: req.delOnClose}
+	granted, checked, st := c.createAccess(sess, req, p, fi, exists)
+	if st != statusSuccess {
+		if trace {
+			log.Printf("smb trace: create %q access 0x%08x disp %d -> ACL verweigert", req.name, req.access, req.disposition)
+		}
+		return fail(cmdCreate, st, h)
+	}
+	of := &openFile{path: p, relPath: req.name, isDir: req.wantDir || (exists && fi.IsDir()), deleteOnClose: req.delOnClose,
+		granted: granted, aclChecked: checked}
 	var size int64
 	if of.isDir {
 		if !exists {
@@ -592,6 +604,9 @@ func (c *conn) handleRead(msg []byte, h parsedHeader) []byte {
 	if !ok {
 		return fail(cmdRead, statusInvalidHandle, h)
 	}
+	if !of.may(RightRead) {
+		return fail(cmdRead, statusAccessDenied, h)
+	}
 	if of.isPipe {
 		if len(of.pipe.out) == 0 {
 			return fail(cmdRead, statusObjectNameNotFound, h) // STATUS_END_OF_FILE waere praeziser, siehe Kommentar unten
@@ -642,6 +657,9 @@ func (c *conn) handleWrite(msg []byte, h parsedHeader) []byte {
 	if !ok {
 		return fail(cmdWrite, statusInvalidHandle, h)
 	}
+	if !of.may(RightWrite) {
+		return fail(cmdWrite, statusAccessDenied, h)
+	}
 	if of.isPipe {
 		sess, ok := c.authed(h.sessionID)
 		if !ok {
@@ -677,6 +695,9 @@ func (c *conn) handleQueryDirectory(msg []byte, h parsedHeader) []byte {
 	of, ok := c.openOf(req.fileID)
 	if !ok || !of.isDir {
 		return fail(cmdQueryDirectory, statusInvalidHandle, h)
+	}
+	if !of.may(RightRead) {
+		return fail(cmdQueryDirectory, statusAccessDenied, h)
 	}
 	if !dirClassOK(req.class) {
 		return fail(cmdQueryDirectory, statusInvalidInfo, h)

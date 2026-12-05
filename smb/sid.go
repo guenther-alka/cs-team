@@ -108,10 +108,13 @@ func (c *conn) userToken(ctx context.Context, name string) (userSID string, grou
 	if err != nil {
 		return "", nil, false
 	}
-	groupSIDs = make([]string, len(gids))
+	groupSIDs = make([]string, len(gids), len(gids)+1)
 	for i, g := range gids {
 		groupSIDs[i] = GroupSID(domainSID, g)
 	}
+	// Jeder (S-1-1-0) gehoert zu jedem Token (0.76.9) - sonst greifen "Jeder"-Eintraege nie, weder
+	// Allow noch Deny. Am Ende, damit groupSIDs[0] (Ersatz-Gruppe, aclOf) die erste echte Gruppe bleibt.
+	groupSIDs = append(groupSIDs, everyoneSID)
 	return UserSID(domainSID, uid), groupSIDs, true
 }
 
