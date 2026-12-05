@@ -23,7 +23,7 @@ func fail_(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrSysAdmin), errors.Is(err, ErrSysOnly):
 		code = http.StatusForbidden
-	case errors.Is(err, ErrGuest), errors.Is(err, ErrSysName):
+	case errors.Is(err, ErrGuest), errors.Is(err, ErrSysName), errors.Is(err, ErrSMBGuest):
 		code = http.StatusBadRequest
 	case errors.Is(err, ErrExists), errors.Is(err, ErrCalUsed), errors.Is(err, ErrShortTaken):
 		code = http.StatusConflict
@@ -149,18 +149,19 @@ func (a *Auth) Routes(mux *http.ServeMux) {
 			Groups   []string `json:"groups,omitempty"`
 			Mail     string   `json:"mail,omitempty"`
 			Chat     string   `json:"chat,omitempty"`
-			ChatSet  bool     `json:"chatSet,omitempty"` // Webhook-Adresse vorhanden (die Adresse selbst nur für den Besitzer und globale Admins, S-09)
-			Sys      bool     `json:"sys,omitempty"`     // Sysadmin-Konto (geschützt)
-			TOTP     bool     `json:"totp,omitempty"`    // Zwei-Faktor-Anmeldung eingerichtet (nur Admin und Besitzer, 0.60)
-			Guest    bool     `json:"guest,omitempty"`   // Gast-Konto (guest.go)
-			Expires  string   `json:"expires,omitempty"` // Gast: letzter gueltiger Tag
-			OIDC     string   `json:"oidc,omitempty"`    // Anbieter, mit dem das Konto verknüpft ist
-			AdminOf  []string `json:"adminOf,omitempty"` // Gruppen, die das Konto als Gruppen-Admin verwaltet
-			PW       string   `json:"pw,omitempty"`      // Anmeldeart: local | oidc | init (Initialpasswort offen) | none (initpw.go)
-			Seen     string   `json:"seen,omitempty"`    // zuletzt gesehen (RFC 3339, seen.go)
-			Uid      int      `json:"uid,omitempty"`     // feste numerische Kennung (ids.go)
-			Mail2    string   `json:"mail2,omitempty"`   // alternative E-Mail-Adresse (0.71)
-			Realm    string   `json:"realm,omitempty"`   // Spiegelkonto: Verzeichnis, das die Anmeldung bestaetigt (Merkmal, 0.72)
+			ChatSet  bool     `json:"chatSet,omitempty"`  // Webhook-Adresse vorhanden (die Adresse selbst nur für den Besitzer und globale Admins, S-09)
+			Sys      bool     `json:"sys,omitempty"`      // Sysadmin-Konto (geschützt)
+			TOTP     bool     `json:"totp,omitempty"`     // Zwei-Faktor-Anmeldung eingerichtet (nur Admin und Besitzer, 0.60)
+			Guest    bool     `json:"guest,omitempty"`    // Gast-Konto (guest.go)
+			Expires  string   `json:"expires,omitempty"`  // Gast: letzter gueltiger Tag
+			OIDC     string   `json:"oidc,omitempty"`     // Anbieter, mit dem das Konto verknüpft ist
+			AdminOf  []string `json:"adminOf,omitempty"`  // Gruppen, die das Konto als Gruppen-Admin verwaltet
+			PW       string   `json:"pw,omitempty"`       // Anmeldeart: local | oidc | init (Initialpasswort offen) | none (initpw.go)
+			Seen     string   `json:"seen,omitempty"`     // zuletzt gesehen (RFC 3339, seen.go)
+			Uid      int      `json:"uid,omitempty"`      // feste numerische Kennung (ids.go)
+			Mail2    string   `json:"mail2,omitempty"`    // alternative E-Mail-Adresse (0.71)
+			Realm    string   `json:"realm,omitempty"`    // Spiegelkonto: Verzeichnis, das die Anmeldung bestaetigt (Merkmal, 0.72)
+			SMBGuest bool     `json:"smbGuest,omitempty"` // SMB-Gastkonto "guest" (smbguest.go, 0.77.8)
 		}
 		dirRealm := func(u Account) string {
 			if u.Source == "dir" {
@@ -185,7 +186,7 @@ func (a *Auth) Routes(mux *http.ServeMux) {
 		for n, u := range a.users {
 			switch {
 			case isAdm:
-				out = append(out, row{n, u.Admin, u.Disabled, u.Created, effGroups(u), u.Mail, u.Chat, u.Chat != "", u.Sys, u.TOTP != "", u.Guest, u.Expires, linkProv(u), gadm[n], pwState(u), a.seenOf(n, u), u.Uid, u.Mail2, dirRealm(u)})
+				out = append(out, row{n, u.Admin, u.Disabled, u.Created, effGroups(u), u.Mail, u.Chat, u.Chat != "", u.Sys, u.TOTP != "", u.Guest, u.Expires, linkProv(u), gadm[n], pwState(u), a.seenOf(n, u), u.Uid, u.Mail2, dirRealm(u), u.SMBGuest})
 			case n == me:
 				out = append(out, row{Name: n, Uid: u.Uid, Disabled: u.Disabled, Groups: effGroups(u), Mail: u.Mail, Mail2: u.Mail2, Chat: u.Chat, ChatSet: u.Chat != "", TOTP: u.TOTP != "", Guest: u.Guest, Expires: u.Expires, OIDC: linkProv(u), PW: pwState(u), Seen: a.seenOf(n, u), AdminOf: gadm[n], Realm: dirRealm(u)})
 			case len(ao) > 0 && !u.Admin && shares(effGroups(u), ao):
@@ -257,7 +258,10 @@ func (a *Auth) Routes(mux *http.ServeMux) {
 
 	// Passwort setzen: globaler Admin (jeder) oder Gruppen-Admin (Mitglieder seiner Gruppen, keine Admins)
 	mux.Handle("POST /api/users/{name}/password", usr(func(w http.ResponseWriter, r *http.Request) {
-		var in struct{ Password string }
+		var in struct {
+			Password string
+			Must     *bool // 0.77.8: "muss beim ersten Login aendern" (fehlt = ja, wie bisher)
+		}
 		if !body(w, r, &in) {
 			return
 		}
@@ -273,7 +277,7 @@ func (a *Auth) Routes(mux *http.ServeMux) {
 			fail_(w, ErrSysAdmin)
 			return
 		}
-		if err := a.ResetPassword(r.Context(), r.PathValue("name"), in.Password); err != nil {
+		if err := a.ResetPassword(r.Context(), r.PathValue("name"), in.Password, in.Must == nil || *in.Must); err != nil {
 			fail_(w, err)
 		}
 	}))

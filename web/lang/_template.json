@@ -1,4 +1,8 @@
 {
+ "deaktiviert": "deaktiviert",
+ "Benutzer muss das Passwort beim ersten Login ändern": "Benutzer muss das Passwort beim ersten Login ändern",
+ "SMB-Gast": "SMB-Gast",
+ "Nur für SMB-Freigaben im Modus Gast. Passwort immer „guest“ (nicht änderbar), keine Gruppen, keine Anmeldung an cs-team. Nicht löschbar.": "Nur für SMB-Freigaben im Modus Gast. Passwort immer „guest“ (nicht änderbar), keine Gruppen, keine Anmeldung an cs-team. Nicht löschbar.",
  "Alternative E-Mail-Adresse": "Alternative E-Mail-Adresse",
  "Mails gehen immer an beide Adressen (Redundanz, falls ein Mailserver ausfällt).": "Mails gehen immer an beide Adressen (Redundanz, falls ein Mailserver ausfällt).",
  "Zweiter Mailserver": "Zweiter Mailserver",

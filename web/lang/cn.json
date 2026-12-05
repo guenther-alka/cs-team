@@ -1,4 +1,8 @@
 {
+ "deaktiviert": "已停用",
+ "Benutzer muss das Passwort beim ersten Login ändern": "用户首次登录时必须更改密码",
+ "SMB-Gast": "SMB 访客",
+ "Nur für SMB-Freigaben im Modus Gast. Passwort immer „guest“ (nicht änderbar), keine Gruppen, keine Anmeldung an cs-team. Nicht löschbar.": "仅用于访客模式的 SMB 共享。密码始终为“guest”(不可更改),无组,不能登录 cs-team。不可删除。",
  "Alternative E-Mail-Adresse": "备用电子邮件地址",
  "Mails gehen immer an beide Adressen (Redundanz, falls ein Mailserver ausfällt).": "邮件始终发送到两个地址（邮件服务器故障时的冗余）。",
  "Zweiter Mailserver": "第二邮件服务器",

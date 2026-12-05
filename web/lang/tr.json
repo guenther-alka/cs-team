@@ -1,4 +1,8 @@
 {
+ "deaktiviert": "devre dışı",
+ "Benutzer muss das Passwort beim ersten Login ändern": "Kullanıcı ilk girişte parolayı değiştirmeli",
+ "SMB-Gast": "SMB misafiri",
+ "Nur für SMB-Freigaben im Modus Gast. Passwort immer „guest“ (nicht änderbar), keine Gruppen, keine Anmeldung an cs-team. Nicht löschbar.": "Yalnızca misafir modundaki SMB paylaşımları için. Parola her zaman “guest” (değiştirilemez), grup yok, cs-team girişi yok. Silinemez.",
  "Alternative E-Mail-Adresse": "Alternatif e-posta adresi",
  "Mails gehen immer an beide Adressen (Redundanz, falls ein Mailserver ausfällt).": "E-postalar her zaman iki adrese de gider (bir posta sunucusu çökerse yedeklilik).",
  "Zweiter Mailserver": "İkinci posta sunucusu",

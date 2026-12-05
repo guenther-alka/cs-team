@@ -36,7 +36,7 @@ function uiDlg(msg,o){return new Promise(res=>{
  if(o.cancel){cn=document.createElement('button');cn.textContent=t('Abbrechen');bar.appendChild(cn);}
  bar.className='uidb';bar.appendChild(ok);bx.appendChild(bar);ov.appendChild(bx);document.body.appendChild(ov);
  const done=v=>{document.removeEventListener('keydown',kd,true);ov.remove();try{if(prev&&prev.focus)prev.focus();}catch(e){}res(v);};
- const yes=()=>done(inp?inp.value:ck?{checked:ck.checked}:true),no=()=>done(inp?null:o.cancel?false:undefined);
+ const yes=()=>done(inp&&ck?{value:inp.value,checked:ck.checked}:inp?inp.value:ck?{checked:ck.checked}:true),no=()=>done(inp?null:o.cancel?false:undefined);
  const kd=e=>{
   if(e.key=='Escape'){e.preventDefault();e.stopPropagation();no();}
   else if(e.key=='Enter'&&document.activeElement!=cn){e.preventDefault();e.stopPropagation();yes();}
@@ -455,11 +455,11 @@ function pwText(u){
   return({local:t('lokales Passwort'),init:t('Initialpasswort offen'),expired:t('Initialpasswort abgelaufen'),none:t('kein Passwort gesetzt'),dir:t('Verzeichniskonto')})[u.pw]||'';}
 S.users={
   items:[],
-  canAdd:()=>isGA(),delable:k=>me.admin&&k!=me.name&&!(allUsers.find(x=>x.name==k)||{}).sys,
+  canAdd:()=>isGA(),delable:k=>{const u=allUsers.find(x=>x.name==k)||{};return me.admin&&k!=me.name&&!u.sys&&!u.smbGuest;},
   async load(){
     allUsers=(await J('GET','/api/users'))||[];
     allGroups=(await J('GET','/api/groups'))||[];
-    this.items=allUsers.map(u=>({k:u.name,label:u.name,sub:(u.sys?t('Sysadmin')+' ':u.admin?t('Globaler Admin')+' ':'')+(u.guest?t('Gast bis {0}',u.expires||'?')+' ':'')+(u.disabled?t('gesperrt')+' ':'')+(u.totp?'2FA ':'')+(u.realm?'@'+u.realm+' ':'')+(u.groups||[]).join(',')}));
+    this.items=allUsers.map(u=>({k:u.name,label:u.name,sub:(u.sys?t('Sysadmin')+' ':u.admin?t('Globaler Admin')+' ':'')+(u.smbGuest?t('SMB-Gast')+' ':'')+(u.guest?t('Gast bis {0}',u.expires||'?')+' ':'')+(u.disabled?t('deaktiviert')+' ':'')+(u.totp?'2FA ':'')+(u.realm?'@'+u.realm+' ':'')+(u.groups||[]).join(',')}));
     setList(this.items);
   },
   home(){
@@ -502,13 +502,19 @@ S.users={
     sel=k;setList(this.items);upd();
     const u=allUsers.find(x=>x.name==k);if(!u)return;
     if(k==me.name&&!me.admin){this.home();return;}
+    if(u.smbGuest){ // SMB-Gastkonto "guest" (0.77.8): nur SMB, Passwort immer "guest"; einstellbar ist nur deaktiviert
+      $('#main').innerHTML='<h3>'+esc(u.name)+'</h3><div class="muted">'+t('SMB-Gast')+'</div><div class="row">'+t('Nur für SMB-Freigaben im Modus Gast. Passwort immer „guest“ (nicht änderbar), keine Gruppen, keine Anmeldung an cs-team. Nicht löschbar.')+'</div>'+
+        (me.admin?'<div class="row"><label><input id="fd" type="checkbox" '+(u.disabled?'checked':'')+'> '+t('deaktiviert')+'</label></div>':'');
+      if($('#fd'))$('#fd').onchange=async e=>{if(await api('POST','/api/users/'+encodeURIComponent(k)+'/flags',{disabled:e.target.checked}))await this.load();else this.select(k);};
+      return;
+    }
     let h='<h3>'+esc(u.name)+'</h3><div class="muted">'+t('angelegt: ')+esc((u.created||'').slice(0,10))+(u.uid?' &nbsp; uid '+u.uid:'')+'</div><div class="muted">'+esc(roleText(u))+'</div>'+
      '<div class="muted">'+t('Anmeldung: ')+esc(pwText(u)+(u.realm?' @'+u.realm:''))+' &nbsp; '+(u.totp!==undefined||me.admin||u.name==me.name?t('Zwei-Faktor: ')+t(u.totp?'ein':'aus')+' &nbsp; ':'')+t('zuletzt gesehen: ')+esc(u.seen?new Date(u.seen).toLocaleString():t('noch nie'))+'</div>'+
      '<div class="row">'+t('Gruppen: ')+esc((u.groups||[]).join(', '))+'</div>'+
       (u.guest?'<div class="row">'+t('Gast-Konto, gültig bis')+' <input id="fge" type="date" value="'+esc(u.expires||'')+'"> <button id="fges">'+t('Frist ändern')+'</button></div>':'');
     if(me.admin)h+='<div class="row">'+t('Gruppen ändern: ')+'<input id="fg" list="dlall" value="'+esc((u.groups||[]).join(', '))+'" style="width:320px">'+pickBtn('fg','groups')+' <button id="fgs">'+t('Speichern')+'</button></div>'+gdl('dlall',allGroups.map(g=>g.name))+
      '<div class="row">'+t('Globaler Admin')+': '+t(u.admin?'ja':'nein')+' <span class="muted">'+t('Vergabe nur durch den Sysadmin über die Gruppe globaladmins.')+'</span></div>'+
-     '<div class="row"><label><input id="fd" type="checkbox" '+(u.disabled?'checked':'')+(u.sys||(u.admin&&!me.sys)?' disabled':'')+'> '+t('gesperrt')+'</label></div>';
+     '<div class="row"><label><input id="fd" type="checkbox" '+(u.disabled?'checked':'')+(u.sys||(u.admin&&!me.sys)?' disabled':'')+'> '+t('deaktiviert')+'</label></div>';
     else h+='<div class="muted">'+t('Gruppenzuordnung: Mitglieder in der Gruppen-Ansicht (Menü Gruppen) ändern.')+'</div>';
     if(u.sys)h+='<div class="row"><b>'+t('Sysadmin-Konto')+'</b> <span class="muted">'+t('lokal, immer Admin, nicht löschbar; das Passwort ändert nur das Konto selbst oder die Kommandozeile (cs-team sysadmin NAME).')+'</span></div>';
     if((!u.admin||me.admin)&&(!u.sys||u.name==me.name))h+='<div class="row"><button id="fp">'+t('Passwort setzen')+'</button></div>';
@@ -529,7 +535,7 @@ S.users={
     }
     if($('#uxp'))$('#uxp').onclick=()=>{location.href='/api/users/'+encodeURIComponent(k)+'/export';};
     if($('#fges'))$('#fges').onclick=async()=>{if(await api('POST','/api/users/'+encodeURIComponent(k)+'/expires',{expires:$('#fge').value})){await this.load();this.select(k);alert(t('Gespeichert'));}};
-    if($('#fp'))$('#fp').onclick=async()=>{const p=await uiPrompt(t('Neues Passwort für {0} (min. 8):',k),'',1);if(p)await api('POST','/api/users/'+encodeURIComponent(k)+'/password',{password:p});};
+    if($('#fp'))$('#fp').onclick=async()=>{const d=await uiDlg(t('Neues Passwort für {0} (min. 8):',k),{cancel:1,input:'',pw:1,chk:t('Benutzer muss das Passwort beim ersten Login ändern'),chkv:true});if(d&&d.value&&await api('POST','/api/users/'+encodeURIComponent(k)+'/password',{password:d.value,must:d.checked})){await this.load();this.select(k);}};
     if($('#urc'))$('#urc').onclick=async()=>{
       const d=await uiDlg(t('{0} neu konfigurieren? Es gibt ein neues Initialpasswort; die Verknüpfung mit einem Anbieter, Zwei-Faktor und App-Passwörter werden gelöscht.',k),u.mail?{cancel:1,chk:t('Per E-Mail senden an {0}',u.mail),chkv:true}:{cancel:1});if(!d)return;
       const r=await J('POST','/api/users/'+encodeURIComponent(k)+'/reconfigure',{send:!!d.checked});if(!r)return;
@@ -641,7 +647,7 @@ function listBind(k,reload){
 }
 S.groups={
   items:[],
-  canAdd:()=>me.admin,delable:k=>me.admin&&k!='alluser'&&k!='globaladmins'&&k!='groupadmins',   // alluser = Standardgruppe, nicht löschbar
+  canAdd:()=>me.admin,delable:k=>me.admin&&k!='alluser'&&k!='teamguests'&&k!='globaladmins'&&k!='groupadmins',   // alluser = Standardgruppe, teamguests = Gaeste: nicht löschbar
   async load(){
     allUsers=(await J('GET','/api/users'))||[];
     allGroups=(await J('GET','/api/groups'))||[];allUnits=(await J('GET','/api/units'))||[];
@@ -787,7 +793,7 @@ async function wzDraw(){
       h+='<div class="wg'+(off?' off':'')+'"><h4><label><input type="checkbox" data-g="'+esc(n)+'"'+(off?'':' checked')+'> '+(g?wzKind(g):esc(n))+'</label>'+(g&&g.kind!='skip'&&g.kind!='blocked'?' &nbsp;<span class="muted">'+esc(rn?t('{0} wandern mit, {1} bleiben (Wiederholer)',g.move,g.stay):t('{0} wechseln, {1} bleiben',g.move,g.stay))+'</span>':'')+'</h4>'+(g&&g.note?'<div class="muted">'+esc(g.note)+'</div>':'');
       if(g&&g.kind!='skip'&&g.kind!='blocked'&&!off){
         h+='<div class="muted"><a href="#" data-all="'+esc(n)+'" data-v="0">'+esc(t('alle bleiben'))+'</a> &middot; <a href="#" data-all="'+esc(n)+'" data-v="1">'+esc(t('alle wechseln'))+'</a></div><div class="wm">'+
-          g.items.map(it=>'<label class="'+(it.fixed?'fx':it.stay?'stay':'')+'"><input type="checkbox" data-m="'+esc(n)+'" data-u="'+esc(it.user)+'"'+(it.stay?'':' checked')+(it.fixed?' disabled':'')+'> '+esc(it.user)+(it.note?' <small>('+esc(it.note=='admin'?t('Globaler Admin'):it.note=='group admin'?t('Gruppen-Admin'):it.note.replace('disabled',t('gesperrt')))+')</small>':'')+'</label>').join('')+'</div>';
+          g.items.map(it=>'<label class="'+(it.fixed?'fx':it.stay?'stay':'')+'"><input type="checkbox" data-m="'+esc(n)+'" data-u="'+esc(it.user)+'"'+(it.stay?'':' checked')+(it.fixed?' disabled':'')+'> '+esc(it.user)+(it.note?' <small>('+esc(it.note=='admin'?t('Globaler Admin'):it.note=='group admin'?t('Gruppen-Admin'):it.note.replace('disabled',t('deaktiviert')))+')</small>':'')+'</label>').join('')+'</div>';
       }
       h+='</div>';}
     $('#wizb').innerHTML=h+'<p class="muted">'+esc(rn?t('Haken = wandert mit der Gruppe, kein Haken = bleibt in der Stufe (Wiederholer, kommt in die Gruppe der Stufe). Die Merkliste der Gruppen-Admins ist vorausgewählt.'):t('Haken = wechselt, kein Haken = bleibt (Wiederholer). Die Merkliste der Gruppen-Admins ist vorausgewählt.'))+'</p>';

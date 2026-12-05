@@ -131,7 +131,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.77.7" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.77.8" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -543,6 +543,14 @@ func routes(st store.Store, a *auth.Auth) http.Handler {
 		{Name: "chat", Area: "chat", Rename: cs.RenameGroup, Used: cs.ChatUsed},
 		{Name: "tasks", Area: "tasks", Rename: ts.RenameGroup, Used: ts.TasksUsed},
 		{Name: "news", Rename: ns.RenameGroup},
+	}
+	if !haStandby { // 0.77.8: Gaestegruppe "guests" -> "teamguests" (Daten ziehen mit, braucht RenameHooks); SMB-Konto "guest" immer vorhanden
+		if err := a.MigrateGuestGroup(context.Background()); err != nil {
+			log.Println("guest group:", err)
+		}
+		if err := a.EnsureSMBGuest(context.Background(), osacct.NTHash("guest")); err != nil {
+			log.Println("smb guest:", err)
+		}
 	}
 	auth.MessageCount = cs.MsgCount
 	auth.GroupCalMode = cb.GroupCalMode

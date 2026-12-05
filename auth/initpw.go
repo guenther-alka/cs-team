@@ -71,7 +71,9 @@ func pwState(u Account) string {
 }
 
 // eligible: Konten, fuer die Initialpasswoerter gelten.
-func eligible(u Account) bool { return !u.Admin && !u.Sys && !u.Guest && u.Source != "dir" }
+func eligible(u Account) bool {
+	return !u.Admin && !u.Sys && !u.Guest && !u.SMBGuest && u.Source != "dir"
+}
 
 // eligibleRe: Konten, die "Neu konfigurieren" erhalten: wie eligible, dazu mit OIDC verknuepfte globale Admins, aber nur durch den Sysadmin.
 func eligibleRe(sys bool, u Account) bool {

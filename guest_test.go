@@ -54,7 +54,7 @@ func TestGuestAccountsAPI(t *testing.T) {
 	for _, r := range rows {
 		if r.Name == "gast1" {
 			found = true
-			if !r.Guest || r.Expires != dayStr(7) || strings.Join(r.Groups, ",") != "guests" {
+			if !r.Guest || r.Expires != dayStr(7) || strings.Join(r.Groups, ",") != "teamguests" {
 				t.Fatalf("Benutzerliste: %+v", r)
 			}
 		}
@@ -62,7 +62,7 @@ func TestGuestAccountsAPI(t *testing.T) {
 	if !found {
 		t.Fatal("Gast fehlt in der Benutzerliste")
 	}
-	if _, gb := req(t, srv, "anna", "GET", "/api/groups", ""); !strings.Contains(gb, `"name":"guests"`) {
+	if _, gb := req(t, srv, "anna", "GET", "/api/groups", ""); !strings.Contains(gb, `"name":"teamguests"`) {
 		t.Fatalf("Gruppe guests wurde nicht angelegt: %s", gb)
 	}
 

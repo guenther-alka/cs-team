@@ -1,4 +1,8 @@
 {
+ "deaktiviert": "désactivé",
+ "Benutzer muss das Passwort beim ersten Login ändern": "L'utilisateur doit changer le mot de passe à la première connexion",
+ "SMB-Gast": "Invité SMB",
+ "Nur für SMB-Freigaben im Modus Gast. Passwort immer „guest“ (nicht änderbar), keine Gruppen, keine Anmeldung an cs-team. Nicht löschbar.": "Uniquement pour les partages SMB en mode invité. Mot de passe toujours « guest » (non modifiable), aucun groupe, aucune connexion à cs-team. Non supprimable.",
  "Alternative E-Mail-Adresse": "Adresse e-mail alternative",
  "Mails gehen immer an beide Adressen (Redundanz, falls ein Mailserver ausfällt).": "Les e-mails partent toujours vers les deux adresses (redondance si un serveur de messagerie tombe en panne).",
  "Zweiter Mailserver": "Second serveur de messagerie",

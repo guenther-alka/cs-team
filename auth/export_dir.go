@@ -45,7 +45,7 @@ func (a *Auth) exportData(ctx context.Context, withDir bool) ([]ExpUser, []ExpGr
 	var users []ExpUser
 	member := map[string][]string{} // Gruppe -> Mitglieder (nur exportierte Konten)
 	for n, u := range us {
-		if u.Disabled || (u.Source == "dir" && !withDir) || u.Uid <= 0 || !validName.MatchString(n) {
+		if u.Disabled || u.SMBGuest || (u.Source == "dir" && !withDir) || u.Uid <= 0 || !validName.MatchString(n) {
 			continue
 		}
 		users = append(users, ExpUser{Name: n, Uid: u.Uid, Gid: prim, Mail: u.Mail})

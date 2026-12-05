@@ -222,3 +222,19 @@ KONZEPTE ZU DEN GROSSEN THEMEN (Review 2026-10-06; nur Konzept, nichts umgesetzt
        Kein RenameHook, kein Assistent-Schritt: Aufraeumen/Umbenennen im share macht der Admin von Hand per SMB. In Handbuch und howto.ai\cs-team.info so festhalten.
     Stand 2026-10-23: Phase 1 umgesetzt (share/share.go, http.go, share_test.go, main.go shareRoot: CS_SHARE oder <CS_DIR>/share; go vet + go test ./... gruen;
     Symlink-Tests auf Windows uebersprungen, auf Linux/illumos einmal laufen lassen). OFFEN: Oberflaeche ("Bereitgestellt", nicht "Freigaben"), Sprachdateien, Handbuch, cs-team.info, Version/Changelog.
+
+SMB-SETTINGS-PLAN (Gea 2026-12-05, in Schritten, je getestet/deployt auf .203):
+ 1. [erledigt 0.77.7] ACL-Schluessel ohne Gross-/Kleinschreibung auf case-insensitiven Dateisystemen (Sicherheitsluecke). Offen: Unicode NFC/NFD.
+ 2. Benutzerverwaltung: "gesperrt" -> "deaktiviert" (= Disabled; Fehlversuch-Sperre ist etwas anderes); Kennwort durch Admin mit Haken "muss beim ersten Login aendern" (Vorgabe an);
+    Gruppe "teamguests" immer vorhanden (ersetzt "guests", Gid bleibt); SMB-Konto "guest" immer vorhanden: nur SMB, Kennwort immer "guest" (nicht aenderbar), Vorgabe deaktiviert, nicht loesch-/umbenennbar.
+ 3. SMB-Einstellungen (Admin, gespeichert in CS_DIR): interner SMB an/aus; OS-SMB deaktivieren/aktivieren (vorher laufender Dienst je Rechner gemerkt, Schluessel Hostname+GOOS);
+    Verschluesselung Pflicht/aus (nur bestaetigtes LAN); Servername; Arbeitsgruppe/Domaene; Punktdateien versteckt; Trace. Port fest 445 (CS_SMB_LISTEN nur fuer Tests).
+    Teilschritt: Bekanntmachung im Netz WS-Discovery (Windows) und mDNS/Bonjour _smb._tcp (macOS/Linux), je an/aus;
+    Bonjour zusaetzlich _device-info._tcp TXT model=Xserve (Finder-Symbol, Vorgabe Xserve, waehlbar z.B. RackMac).
+    Schalter "macOS-Unterstuetzung": AAPL-Create-Context (Server-/Volume-Caps, Full-Fsync), ReadDirAttr (schnelle Finder-Listen),
+    Server-Side Copy (copyfile), Case-Sensitivity melden, Unix-Mode/UID (NFS-ACE), optional .DS_Store/._* ausblenden.
+ 4. Mehrere Freigaben (Pfad relativ zum Pool), Modi: nur lesen, nur root (globaladmins), dateibasiert (ACL), Gast (Konto guest). Gast-Sitzung ohne Verschluesselung nicht (guest hat Kennwort).
+ 5. Startpruefungen nach Pool-Umzug (Linux/macOS/Windows): Pfade, Port 445 belegt, Dateibesitzer/Schreibrecht, case-Probe.
+ 6. Oplocks/Leases (SMB 2.1/3 Lease-Kontext, Breaks mit Ack und Timeout, Break bei Aenderung ausserhalb SMB), Einstellung je Freigabe "Client-Caching (Leases)", Vorgabe an. Bis dahin immer OplockLevel NONE.
+ 7. Named Streams (:AFP_AfpInfo, :AFP_Resource, Windows-ADS; Ablage z.B. xattr bzw. Begleitdateien) und Durable Handles v2 (Reconnect nach WLAN/Ruhezustand).
+ 8. Time Machine je Freigabe ("Time-Machine-Ziel", optional Groesse/Quota): braucht 3 (AAPL) + 7; mDNS _adisk._tcp dk0=adVN=<share>,adVF=0x82, sys=waMa=0,adVF=0x100.

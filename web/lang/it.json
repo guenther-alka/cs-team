@@ -1,4 +1,8 @@
 {
+ "deaktiviert": "disattivato",
+ "Benutzer muss das Passwort beim ersten Login ändern": "L'utente deve cambiare la password al primo accesso",
+ "SMB-Gast": "Ospite SMB",
+ "Nur für SMB-Freigaben im Modus Gast. Passwort immer „guest“ (nicht änderbar), keine Gruppen, keine Anmeldung an cs-team. Nicht löschbar.": "Solo per condivisioni SMB in modalità ospite. Password sempre “guest” (non modificabile), nessun gruppo, nessun accesso a cs-team. Non eliminabile.",
  "Alternative E-Mail-Adresse": "Indirizzo e-mail alternativo",
  "Mails gehen immer an beide Adressen (Redundanz, falls ein Mailserver ausfällt).": "Le e-mail vanno sempre a entrambi gli indirizzi (ridondanza se un server di posta non funziona).",
  "Zweiter Mailserver": "Secondo server di posta",

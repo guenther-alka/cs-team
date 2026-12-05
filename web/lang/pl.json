@@ -1,4 +1,8 @@
 {
+ "deaktiviert": "wyłączony",
+ "Benutzer muss das Passwort beim ersten Login ändern": "Użytkownik musi zmienić hasło przy pierwszym logowaniu",
+ "SMB-Gast": "Gość SMB",
+ "Nur für SMB-Freigaben im Modus Gast. Passwort immer „guest“ (nicht änderbar), keine Gruppen, keine Anmeldung an cs-team. Nicht löschbar.": "Tylko dla udziałów SMB w trybie gościa. Hasło zawsze „guest” (bez możliwości zmiany), bez grup, bez logowania do cs-team. Nie można usunąć.",
  "Alternative E-Mail-Adresse": "Alternatywny adres e-mail",
  "Mails gehen immer an beide Adressen (Redundanz, falls ein Mailserver ausfällt).": "Wiadomości trafiają zawsze na oba adresy (redundancja na wypadek awarii serwera poczty).",
  "Zweiter Mailserver": "Drugi serwer poczty",

@@ -1608,7 +1608,7 @@ func TestUnits(t *testing.T) {
 	}
 	_, b = req(t, srv, "bob", "GET", "/api/units", "")
 	// groups/members: die Antwort enthält hinter "groups" weitere Felder (Mitglieder) - deshalb ohne schließende Klammer
-	if !strings.Contains(b, `{"name":"forschung","groups":["x1"]`) || !strings.Contains(b, `{"name":"all","groups":["alluser","globaladmins","groupadmins"]`) {
+	if !strings.Contains(b, `{"name":"forschung","groups":["x1"]`) || !strings.Contains(b, `{"name":"all","groups":["alluser","globaladmins","groupadmins","teamguests"]`) {
 		t.Fatal(b)
 	}
 	if c, _ := req(t, srv, "anna", "POST", "/api/groups/x1", `{"units":["forschung"]}`); c != 200 {
@@ -1618,7 +1618,7 @@ func TestUnits(t *testing.T) {
 		t.Fatal(c)
 	}
 	_, b = req(t, srv, "anna", "GET", "/api/units", "")
-	if strings.Contains(b, "forschung") || !strings.Contains(b, `{"name":"all","groups":["alluser","globaladmins","groupadmins","x1"]`) {
+	if strings.Contains(b, "forschung") || !strings.Contains(b, `{"name":"all","groups":["alluser","globaladmins","groupadmins","teamguests","x1"]`) {
 		t.Fatal("Gruppe ohne Organisation faellt auf all", b)
 	}
 }

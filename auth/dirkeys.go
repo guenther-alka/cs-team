@@ -41,8 +41,10 @@ func (a *Auth) RenameUser(ctx context.Context, from, to string) error {
 	if !okName(to) {
 		return ErrBadName
 	}
-	if _, ok := a.get(ctx, from); !ok {
+	if u, ok := a.get(ctx, from); !ok {
 		return ErrNoUser
+	} else if u.SMBGuest {
+		return ErrSMBGuest
 	}
 	if _, ok := a.get(ctx, to); ok {
 		return ErrNameTaken

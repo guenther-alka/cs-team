@@ -1,4 +1,8 @@
 {
+ "deaktiviert": "無効",
+ "Benutzer muss das Passwort beim ersten Login ändern": "初回ログイン時にパスワードの変更が必要",
+ "SMB-Gast": "SMB ゲスト",
+ "Nur für SMB-Freigaben im Modus Gast. Passwort immer „guest“ (nicht änderbar), keine Gruppen, keine Anmeldung an cs-team. Nicht löschbar.": "ゲストモードの SMB 共有専用。パスワードは常に「guest」(変更不可)、グループなし、cs-team へのログイン不可。削除できません。",
  "Alternative E-Mail-Adresse": "代替メールアドレス",
  "Mails gehen immer an beide Adressen (Redundanz, falls ein Mailserver ausfällt).": "メールは常に両方のアドレスに送信されます（メールサーバー障害時の冗長化）。",
  "Zweiter Mailserver": "第2メールサーバー",

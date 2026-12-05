@@ -80,6 +80,7 @@ type Account struct {
 	NotifyOff []string          `json:"notifyOff,omitempty"` // abgewaehlte Meldungsarten (task | mention | news), Standard: alle an (notify.go)
 	Guest     bool              `json:"guest,omitempty"`     // Gast-Konto (guest.go): nur ausdruecklich genannte Gruppen, ohne Verwaltungsrechte, mit Ablauf
 	Expires   string            `json:"expires,omitempty"`   // Gast: letzter gueltiger Tag (JJJJ-MM-TT)
+	SMBGuest  bool              `json:"smbGuest,omitempty"`  // SMB-Gastkonto "guest" (smbguest.go, 0.77.8): nur SMB, Passwort immer "guest", keine Gruppen
 	Realm     string            `json:"realm,omitempty"`
 	Source    string            `json:"source,omitempty"`    // "dir" = Spiegelkonto eines Verzeichnisbenutzers
 	DirSeen   string            `json:"dirSeen,omitempty"`   // letzte erfolgreiche Verzeichnisprüfung (Zwischenspeicher, Phase 3)
@@ -191,30 +192,34 @@ func (a *Auth) refresh(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, loadTimeout)
 	defer cancel()
 	fail := func() { a.mu.Lock(); a.retry = time.Now().Add(2 * time.Second); a.mu.Unlock() }
-	m := map[string]Account{}
-	b, _, err := a.st.Get(ctx, usersKey)
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-	case err != nil:
-		fail()
-		return
-	case json.Unmarshal(b, &m) != nil:
-		fail()
-		return
+	for try := 0; try < 3; try++ { // 0.77.8: waehrend des Ladens geaendert -> neu laden (vorher: verworfen, Aufrufer sah den alten Stand)
+		m := map[string]Account{}
+		b, _, err := a.st.Get(ctx, usersKey)
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+		case err != nil:
+			fail()
+			return
+		case json.Unmarshal(b, &m) != nil:
+			fail()
+			return
+		}
+		g, ok := a.loadGroups(ctx)
+		if !ok {
+			fail()
+			return
+		}
+		m = resolveMembers(m, g) // Mitgliedschaften aus Verzeichnis-/Untergruppen-Eintraegen berechnen (0.55)
+		expireGuests(m)          // Gaeste: keine abgeleiteten Mitgliedschaften, abgelaufene gelten als gesperrt (guest.go)
+		a.mu.Lock()
+		if a.gen == gen {
+			a.users, a.groups, a.load = m, g, time.Now()
+			a.mu.Unlock()
+			return
+		}
+		gen = a.gen
+		a.mu.Unlock()
 	}
-	g, ok := a.loadGroups(ctx)
-	if !ok {
-		fail()
-		return
-	}
-	m = resolveMembers(m, g)
-	expireGuests(m) // Gaeste: keine abgeleiteten Mitgliedschaften, abgelaufene gelten als gesperrt (guest.go)
-	// Mitgliedschaften aus Verzeichnis-/Untergruppen-Einträgen berechnen (0.55)
-	a.mu.Lock()
-	if a.gen == gen { // währenddessen geändert: Ergebnis verwerfen, der nächste Aufruf lädt neu
-		a.users, a.groups, a.load = m, g, time.Now()
-	}
-	a.mu.Unlock()
 }
 
 func (a *Auth) retryAt() time.Time { a.mu.Lock(); defer a.mu.Unlock(); return a.retry }
@@ -461,8 +466,9 @@ func (a *Auth) SetPassword(ctx context.Context, name, pass string) error {
 }
 
 // ResetPassword: Admin/Gruppen-Admin setzt ein Startpasswort, der Benutzer muss es beim Login ändern.
-func (a *Auth) ResetPassword(ctx context.Context, name, pass string) error {
-	err := a.setPass(ctx, name, pass, true)
+// must (0.77.8): Admin waehlt, ob der Benutzer es beim ersten Login aendern muss (Vorgabe in der UI: ja).
+func (a *Auth) ResetPassword(ctx context.Context, name, pass string, must bool) error {
+	err := a.setPass(ctx, name, pass, must)
 	if err == nil {
 		a.plain(name, pass)
 	}
@@ -474,6 +480,9 @@ func (a *Auth) setPass(ctx context.Context, name, pass string, must bool) error 
 		u, ok := m[name]
 		if !ok {
 			return ErrNoUser
+		}
+		if u.SMBGuest {
+			return ErrSMBGuest
 		}
 		h, err := hash(pass)
 		if err != nil {
@@ -498,6 +507,9 @@ func (a *Auth) SetFlags(ctx context.Context, name string, admin, disabled *bool)
 		if u.Sys && ((admin != nil && !*admin) || (disabled != nil && *disabled)) {
 			return ErrSysAdmin
 		}
+		if u.SMBGuest && admin != nil && *admin {
+			return ErrSMBGuest
+		}
 		if admin != nil {
 			u.Admin = *admin
 		}
@@ -519,6 +531,9 @@ func (a *Auth) DeleteUser(ctx context.Context, name string) error {
 		}
 		if m[name].Sys {
 			return ErrSysAdmin
+		}
+		if m[name].SMBGuest {
+			return ErrSMBGuest
 		}
 		delete(m, name)
 		if !hasLocalAdmin(m) {
@@ -650,7 +665,7 @@ func (a *Auth) failsBefore(keys ...string) int {
 // verify prüft Passwort; deaktivierte/unbekannte Benutzer kosten dieselbe Rechenzeit.
 func (a *Auth) verify(ctx context.Context, name, pass string) (Account, bool) {
 	u, ok := a.get(ctx, name)
-	if !ok || !validAcct.MatchString(name) || u.Source == "dir" || u.Disabled {
+	if !ok || !validAcct.MatchString(name) || u.Source == "dir" || u.Disabled || u.SMBGuest { // SMB-Gast: nie Web/Basic
 		bcrypt.CompareHashAndPassword(a.dummy, []byte(pass))
 		return Account{}, false
 	}

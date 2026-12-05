@@ -1,4 +1,8 @@
 {
+ "deaktiviert": "απενεργοποιημένος",
+ "Benutzer muss das Passwort beim ersten Login ändern": "Ο χρήστης πρέπει να αλλάξει τον κωδικό στην πρώτη σύνδεση",
+ "SMB-Gast": "Επισκέπτης SMB",
+ "Nur für SMB-Freigaben im Modus Gast. Passwort immer „guest“ (nicht änderbar), keine Gruppen, keine Anmeldung an cs-team. Nicht löschbar.": "Μόνο για κοινόχρηστα SMB σε λειτουργία επισκέπτη. Κωδικός πάντα «guest» (δεν αλλάζει), χωρίς ομάδες, χωρίς σύνδεση στο cs-team. Δεν διαγράφεται.",
  "Alternative E-Mail-Adresse": "Εναλλακτική διεύθυνση e-mail",
  "Mails gehen immer an beide Adressen (Redundanz, falls ein Mailserver ausfällt).": "Τα μηνύματα πηγαίνουν πάντα και στις δύο διευθύνσεις (εφεδρεία σε περίπτωση βλάβης διακομιστή αλληλογραφίας).",
  "Zweiter Mailserver": "Δεύτερος διακομιστής αλληλογραφίας",

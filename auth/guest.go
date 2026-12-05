@@ -18,8 +18,9 @@ import (
 )
 
 const (
-	GuestGroup   = "guests"
-	guestMaxDays = 400
+	GuestGroup       = "teamguests" // bis 0.77.7 "guests" (MigrateGuestGroup)
+	legacyGuestGroup = "guests"
+	guestMaxDays     = 400
 )
 
 var ErrGuest = errors.New("guest account: give a date YYYY-MM-DD (today up to 400 days ahead), optional groups (not the default group), no admin flag")
@@ -38,6 +39,11 @@ func validExpires(s string) bool {
 func expireGuests(m map[string]Account) {
 	now := today()
 	for n, u := range m {
+		if u.SMBGuest {
+			u.Member = nil // SMB-Gast: nie Mitglied (keine abgeleiteten Gruppen)
+			m[n] = u
+			continue
+		}
 		if !u.Guest {
 			continue
 		}

@@ -24,7 +24,7 @@ func (a *Auth) SetNTHash(ctx context.Context, name, ntHash string) error {
 // ersten Login nach dem Umstellen auf Mode=internal, oder Konto unbekannt/gesperrt).
 func (a *Auth) NTHashOf(ctx context.Context, name string) (string, bool) {
 	u, ok := a.get(ctx, name)
-	if !ok || u.Disabled {
+	if !ok || u.Disabled || u.SMBGuest { // SMB-Gast: Anmeldung erst mit Gast-Freigaben (Schritt 4)
 		return "", false
 	}
 	return u.NTHash, true

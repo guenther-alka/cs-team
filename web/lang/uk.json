@@ -1,4 +1,8 @@
 {
+ "deaktiviert": "вимкнено",
+ "Benutzer muss das Passwort beim ersten Login ändern": "Користувач має змінити пароль під час першого входу",
+ "SMB-Gast": "Гість SMB",
+ "Nur für SMB-Freigaben im Modus Gast. Passwort immer „guest“ (nicht änderbar), keine Gruppen, keine Anmeldung an cs-team. Nicht löschbar.": "Лише для SMB-ресурсів у гостьовому режимі. Пароль завжди «guest» (не змінюється), без груп, без входу в cs-team. Видалити не можна.",
  "Alternative E-Mail-Adresse": "Альтернативна адреса e-mail",
  "Mails gehen immer an beide Adressen (Redundanz, falls ein Mailserver ausfällt).": "Листи завжди надходять на обидві адреси (резерв на випадок збою поштового сервера).",
  "Zweiter Mailserver": "Другий поштовий сервер",

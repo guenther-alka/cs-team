@@ -257,6 +257,9 @@ func CanManage(ctx context.Context, group string) bool {
 // handGroups: Handliste eines Kontos (Account.Groups); leer = Standardgruppe. Anders als effGroups enthält sie keine
 // aus dem Verzeichnis oder über Untergruppen abgeleiteten Mitgliedschaften (KISS-Regel 0.55).
 func handGroups(u Account) []string {
+	if u.SMBGuest {
+		return nil // SMB-Gast: in keiner Gruppe, auch nicht der Standardgruppe
+	}
 	if len(u.Groups) == 0 {
 		return []string{DefaultGroup}
 	}
@@ -539,7 +542,7 @@ func (a *Auth) DeleteGroup(ctx context.Context, name string) error {
 	if sysGroup(name) {
 		return ErrSysGroup
 	}
-	if name == DefaultGroup {
+	if name == DefaultGroup || name == GuestGroup {
 		return ErrDefaultGroup
 	}
 	g, _ := a.loadGroups(ctx)
@@ -597,6 +600,9 @@ func (a *Auth) SetUserGroups(ctx context.Context, name string, groups []string) 
 		u, ok := m[name]
 		if !ok {
 			return ErrNoUser
+		}
+		if u.SMBGuest {
+			return ErrSMBGuest
 		}
 		u.Groups = clean
 		m[name] = u

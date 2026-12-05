@@ -1,4 +1,8 @@
 {
+ "deaktiviert": "معطّل",
+ "Benutzer muss das Passwort beim ersten Login ändern": "يجب على المستخدم تغيير كلمة المرور عند أول تسجيل دخول",
+ "SMB-Gast": "ضيف SMB",
+ "Nur für SMB-Freigaben im Modus Gast. Passwort immer „guest“ (nicht änderbar), keine Gruppen, keine Anmeldung an cs-team. Nicht löschbar.": "فقط لمشاركات SMB في وضع الضيف. كلمة المرور دائمًا «guest» (غير قابلة للتغيير)، بدون مجموعات، بدون تسجيل دخول إلى cs-team. لا يمكن حذفه.",
  "Alternative E-Mail-Adresse": "عنوان بريد إلكتروني بديل",
  "Mails gehen immer an beide Adressen (Redundanz, falls ein Mailserver ausfällt).": "تُرسل الرسائل دائمًا إلى العنوانين (احتياط في حال تعطل خادم بريد).",
  "Zweiter Mailserver": "خادم بريد ثانٍ",
