@@ -14,7 +14,7 @@ import (
 
 const (
 	accMaximumAllowed uint32 = 0x02000000
-	allRights                = RightRead | RightWrite | RightDelete | RightChangeACL | RightTakeOwnership
+	allRights                = RightRead | RightWrite | RightDelete | RightChangeACL | RightTakeOwnership | RightDeleteChild
 )
 
 // may: darf dieses Handle das? Handles ohne ACL-Pruefung (Pipes, Server ohne AclBackend, interne
@@ -27,7 +27,7 @@ func (of *openFile) may(r Rights) bool {
 // immer implizit WRITE_DAC (READ_CONTROL ist ohnehin nie eingeschraenkt).
 func effectiveRights(acl Acl, user string, groups []string) Rights {
 	var r Rights
-	for _, b := range []Rights{RightRead, RightWrite, RightDelete, RightChangeACL, RightTakeOwnership} {
+	for _, b := range []Rights{RightRead, RightWrite, RightDelete, RightChangeACL, RightTakeOwnership, RightDeleteChild} {
 		if acl.Allowed(user, groups, b) {
 			r |= b
 		}
@@ -43,8 +43,7 @@ func (c *conn) aclAt(ctx context.Context, sess *session, p, rel string) (acl Acl
 	if c.s.Acl == nil {
 		return Acl{}, "", nil, false
 	}
-	fi, err := os.Stat(p)
-	if err != nil {
+	if _, err := os.Stat(p); err != nil {
 		return Acl{}, "", nil, false
 	}
 	user, groups, ok = c.userToken(ctx, sess.user)
@@ -55,11 +54,21 @@ func (c *conn) aclAt(ctx context.Context, sess *session, p, rel string) (acl Acl
 	if len(groups) > 0 {
 		groupSID = groups[0]
 	}
-	acl, err = c.s.Acl.Get(rel, fi, user, groupSID)
+	acl, err := resolveACL(c.s.Acl, c.s.ShareRoot, rel, user, groupSID) // inkl. Vererbung (inherit.go)
 	if err != nil {
 		return Acl{}, "", nil, false
 	}
 	return acl, user, groups, true
+}
+
+// deniesAny: verbietet ein wirksamer Deny-Eintrag diesem Benutzer eines der Rechte?
+func deniesAny(acl Acl, user string, groups []string, r Rights) bool {
+	for _, a := range acl.Aces {
+		if a.Type == Deny && a.Flags&FlagInheritOnly == 0 && a.Rights&r != 0 && subjectMatches(a.Subject, user, groups) {
+			return true
+		}
+	}
+	return false
 }
 
 func parentRel(rel string) string {
@@ -94,12 +103,20 @@ func (c *conn) createAccess(sess *session, req createReq, p string, fi os.FileIn
 		// Besitzer WRITE_OWNER daher anfordern, sonst sperrt er sich bei "nur Lesen" aus.
 		eff |= RightTakeOwnership
 	}
-	want := maskToRights(req.access)
+	want := maskToRights(req.access) &^ RightDeleteChild // DELETE_CHILD gilt am Ordner nur fuer dessen Inhalt
 	if !fi.IsDir() && (req.disposition == 0 || req.disposition == 4 || req.disposition == 5) {
 		want |= RightWrite // Ueberschreiben
 	}
 	if req.delOnClose {
 		want |= RightDelete
+	}
+	// Wie NTFS: Loeschen/Umbenennen auch mit FILE_DELETE_CHILD am Elternordner (0.77.0). Abweichung zur
+	// Sicherheit: ein ausdrueckliches Deny "Loeschen" am Objekt gewinnt (NTFS liesse DELETE_CHILD
+	// auch dann loeschen).
+	if want&RightDelete != 0 && eff&RightDelete == 0 && req.name != "" && !deniesAny(acl, user, groups, RightDelete) {
+		if pacl, pu, pg, ok := c.aclAt(ctx, sess, filepath.Dir(p), parentRel(req.name)); ok && effectiveRights(pacl, pu, pg)&RightDeleteChild != 0 {
+			eff |= RightDelete
+		}
 	}
 	if want&^eff != 0 {
 		return 0, true, statusAccessDenied

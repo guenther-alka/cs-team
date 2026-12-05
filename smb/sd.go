@@ -30,6 +30,7 @@ const (
 	maskReadData    uint32 = 0x00000001 // FILE_READ_DATA / FILE_LIST_DIRECTORY
 	maskWriteData   uint32 = 0x00000002 // FILE_WRITE_DATA / FILE_ADD_FILE
 	maskAppendData  uint32 = 0x00000004 // FILE_APPEND_DATA / FILE_ADD_SUBDIRECTORY
+	maskDeleteChild uint32 = 0x00000040 // FILE_DELETE_CHILD
 	maskFullControl uint32 = 0x001F01FF // Explorer "Vollzugriff"
 	maskGenericExec uint32 = 0x001200A0 // FILE_GENERIC_EXECUTE
 
@@ -57,7 +58,7 @@ func mapGeneric(m uint32) uint32 {
 }
 
 func rightsToMask(r Rights) uint32 {
-	if r&(RightRead|RightWrite|RightDelete|RightChangeACL|RightTakeOwnership) == RightRead|RightWrite|RightDelete|RightChangeACL|RightTakeOwnership {
+	if r&allRights == allRights {
 		return maskFullControl // sonst fehlen Execute/DeleteChild und Explorer zeigt kein "Vollzugriff"
 	}
 	var m uint32 = maskReadControl // READ_CONTROL: immer gewaehrt, sonst zeigt Explorer "kann ACL nicht lesen"
@@ -75,6 +76,9 @@ func rightsToMask(r Rights) uint32 {
 	}
 	if r&RightTakeOwnership != 0 {
 		m |= maskWriteOwner
+	}
+	if r&RightDeleteChild != 0 {
+		m |= maskDeleteChild
 	}
 	return m
 }
@@ -99,6 +103,9 @@ func maskToRights(m uint32) Rights {
 	}
 	if m&maskWriteOwner != 0 {
 		r |= RightTakeOwnership
+	}
+	if m&maskDeleteChild != 0 {
+		r |= RightDeleteChild
 	}
 	return r
 }
@@ -200,6 +207,7 @@ const (
 	sdSelfRelative  = 0x8000
 	sdDaclPresent   = 0x0004
 	sdDaclProtected = 0x1000
+	sdDaclAutoInh   = 0x0400 // SE_DACL_AUTO_INHERITED: Explorer zeigt geerbte Eintraege mit Herkunft (0.77.0)
 )
 
 // EncodeSD wandelt das eigene Acl-Modell in einen MS-DTYP Security Descriptor (self-relative,
@@ -223,7 +231,7 @@ func EncodeSD(acl Acl) ([]byte, error) {
 
 	out := make([]byte, offDacl+len(daclB))
 	out[0] = 1 // Revision
-	control := uint16(sdSelfRelative | sdDaclPresent)
+	control := uint16(sdSelfRelative | sdDaclPresent | sdDaclAutoInh)
 	if acl.Protected {
 		control |= sdDaclProtected
 	}

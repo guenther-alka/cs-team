@@ -26,6 +26,9 @@ type AclBackend interface {
 	// Get liefert die gespeicherte Acl, oder - falls noch keine gespeichert wurde -
 	// defaultACLFromMode(fi, ownerSID, groupSID) (Konzept Abschnitt 5).
 	Get(relPath string, fi os.FileInfo, ownerSID, groupSID string) (Acl, error)
+	// Lookup (0.77.0): nur die gespeicherte Acl (eigene Eintraege), ohne Ersatz - Grundlage der
+	// Vererbung (inherit.go).
+	Lookup(relPath string) (Acl, bool)
 	Set(relPath string, acl Acl) error
 	// Delete/Rename (0.76.6): gespeicherte ACL folgt dem Objekt. Ohne das blieb ein Eintrag am
 	// alten Namen haengen, und eine spaeter neu angelegte Datei gleichen Namens erbte die Rechte der
@@ -79,6 +82,14 @@ func (s *jsonAclStore) Get(relPath string, fi os.FileInfo, ownerSID, groupSID st
 		return a, nil
 	}
 	return defaultACLFromMode(fi, ownerSID, groupSID), nil
+}
+
+func (s *jsonAclStore) Lookup(relPath string) (Acl, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ensureLoaded()
+	a, ok := s.m[normACLKey(relPath)]
+	return a, ok
 }
 
 func (s *jsonAclStore) Set(relPath string, acl Acl) error {

@@ -15,12 +15,12 @@ func TestExplorerMaskRoundTrip(t *testing.T) {
 		mask uint32
 		want Rights
 	}{
-		{"Vollzugriff", 0x001F01FF, RightRead | RightWrite | RightDelete | RightChangeACL | RightTakeOwnership},
+		{"Vollzugriff", 0x001F01FF, allRights},
 		{"Aendern", 0x001301BF, RightRead | RightWrite | RightDelete},
 		{"Lesen, Ausfuehren", 0x001200A9, RightRead},
 		{"Lesen", 0x00120089, RightRead},
 		{"Schreiben", 0x00100116, RightWrite},
-		{"GENERIC_ALL", 0x10000000, RightRead | RightWrite | RightDelete | RightChangeACL | RightTakeOwnership},
+		{"GENERIC_ALL", 0x10000000, allRights},
 		{"GENERIC_READ|GENERIC_EXECUTE", 0xA0000000, RightRead},
 	}
 	sid := "S-1-5-21-1-2-3-10004"

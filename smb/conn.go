@@ -895,7 +895,11 @@ func (c *conn) handleSetInfo(msg []byte, h parsedHeader) []byte {
 	}
 	if req.addInfo&secInfoDacl == 0 {
 		newAcl.Aces = cur.Aces
+		newAcl.Protected = cur.Protected
 	}
+	// Gespeichert werden nur die eigenen Eintraege; geerbte berechnet resolveACL aus dem
+	// Elternordner (0.77.0) - Explorer schickt sie mit (Flag INHERITED) und zeigt sie ausgegraut.
+	newAcl.Aces = explicitAces(newAcl.Aces)
 	if c.s.Acl == nil {
 		return fail(cmdSetInfo, statusAccessDenied, h)
 	}
@@ -912,26 +916,8 @@ func (c *conn) handleSetInfo(msg []byte, h parsedHeader) []byte {
 // Datei ohne eigene ACL dient deshalb der anfragende Benutzer selbst bzw. seine erste aufgeloeste
 // Gruppe, nicht der echte OS-Dateieigentuemer.
 func (c *conn) aclOf(ctx context.Context, sess *session, of *openFile) (Acl, bool) {
-	if c.s.Acl == nil {
-		return Acl{}, false
-	}
-	fi, err := os.Stat(of.path)
-	if err != nil {
-		return Acl{}, false
-	}
-	userSID, groupSIDs, ok := c.userToken(ctx, sess.user)
-	if !ok {
-		return Acl{}, false
-	}
-	groupSID := everyoneSID
-	if len(groupSIDs) > 0 {
-		groupSID = groupSIDs[0]
-	}
-	acl, err := c.s.Acl.Get(of.relPath, fi, userSID, groupSID)
-	if err != nil {
-		return Acl{}, false
-	}
-	return acl, true
+	acl, _, _, ok := c.aclAt(ctx, sess, of.path, of.relPath) // wirksame ACL inkl. Vererbung (access.go, inherit.go)
+	return acl, ok
 }
 
 func lastIndexByte(s string, b byte) int {

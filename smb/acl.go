@@ -16,6 +16,7 @@ const (
 	RightDelete
 	RightChangeACL     // WRITE_DAC: Berechtigungen aendern
 	RightTakeOwnership // WRITE_OWNER
+	RightDeleteChild   // FILE_DELETE_CHILD (0.77.0): Inhalt eines Ordners loeschen, auch ohne DELETE am Objekt
 )
 
 // AceType: Allow oder Deny (Reihenfolge in Acl.Aces entscheidet, siehe Allowed()).
@@ -66,6 +67,9 @@ type Acl struct {
 // die jeweils gewaehrten Bits aus want; am Ende muss want vollstaendig auf 0 reduziert sein.
 func (a Acl) Allowed(subject string, subjects []string, want Rights) bool {
 	for _, ace := range a.Aces {
+		if ace.Flags&FlagInheritOnly != 0 {
+			continue // gilt nur fuer Unterobjekte (inherit.go), nicht fuer dieses Objekt
+		}
 		if !subjectMatches(ace.Subject, subject, subjects) {
 			continue
 		}
@@ -103,6 +107,10 @@ const everyoneSID = "S-1-1-0"
 func defaultACLFromMode(fi os.FileInfo, ownerSID, groupSID string) Acl {
 	mode := fi.Mode().Perm()
 	acl := Acl{Owner: ownerSID, Group: groupSID}
+	var fl AceFlags
+	if fi.IsDir() {
+		fl = FlagObjectInherit | FlagContainerInherit // 0.77.0: Ordner-Ersatz-ACL vererbbar wie NTFS
+	}
 	add := func(subject string, bits uint32) {
 		var r Rights
 		if bits&0o4 != 0 {
@@ -114,7 +122,7 @@ func defaultACLFromMode(fi os.FileInfo, ownerSID, groupSID string) Acl {
 		if r == 0 {
 			return
 		}
-		acl.Aces = append(acl.Aces, Ace{Type: Allow, Subject: subject, Rights: r})
+		acl.Aces = append(acl.Aces, Ace{Type: Allow, Subject: subject, Rights: r, Flags: fl})
 	}
 	add(ownerSID, uint32(mode>>6)&0o7)
 	add(groupSID, uint32(mode>>3)&0o7)
@@ -122,13 +130,13 @@ func defaultACLFromMode(fi os.FileInfo, ownerSID, groupSID string) Acl {
 	// Owner darf ACL/Besitz immer aendern (entspricht WRITE_DAC/WRITE_OWNER fuer den Eigentuemer) -
 	// im selben Eintrag wie seine Lese-/Schreibrechte (0.76.7; zwei Eintraege fuer dieselbe SID zeigte
 	// Explorer als "Spezielle Berechtigungen" und schrieb sie so zurueck).
-	ownerExtra := RightChangeACL | RightTakeOwnership
+	ownerExtra := RightChangeACL | RightTakeOwnership | RightDeleteChild
 	for i := range acl.Aces {
 		if acl.Aces[i].Subject == ownerSID {
 			acl.Aces[i].Rights |= ownerExtra
 			return acl
 		}
 	}
-	acl.Aces = append(acl.Aces, Ace{Type: Allow, Subject: ownerSID, Rights: ownerExtra})
+	acl.Aces = append(acl.Aces, Ace{Type: Allow, Subject: ownerSID, Rights: ownerExtra, Flags: fl})
 	return acl
 }
