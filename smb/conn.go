@@ -848,12 +848,21 @@ func (c *conn) handleSetInfo(msg []byte, h parsedHeader) []byte {
 		return fail(cmdSetInfo, statusAccessDenied, h)
 	}
 	userSID, groupSIDs, ok := c.userToken(ctx, sess.user)
-	if !ok || !cur.Allowed(userSID, groupSIDs, RightChangeACL) {
+	// Wie NTFS (0.76.8): der Besitzer hat immer implizit READ_CONTROL und WRITE_DAC - sonst sperrt er
+	// sich aus, sobald er sich selbst z.B. nur "Aendern" gibt (genau so passiert: danach liess sich
+	// "Jeder: Schreiben" nicht mehr entfernen, SetInfo -> ACCESS_DENIED).
+	if !ok || (userSID != cur.Owner && !cur.Allowed(userSID, groupSIDs, RightChangeACL)) {
 		return fail(cmdSetInfo, statusAccessDenied, h)
 	}
 	newAcl, err := DecodeSD(req.data)
 	if err != nil {
 		return fail(cmdSetInfo, statusInvalidHandle, h)
+	}
+	// Besitzer wechseln braucht WRITE_OWNER (implizit hat der Besitzer das nicht); Explorer schickt
+	// den Besitzer oft unveraendert mit, das zaehlt nicht als Wechsel.
+	if req.addInfo&secInfoOwner != 0 && newAcl.Owner != "" && newAcl.Owner != cur.Owner &&
+		!cur.Allowed(userSID, groupSIDs, RightTakeOwnership) {
+		return fail(cmdSetInfo, statusAccessDenied, h)
 	}
 	// SECURITY_INFORMATION-Bits: nur die angeforderten Teile uebernehmen, Rest (z.B. Owner, wenn
 	// Explorer nur die DACL setzt) vom bisherigen Bestand beibehalten statt zu loeschen.
