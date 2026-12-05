@@ -106,7 +106,13 @@ func handleDCERPC(c *conn, sess *session, pipe *pipeState, data []byte) {
 		pCont := binary.LittleEndian.Uint16(data[h.bodyOff+4 : h.bodyOff+6])
 		opnum := binary.LittleEndian.Uint16(data[h.bodyOff+6 : h.bodyOff+8])
 		stub := data[h.bodyOff+8:]
-		respStub, ok := lsarpcCall(c, sess, pipe, opnum, stub)
+		var respStub []byte
+		var ok bool
+		if pipe.srvsvc {
+			respStub, ok = srvsvcCall(c.shareList(), computerName(), opnum, stub)
+		} else {
+			respStub, ok = lsarpcCall(c, sess, pipe, opnum, stub)
+		}
 		if !ok {
 			pipe.out = rpcFault(callID, uint32(pCont), 0x1C010003) // nca_s_op_rng_error: unbekannter/kaputter Opnum
 			return

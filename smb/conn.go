@@ -533,7 +533,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 
 // createPipe: Create auf dem IPC$-Baum - einzig unterstuetzter Pipe-Name ist "lsarpc" (ohne
 // "\PIPE\"-Vorsatz, so wie Windows-Clients den Namen im SMB2-Create-Request tatsaechlich schicken),
-// siehe Konzept Abschnitt 4b. Alles andere (z.B. "srvsvc", "browser", "netlogon") lehnt dieser
+// siehe Konzept Abschnitt 4b; seit 0.78.1 auch "srvsvc" (Freigabeliste, srvsvc.go). Alles andere (z.B. "browser", "netlogon") lehnt dieser
 // minimale Stub ab, statt so zu tun, als gaebe es die Pipe.
 func (c *conn) createPipe(name string, h parsedHeader) []byte {
 	n := name
@@ -543,10 +543,11 @@ func (c *conn) createPipe(name string, h parsedHeader) []byte {
 	if trace {
 		log.Printf("smb trace: pipe open %q", name)
 	}
-	if !equalFold(n, "lsarpc") {
+	srv := equalFold(n, "srvsvc") // Freigabeliste fuer Explorer/net view (srvsvc.go, 0.78.1)
+	if !srv && !equalFold(n, "lsarpc") {
 		return fail(cmdCreate, statusObjectNameNotFound, h)
 	}
-	of := &openFile{isPipe: true, pipe: &pipeState{}}
+	of := &openFile{isPipe: true, pipe: &pipeState{srvsvc: srv}}
 	id := c.newFileID()
 	c.mu.Lock()
 	c.files[id] = of

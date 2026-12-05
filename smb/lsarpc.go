@@ -18,6 +18,7 @@ import (
 // LsarOpenPolicy2 ausgegebene Policy-Handle-Instanz dieser Pipe - LookupNames/LookupSids pruefen sie,
 // LsarClose loescht sie wieder.
 type pipeState struct {
+	srvsvc     bool // \PIPE\srvsvc statt lsarpc (srvsvc.go)
 	bound      bool
 	out        []byte
 	handle     [20]byte
