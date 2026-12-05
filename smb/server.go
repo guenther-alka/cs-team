@@ -59,6 +59,7 @@ type Server struct {
 	extOnce sync.Once
 	hub     *notifyHub
 	locks   *lockTable
+	shares  *shareTable // Freigabemodi (share.go)
 }
 
 func NewServer() *Server {

@@ -86,6 +86,8 @@ type createReq struct {
 	nonDir      bool   // CreateOptions & FILE_NON_DIRECTORY_FILE - nur dann ist ein vorhandenes Verzeichnis ein Fehler
 	delOnClose  bool   // CreateOptions & FILE_DELETE_ON_CLOSE (fileops.go)
 	name        string
+	access      uint32 // DesiredAccess (b[24:28]) - fuer Freigabemodi (share.go)
+	share       uint32 // ShareAccess (b[32:36]): 1 READ, 2 WRITE, 4 DELETE
 }
 
 func parseCreateReq(msg []byte) (createReq, bool) {
@@ -106,7 +108,8 @@ func parseCreateReq(msg []byte) (createReq, bool) {
 		name = utf16leDecode(buf)
 	}
 	return createReq{disposition: disp, wantDir: opts&0x00000001 != 0, nonDir: opts&0x00000040 != 0,
-		delOnClose: opts&createOptDeleteOnClose != 0, name: name}, true
+		delOnClose: opts&createOptDeleteOnClose != 0, name: name,
+		access: binary.LittleEndian.Uint32(b[24:28]), share: binary.LittleEndian.Uint32(b[32:36])}, true
 }
 
 // createBody: feste 88 Byte (MS-SMB2 2.2.14); CreateContexts werden nicht gesendet (Offset/Laenge 0).

@@ -93,6 +93,7 @@ func (s *Server) notifier() *notifyHub {
 func (s *Server) initExt() {
 	s.hub = &notifyHub{}
 	s.locks = &lockTable{m: map[string][]brl{}}
+	s.shares = &shareTable{m: map[*openFile]*shareEnt{}}
 }
 
 // relTo: Pfad relativ zum beobachteten Ordner, wenn er in dessen Bereich liegt (direkt darin, mit
@@ -365,5 +366,6 @@ func (c *conn) closeAll() {
 			of.f.Close()
 		}
 		c.s.locks.releaseOwner(of)
+		c.s.shares.release(of)
 	}
 }

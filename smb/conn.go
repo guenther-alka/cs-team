@@ -440,12 +440,19 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 		}
 		of.dirNames = names
 	} else {
+		// Freigabemodi vor O_TRUNC pruefen und eintragen (share.go) - sonst kuerzt ein abgelehntes
+		// Ueberschreiben die Datei eines anderen Benutzers.
+		c.s.notifier()
+		if !c.s.shares.add(of, p, req.access, req.share) {
+			return fail(cmdCreate, statusSharingViolation, h)
+		}
 		flag := os.O_RDWR
 		if !exists || req.disposition == 4 || req.disposition == 5 || req.disposition == 0 {
 			flag |= os.O_CREATE | os.O_TRUNC
 		}
 		f, err := os.OpenFile(p, flag, 0o644)
 		if err != nil {
+			c.s.shares.release(of)
 			return fail(cmdCreate, statusAccessDenied, h)
 		}
 		of.f = f
@@ -535,6 +542,7 @@ func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
 	}
 	c.s.notifier() // initialisiert locks
 	c.s.locks.releaseOwner(of)
+	c.s.shares.release(of)
 	if of.isDir {
 		c.notifyCleanup(id)
 	}

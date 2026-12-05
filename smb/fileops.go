@@ -174,6 +174,8 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 		c.mu.Lock()
 		of.path, of.relPath = dst, newRel
 		c.mu.Unlock()
+		c.s.notifier()
+		c.s.shares.rename(of, dst)
 		return statusSuccess
 	case 13, 64: // FileDispositionInformation / FileDispositionInformationEx
 		if len(data) < 1 {
