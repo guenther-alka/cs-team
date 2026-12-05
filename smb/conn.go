@@ -557,6 +557,9 @@ func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
 	if of.deleteOnClose && of.path != "" && of.relPath != "" {
 		if os.Remove(of.path) == nil { // Verzeichnis nur, wenn leer (os.Remove schlaegt sonst fehl)
 			c.s.notifyRemoved(of.path, of.isDir)
+			if c.s.Acl != nil {
+				_ = c.s.Acl.Delete(of.relPath) // sonst erbt eine neue Datei gleichen Namens die alte ACL
+			}
 		}
 		return append(header(cmdClose, statusSuccess, h.messageID, h.treeID, h.sessionID), closeBody()...)
 	}

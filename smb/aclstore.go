@@ -27,6 +27,11 @@ type AclBackend interface {
 	// defaultACLFromMode(fi, ownerSID, groupSID) (Konzept Abschnitt 5).
 	Get(relPath string, fi os.FileInfo, ownerSID, groupSID string) (Acl, error)
 	Set(relPath string, acl Acl) error
+	// Delete/Rename (0.76.6): gespeicherte ACL folgt dem Objekt. Ohne das blieb ein Eintrag am
+	// alten Namen haengen, und eine spaeter neu angelegte Datei gleichen Namens erbte die Rechte der
+	// geloeschten. Bei Verzeichnissen gilt das fuer alle Eintraege darunter.
+	Delete(relPath string) error
+	Rename(oldRel, newRel string) error
 }
 
 // jsonAclStore: eine JSON-Datei je Freigabe (map[relPath]Acl), atomar geschrieben (tmp+rename,
@@ -81,6 +86,69 @@ func (s *jsonAclStore) Set(relPath string, acl Acl) error {
 	defer s.mu.Unlock()
 	s.ensureLoaded()
 	s.m[normACLKey(relPath)] = acl
+	return s.saveLocked()
+}
+
+// under: k ist key selbst oder liegt darunter (Verzeichnis).
+func under(k, key string) bool {
+	return k == key || strings.HasPrefix(k, key+"/")
+}
+
+func (s *jsonAclStore) Delete(relPath string) error {
+	key := normACLKey(relPath)
+	if key == "" {
+		return nil // Freigabewurzel wird nie geloescht
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ensureLoaded()
+	n := len(s.m)
+	for k := range s.m {
+		if under(k, key) {
+			delete(s.m, k)
+		}
+	}
+	if len(s.m) == n {
+		return nil
+	}
+	return s.saveLocked()
+}
+
+// Rename: Eintraege unter oldRel wandern nach newRel; was vorher unter newRel stand (ueberschriebenes
+// Ziel bei ReplaceIfExists), gilt nicht mehr.
+func (s *jsonAclStore) Rename(oldRel, newRel string) error {
+	from, to := normACLKey(oldRel), normACLKey(newRel)
+	if from == "" || to == "" || from == to {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ensureLoaded()
+	moved := map[string]Acl{}
+	changed := false
+	for k, a := range s.m {
+		if under(k, from) {
+			moved[to+k[len(from):]] = a
+			delete(s.m, k)
+			changed = true
+		}
+	}
+	for k := range s.m {
+		if under(k, to) {
+			delete(s.m, k)
+			changed = true
+		}
+	}
+	for k, a := range moved {
+		s.m[k] = a
+	}
+	if !changed {
+		return nil
+	}
+	return s.saveLocked()
+}
+
+func (s *jsonAclStore) saveLocked() error {
 	b, err := json.Marshal(s.m)
 	if err != nil {
 		return err

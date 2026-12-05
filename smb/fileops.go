@@ -171,11 +171,15 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 				return statusAccessDenied
 			}
 		}
+		oldRel := of.relPath
 		c.mu.Lock()
 		of.path, of.relPath = dst, newRel
 		c.mu.Unlock()
 		c.s.notifier()
 		c.s.shares.rename(of, dst)
+		if c.s.Acl != nil {
+			_ = c.s.Acl.Rename(oldRel, newRel) // gespeicherte ACL folgt der Datei (aclstore.go)
+		}
 		return statusSuccess
 	case 13, 64: // FileDispositionInformation / FileDispositionInformationEx
 		if len(data) < 1 {
