@@ -26,9 +26,40 @@ const (
 	maskReadControl      uint32 = 0x00020000
 	maskWriteDAC         uint32 = 0x00040000
 	maskWriteOwner       uint32 = 0x00080000
+
+	maskReadData    uint32 = 0x00000001 // FILE_READ_DATA / FILE_LIST_DIRECTORY
+	maskWriteData   uint32 = 0x00000002 // FILE_WRITE_DATA / FILE_ADD_FILE
+	maskAppendData  uint32 = 0x00000004 // FILE_APPEND_DATA / FILE_ADD_SUBDIRECTORY
+	maskFullControl uint32 = 0x001F01FF // Explorer "Vollzugriff"
+	maskGenericExec uint32 = 0x001200A0 // FILE_GENERIC_EXECUTE
+
+	genericAll     uint32 = 0x10000000
+	genericExecute uint32 = 0x20000000
+	genericWrite   uint32 = 0x40000000
+	genericRead    uint32 = 0x80000000
 )
 
+// mapGeneric: GENERIC_*-Bits auf die dateispezifischen Rechte abbilden (MS-DTYP 2.4.3, Datei-Mapping).
+func mapGeneric(m uint32) uint32 {
+	if m&genericAll != 0 {
+		m |= maskFullControl
+	}
+	if m&genericRead != 0 {
+		m |= maskFileGenericRead
+	}
+	if m&genericWrite != 0 {
+		m |= maskFileGenericWrite
+	}
+	if m&genericExecute != 0 {
+		m |= maskGenericExec
+	}
+	return m &^ (genericAll | genericRead | genericWrite | genericExecute)
+}
+
 func rightsToMask(r Rights) uint32 {
+	if r&(RightRead|RightWrite|RightDelete|RightChangeACL|RightTakeOwnership) == RightRead|RightWrite|RightDelete|RightChangeACL|RightTakeOwnership {
+		return maskFullControl // sonst fehlen Execute/DeleteChild und Explorer zeigt kein "Vollzugriff"
+	}
 	var m uint32 = maskReadControl // READ_CONTROL: immer gewaehrt, sonst zeigt Explorer "kann ACL nicht lesen"
 	if r&RightRead != 0 {
 		m |= maskFileGenericRead
@@ -48,12 +79,16 @@ func rightsToMask(r Rights) uint32 {
 	return m
 }
 
+// maskToRights: Durchsetzungsrechte aus den Einzelbits (0.76.7). Vorher wurde die komplette
+// FILE_GENERIC_WRITE-Maske samt READ_CONTROL verlangt - Explorers "Schreiben" (0x100116) enthaelt
+// READ_CONTROL nicht und ging verloren, ein solches Deny wirkte also gar nicht.
 func maskToRights(m uint32) Rights {
+	m = mapGeneric(m)
 	var r Rights
-	if m&maskFileGenericRead == maskFileGenericRead {
+	if m&maskReadData != 0 {
 		r |= RightRead
 	}
-	if m&maskFileGenericWrite == maskFileGenericWrite {
+	if m&(maskWriteData|maskAppendData) != 0 {
 		r |= RightWrite
 	}
 	if m&maskDelete != 0 {
@@ -87,7 +122,11 @@ func encodeAce(a Ace) ([]byte, error) {
 	}
 	out[1] = byte(a.Flags)
 	binary.LittleEndian.PutUint16(out[2:4], uint16(len(out)))
-	binary.LittleEndian.PutUint32(out[4:8], rightsToMask(a.Rights))
+	mask := a.Mask
+	if mask == 0 {
+		mask = rightsToMask(a.Rights)
+	}
+	binary.LittleEndian.PutUint32(out[4:8], mask)
 	copy(out[8:], sidBytes)
 	return out, nil
 }
@@ -113,7 +152,7 @@ func decodeAce(b []byte) (Ace, int, error) {
 	if aceType == aceTypeDeny {
 		t = Deny
 	}
-	return Ace{Type: t, Subject: sid, Rights: maskToRights(mask), Flags: AceFlags(flags)}, size, nil
+	return Ace{Type: t, Subject: sid, Rights: maskToRights(mask), Flags: AceFlags(flags), Mask: mask}, size, nil
 }
 
 // encodeAcl: AclRevision(1)=2 Sbz1(1)=0 AclSize(2) AceCount(2) Sbz2(2)=0, danach die ACEs

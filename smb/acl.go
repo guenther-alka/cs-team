@@ -44,6 +44,11 @@ type Ace struct {
 	Subject string // SID, z.B. "S-1-5-21-...-10005"
 	Rights  Rights
 	Flags   AceFlags
+	// Mask (0.76.7): die NTFS-Zugriffsmaske genau so, wie Windows sie gesetzt hat - wird unveraendert
+	// zurueckgegeben, damit Explorer nach "Uebernehmen" dieselben Haekchen sieht. Rights wird daraus
+	// abgeleitet und ist allein fuer die Durchsetzung massgeblich. 0 = nicht gesetzt (alte Eintraege,
+	// Ersatz-ACL): Maske dann aus Rights berechnet.
+	Mask uint32 `json:",omitempty"`
 }
 
 // Acl: Owner/Group sind SID-Strings, Protected unterbindet Vererbung von oben (Explorer: "Include
@@ -114,7 +119,16 @@ func defaultACLFromMode(fi os.FileInfo, ownerSID, groupSID string) Acl {
 	add(ownerSID, uint32(mode>>6)&0o7)
 	add(groupSID, uint32(mode>>3)&0o7)
 	add(everyoneSID, uint32(mode)&0o7)
-	// Owner darf ACL/Besitz immer aendern (entspricht WRITE_DAC/WRITE_OWNER fuer den Eigentuemer).
-	acl.Aces = append(acl.Aces, Ace{Type: Allow, Subject: ownerSID, Rights: RightChangeACL | RightTakeOwnership})
+	// Owner darf ACL/Besitz immer aendern (entspricht WRITE_DAC/WRITE_OWNER fuer den Eigentuemer) -
+	// im selben Eintrag wie seine Lese-/Schreibrechte (0.76.7; zwei Eintraege fuer dieselbe SID zeigte
+	// Explorer als "Spezielle Berechtigungen" und schrieb sie so zurueck).
+	ownerExtra := RightChangeACL | RightTakeOwnership
+	for i := range acl.Aces {
+		if acl.Aces[i].Subject == ownerSID {
+			acl.Aces[i].Rights |= ownerExtra
+			return acl
+		}
+	}
+	acl.Aces = append(acl.Aces, Ace{Type: Allow, Subject: ownerSID, Rights: ownerExtra})
 	return acl
 }
