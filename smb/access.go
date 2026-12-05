@@ -8,6 +8,7 @@ package smb
 
 import (
 	"context"
+	"log"
 	"os"
 	"path/filepath"
 )
@@ -98,6 +99,34 @@ func (c *conn) renameAccess(of *openFile, dst, newRel string, replacing bool) bo
 	return effectiveRights(tacl, user, groups)&RightDelete != 0 || c.deleteViaParent(ctx, of.sess, tacl, user, groups, dst, newRel)
 }
 
+// recordCreator (0.77.2): wie NTFS wird der Anleger Besitzer eines neuen Objekts, seine erste Gruppe
+// dessen Gruppe. Gespeichert wird nur, wenn das vom Geerbten (Besitzer/Gruppe des Elternordners)
+// abweicht - die ACL-Datei waechst nicht mit jeder Datei des Ordnerbesitzers. Ein alter Eintrag am
+// selben Namen (an SMB vorbei geloescht) wird dabei ersetzt.
+func (c *conn) recordCreator(sess *session, p, rel string) {
+	if c.s.Acl == nil || sess == nil {
+		return
+	}
+	ctx := context.Background()
+	pacl, user, groups, ok := c.aclAt(ctx, sess, filepath.Dir(p), parentRel(rel))
+	if !ok {
+		return
+	}
+	group := everyoneSID
+	if len(groups) > 0 {
+		group = groups[0]
+	}
+	if _, had := c.s.Acl.Lookup(rel); had {
+		_ = c.s.Acl.Delete(rel)
+	}
+	if user == pacl.Owner && group == pacl.Group {
+		return
+	}
+	if err := c.s.Acl.Set(rel, Acl{Owner: user, Group: group}); err != nil && trace {
+		log.Printf("smb trace: Besitzer fuer %q nicht gespeichert: %v", rel, err)
+	}
+}
+
 // deniesAny: verbietet ein wirksamer Deny-Eintrag diesem Benutzer eines der Rechte?
 func deniesAny(acl Acl, user string, groups []string, r Rights) bool {
 	for _, a := range acl.Aces {
@@ -127,7 +156,7 @@ func (c *conn) createAccess(sess *session, req createReq, p string, fi os.FileIn
 		if !ok || effectiveRights(pacl, user, groups)&RightWrite == 0 {
 			return 0, true, statusAccessDenied
 		}
-		return allRights, true, statusSuccess // neues Objekt: Ersatz-ACL macht den Anleger zum Besitzer
+		return allRights, true, statusSuccess // neues Objekt: der Anleger wird Besitzer (recordCreator)
 	}
 	acl, user, groups, ok := c.aclAt(ctx, sess, p, req.name)
 	if !ok {

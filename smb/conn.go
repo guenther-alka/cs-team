@@ -489,6 +489,9 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 		}
 		switch action {
 		case 2:
+			if checked {
+				c.recordCreator(sess, p, req.name) // Anleger wird Besitzer (0.77.2)
+			}
 			c.s.notifyAdded(p, of.isDir)
 		case 3:
 			c.s.notifyModified(p, false)

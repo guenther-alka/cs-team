@@ -14,13 +14,25 @@ import (
 	"path/filepath"
 )
 
+// Well-Known-SIDs ERSTELLER-BESITZER / ERSTELLER-GRUPPE (0.77.2): in vererbten Eintraegen Platzhalter
+// fuer Besitzer bzw. Gruppe des erbenden Objekts.
+const (
+	creatorOwnerSID = "S-1-3-0"
+	creatorGroupSID = "S-1-3-1"
+)
+
 // inheritAces: was ein Kind (Datei oder Ordner) aus der wirksamen ACL des Elternordners erbt
 // (MS-DTYP 2.4.4.1 / Windows-Vererbungsregeln):
 //   - Datei: alle Eintraege mit OBJECT_INHERIT, ohne Vererbungsbits
 //   - Ordner: CONTAINER_INHERIT -> wirksam, vererbt weiter (ausser NO_PROPAGATE: dann ohne Bits);
 //     nur OBJECT_INHERIT -> INHERIT_ONLY|OBJECT_INHERIT (gilt erst fuer Dateien darunter),
 //     bei NO_PROPAGATE gar nicht.
-func inheritAces(parent []Ace, childIsDir bool) []Ace {
+//
+// ERSTELLER-BESITZER/-GRUPPE (0.77.2) wie Windows: wird der Eintrag am Kind wirksam, steht dort ein
+// Eintrag fuer den echten Besitzer (owner) bzw. die Gruppe (group) des Kindes ohne Vererbungsbits;
+// vererbt er weiter (Ordner), folgt zusaetzlich der Platzhalter als INHERIT_ONLY. Dynamisch berechnet,
+// folgt damit auch einem spaeteren Besitzerwechsel.
+func inheritAces(parent []Ace, childIsDir bool, owner, group string) []Ace {
 	var out []Ace
 	for _, a := range parent {
 		f := a.Flags
@@ -46,9 +58,30 @@ func inheritAces(parent []Ace, childIsDir bool) []Ace {
 		if n.Flags&FlagInheritOnly == 0 && n.Mask&(genericAll|genericRead|genericWrite|genericExecute) != 0 {
 			n.Mask = mapGeneric(n.Mask) // wirksam gewordene GENERIC_*-Eintraege dateispezifisch anzeigen
 		}
+		if sub := creatorSubject(n.Subject, owner, group); sub != "" && n.Flags&FlagInheritOnly == 0 {
+			eff := n
+			eff.Subject, eff.Flags = sub, FlagInherited
+			out = append(out, eff)
+			if n.Flags&(FlagObjectInherit|FlagContainerInherit) == 0 {
+				continue
+			}
+			n = a // Platzhalter mit der Originalmaske weitervererben
+			n.Flags = f&(FlagObjectInherit|FlagContainerInherit) | FlagInheritOnly | FlagInherited
+		}
 		out = append(out, n)
 	}
 	return out
+}
+
+// creatorSubject: echter Besitzer/Gruppe fuer einen ERSTELLER-Platzhalter, sonst "".
+func creatorSubject(sid, owner, group string) string {
+	switch sid {
+	case creatorOwnerSID:
+		return owner
+	case creatorGroupSID:
+		return group
+	}
+	return ""
 }
 
 // explicitAces: nur die eigenen Eintraege (beim Speichern aus Explorer: geerbte verwerfen, die
@@ -94,7 +127,7 @@ func resolveACL(b AclBackend, root, rel, ownerSID, groupSID string) (Acl, error)
 		}
 	}
 	if !acl.Protected {
-		acl.Aces = append(acl.Aces, inheritAces(parent.Aces, fi.IsDir())...)
+		acl.Aces = append(acl.Aces, inheritAces(parent.Aces, fi.IsDir(), acl.Owner, acl.Group)...)
 	}
 	return acl, nil
 }

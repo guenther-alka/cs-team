@@ -80,7 +80,7 @@ func TestResolveACLInheritance(t *testing.T) {
 		t.Errorf("p\\c.txt: %+v", c)
 	}
 	// Unterordner (simuliert): OI-only wird inherit-only, NO_PROPAGATE ohne weitere Vererbung.
-	sub := inheritAces(res("p").Aces, true)
+	sub := inheritAces(res("p").Aces, true, owner, grp)
 	if len(sub) != 2 || sub[0].Flags != FlagObjectInherit|FlagInheritOnly|FlagInherited || sub[1].Flags != FlagInherited {
 		t.Errorf("Unterordner-Vererbung: %+v", sub)
 	}
@@ -92,5 +92,76 @@ func TestResolveACLInheritance(t *testing.T) {
 	// Speichern aus Explorer: geerbte Eintraege werden verworfen.
 	if n := len(explicitAces([]Ace{{Flags: FlagInherited}, {Flags: 0}})); n != 1 {
 		t.Errorf("explicitAces: %d", n)
+	}
+}
+
+// TestCreatorOwnerInheritance (0.77.2): ERSTELLER-BESITZER (OI|CI|IO, GENERIC_ALL) am Ordner wird an
+// der Datei zum Eintrag fuer deren Besitzer (dateispezifische Maske), am Unterordner zusaetzlich
+// als INHERIT_ONLY-Platzhalter weitergegeben; ein gespeicherter Besitzer (Anleger) gewinnt gegen den
+// des Ordners; ERSTELLER-GRUPPE entsprechend.
+func TestCreatorOwnerInheritance(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "team", "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "team", "x.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	admin, user, grp := "S-1-5-21-1-2-3-10000", "S-1-5-21-1-2-3-10004", "S-1-5-21-1-2-3-1000010000"
+	st := newJSONAclStore(filepath.Join(t.TempDir(), "acl.json"))
+	if err := st.Set("team", Acl{Owner: admin, Group: grp, Protected: true, Aces: []Ace{
+		{Type: Allow, Subject: creatorOwnerSID, Mask: genericAll, Rights: maskToRights(genericAll), Flags: FlagObjectInherit | FlagContainerInherit | FlagInheritOnly},
+		{Type: Allow, Subject: creatorGroupSID, Mask: 0x001200A9, Rights: maskToRights(0x001200A9), Flags: FlagObjectInherit},
+		{Type: Allow, Subject: grp, Mask: 0x00100116 | 0x001200A9, Rights: maskToRights(0x00100116 | 0x001200A9), Flags: FlagContainerInherit | FlagNoPropagate}, // Ordner anlegen, nur eine Ebene
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Set(`team\x.txt`, Acl{Owner: user, Group: grp}); err != nil { // Anleger (recordCreator)
+		t.Fatal(err)
+	}
+	x, err := resolveACL(st, root, `team\x.txt`, admin, grp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if x.Owner != user || len(x.Aces) != 2 {
+		t.Fatalf("x.txt: %+v", x)
+	}
+	if x.Aces[0].Subject != user || x.Aces[0].Mask != maskFullControl || x.Aces[0].Flags != FlagInherited {
+		t.Errorf("ERSTELLER-BESITZER an Datei: %+v", x.Aces[0])
+	}
+	if x.Aces[1].Subject != grp || x.Aces[1].Flags != FlagInherited {
+		t.Errorf("ERSTELLER-GRUPPE an Datei: %+v", x.Aces[1])
+	}
+	if eff := effectiveRights(x, user, []string{everyoneSID}); eff&(RightWrite|RightDelete|RightChangeACL) != RightWrite|RightDelete|RightChangeACL {
+		t.Errorf("Anleger-Rechte an x.txt: %v", eff)
+	}
+	if effectiveRights(x, "S-1-5-21-1-2-3-10009", []string{grp, everyoneSID})&RightWrite != 0 {
+		t.Error("anderes Gruppenmitglied darf x.txt schreiben")
+	}
+	// Unterordner ohne eigenen Eintrag: Besitzer des Ordners (admin) wird eingesetzt, Platzhalter
+	// bleibt inherit-only erhalten, ERSTELLER-GRUPPE (nur OI) bleibt Platzhalter fuer Dateien darunter.
+	s, err := resolveACL(st, root, `team\sub`, admin, grp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		subj  string
+		flags AceFlags
+	}{
+		{admin, FlagInherited},
+		{creatorOwnerSID, FlagObjectInherit | FlagContainerInherit | FlagInheritOnly | FlagInherited},
+		{creatorGroupSID, FlagObjectInherit | FlagInheritOnly | FlagInherited},
+		{grp, FlagInherited},
+	}
+	if len(s.Aces) != len(want) {
+		t.Fatalf("sub: %+v", s.Aces)
+	}
+	for i, w := range want {
+		if s.Aces[i].Subject != w.subj || s.Aces[i].Flags != w.flags {
+			t.Errorf("sub Eintrag %d: %+v, want %s %v", i, s.Aces[i], w.subj, w.flags)
+		}
+	}
+	if s.Aces[1].Mask != genericAll {
+		t.Errorf("Platzhalter-Maske %x, want GENERIC_ALL", s.Aces[1].Mask)
 	}
 }
