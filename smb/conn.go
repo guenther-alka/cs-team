@@ -52,6 +52,7 @@ type openFile struct {
 
 	granted    Rights // beim Create gewaehrte Rechte (access.go), nur wirksam mit aclChecked
 	aclChecked bool
+	sess       *session // Sitzung, die das Handle geoeffnet hat (Zielordner-Pruefung beim Umbenennen)
 
 	isPipe bool       // \PIPE\lsarpc (2026-12-05, Schritt 4 - IPC$-Baum, siehe handleCreate/handleRead/handleWrite)
 	pipe   *pipeState // nil ausser bei isPipe (lsarpc.go)
@@ -440,7 +441,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 		return fail(cmdCreate, st, h)
 	}
 	of := &openFile{path: p, relPath: req.name, isDir: req.wantDir || (exists && fi.IsDir()), deleteOnClose: req.delOnClose,
-		granted: granted, aclChecked: checked}
+		granted: granted, aclChecked: checked, sess: sess}
 	var size int64
 	if of.isDir {
 		if !exists {

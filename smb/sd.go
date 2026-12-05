@@ -31,6 +31,7 @@ const (
 	maskWriteData   uint32 = 0x00000002 // FILE_WRITE_DATA / FILE_ADD_FILE
 	maskAppendData  uint32 = 0x00000004 // FILE_APPEND_DATA / FILE_ADD_SUBDIRECTORY
 	maskDeleteChild uint32 = 0x00000040 // FILE_DELETE_CHILD
+	maskWriteAttr   uint32 = 0x00000100 // FILE_WRITE_ATTRIBUTES
 	maskFullControl uint32 = 0x001F01FF // Explorer "Vollzugriff"
 	maskGenericExec uint32 = 0x001200A0 // FILE_GENERIC_EXECUTE
 
@@ -66,7 +67,10 @@ func rightsToMask(r Rights) uint32 {
 		m |= maskFileGenericRead
 	}
 	if r&RightWrite != 0 {
-		m |= maskFileGenericWrite
+		m |= maskFileGenericWrite &^ maskWriteAttr // eigenes Recht seit 0.77.1
+	}
+	if r&RightWriteAttr != 0 {
+		m |= maskWriteAttr
 	}
 	if r&RightDelete != 0 {
 		m |= maskDelete
@@ -106,6 +110,9 @@ func maskToRights(m uint32) Rights {
 	}
 	if m&maskDeleteChild != 0 {
 		r |= RightDeleteChild
+	}
+	if m&maskWriteAttr != 0 {
+		r |= RightWriteAttr
 	}
 	return r
 }

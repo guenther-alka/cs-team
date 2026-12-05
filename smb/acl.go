@@ -17,6 +17,7 @@ const (
 	RightChangeACL     // WRITE_DAC: Berechtigungen aendern
 	RightTakeOwnership // WRITE_OWNER
 	RightDeleteChild   // FILE_DELETE_CHILD (0.77.0): Inhalt eines Ordners loeschen, auch ohne DELETE am Objekt
+	RightWriteAttr     // FILE_WRITE_ATTRIBUTES (0.77.1): Zeiten/Attribute setzen
 )
 
 // AceType: Allow oder Deny (Reihenfolge in Acl.Aces entscheidet, siehe Allowed()).
@@ -117,7 +118,7 @@ func defaultACLFromMode(fi os.FileInfo, ownerSID, groupSID string) Acl {
 			r |= RightRead
 		}
 		if bits&0o2 != 0 {
-			r |= RightWrite | RightDelete
+			r |= RightWrite | RightWriteAttr | RightDelete
 		}
 		if r == 0 {
 			return

@@ -16,10 +16,10 @@ func TestExplorerMaskRoundTrip(t *testing.T) {
 		want Rights
 	}{
 		{"Vollzugriff", 0x001F01FF, allRights},
-		{"Aendern", 0x001301BF, RightRead | RightWrite | RightDelete},
+		{"Aendern", 0x001301BF, RightRead | RightWrite | RightWriteAttr | RightDelete},
 		{"Lesen, Ausfuehren", 0x001200A9, RightRead},
 		{"Lesen", 0x00120089, RightRead},
-		{"Schreiben", 0x00100116, RightWrite},
+		{"Schreiben", 0x00100116, RightWrite | RightWriteAttr},
 		{"GENERIC_ALL", 0x10000000, allRights},
 		{"GENERIC_READ|GENERIC_EXECUTE", 0xA0000000, RightRead},
 	}

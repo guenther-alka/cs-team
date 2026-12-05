@@ -14,7 +14,7 @@ import (
 
 const (
 	accMaximumAllowed uint32 = 0x02000000
-	allRights                = RightRead | RightWrite | RightDelete | RightChangeACL | RightTakeOwnership | RightDeleteChild
+	allRights                = RightRead | RightWrite | RightDelete | RightChangeACL | RightTakeOwnership | RightDeleteChild | RightWriteAttr
 )
 
 // may: darf dieses Handle das? Handles ohne ACL-Pruefung (Pipes, Server ohne AclBackend, interne
@@ -27,7 +27,7 @@ func (of *openFile) may(r Rights) bool {
 // immer implizit WRITE_DAC (READ_CONTROL ist ohnehin nie eingeschraenkt).
 func effectiveRights(acl Acl, user string, groups []string) Rights {
 	var r Rights
-	for _, b := range []Rights{RightRead, RightWrite, RightDelete, RightChangeACL, RightTakeOwnership, RightDeleteChild} {
+	for _, b := range []Rights{RightRead, RightWrite, RightDelete, RightChangeACL, RightTakeOwnership, RightDeleteChild, RightWriteAttr} {
 		if acl.Allowed(user, groups, b) {
 			r |= b
 		}
@@ -59,6 +59,43 @@ func (c *conn) aclAt(ctx context.Context, sess *session, p, rel string) (acl Acl
 		return Acl{}, "", nil, false
 	}
 	return acl, user, groups, true
+}
+
+// deleteViaParent: wie NTFS Loeschen/Umbenennen auch mit FILE_DELETE_CHILD am Elternordner (0.77.0).
+// Abweichung zur Sicherheit: ein ausdrueckliches Deny "Loeschen" am Objekt gewinnt (NTFS liesse
+// DELETE_CHILD auch dann loeschen). acl/user/groups: wirksame ACL des Objekts und Token.
+func (c *conn) deleteViaParent(ctx context.Context, sess *session, acl Acl, user string, groups []string, p, rel string) bool {
+	if rel == "" || deniesAny(acl, user, groups, RightDelete) {
+		return false
+	}
+	pacl, pu, pg, ok := c.aclAt(ctx, sess, filepath.Dir(p), parentRel(rel))
+	return ok && effectiveRights(pacl, pu, pg)&RightDeleteChild != 0
+}
+
+// renameAccess (0.77.1): Umbenennen/Verschieben nach dst (newRel) - wie NTFS braucht das
+// Schreibrecht (ADD_FILE/ADD_SUBDIRECTORY) am Zielordner, und ein ersetztes vorhandenes Ziel muss
+// geloescht werden duerfen (DELETE am Ziel oder DELETE_CHILD an dessen Ordner). DELETE an der Quelle
+// prueft der Aufrufer ueber das Handle.
+func (c *conn) renameAccess(of *openFile, dst, newRel string, replacing bool) bool {
+	if !of.aclChecked || c.s.Acl == nil {
+		return true
+	}
+	if of.sess == nil {
+		return false
+	}
+	ctx := context.Background()
+	pacl, user, groups, ok := c.aclAt(ctx, of.sess, filepath.Dir(dst), parentRel(newRel))
+	if !ok || effectiveRights(pacl, user, groups)&RightWrite == 0 {
+		return false
+	}
+	if !replacing {
+		return true
+	}
+	tacl, user, groups, ok := c.aclAt(ctx, of.sess, dst, newRel)
+	if !ok {
+		return false
+	}
+	return effectiveRights(tacl, user, groups)&RightDelete != 0 || c.deleteViaParent(ctx, of.sess, tacl, user, groups, dst, newRel)
 }
 
 // deniesAny: verbietet ein wirksamer Deny-Eintrag diesem Benutzer eines der Rechte?
@@ -110,13 +147,8 @@ func (c *conn) createAccess(sess *session, req createReq, p string, fi os.FileIn
 	if req.delOnClose {
 		want |= RightDelete
 	}
-	// Wie NTFS: Loeschen/Umbenennen auch mit FILE_DELETE_CHILD am Elternordner (0.77.0). Abweichung zur
-	// Sicherheit: ein ausdrueckliches Deny "Loeschen" am Objekt gewinnt (NTFS liesse DELETE_CHILD
-	// auch dann loeschen).
-	if want&RightDelete != 0 && eff&RightDelete == 0 && req.name != "" && !deniesAny(acl, user, groups, RightDelete) {
-		if pacl, pu, pg, ok := c.aclAt(ctx, sess, filepath.Dir(p), parentRel(req.name)); ok && effectiveRights(pacl, pu, pg)&RightDeleteChild != 0 {
-			eff |= RightDelete
-		}
+	if want&RightDelete != 0 && eff&RightDelete == 0 && c.deleteViaParent(ctx, sess, acl, user, groups, p, req.name) {
+		eff |= RightDelete
 	}
 	if want&^eff != 0 {
 		return 0, true, statusAccessDenied

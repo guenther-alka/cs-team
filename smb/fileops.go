@@ -92,6 +92,15 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 		if len(data) < 40 {
 			return statusInvalidInfo
 		}
+		// Zeiten/Attribute aendern braucht FILE_WRITE_ATTRIBUTES (0.77.1); ein reiner Null-Satz
+		// ("nichts aendern") bleibt auch ohne das Recht erlaubt.
+		if !of.may(RightWriteAttr) {
+			for _, b := range data[:36] {
+				if b != 0 {
+					return statusAccessDenied
+				}
+			}
+		}
 		ft := func(o int) (time.Time, bool) {
 			v := int64(binary.LittleEndian.Uint64(data[o : o+8]))
 			if v <= 0 {
@@ -141,6 +150,7 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 		if dst == of.path {
 			return statusSuccess
 		}
+		replacing := false
 		if dfi, err := os.Lstat(dst); err == nil {
 			// Ziel vorhanden: nur mit ReplaceIfExists, und nie ein Verzeichnis ueberschreiben;
 			// reine Gross-/Kleinschreibungs-Umbenennung (gleiche Datei) ist erlaubt.
@@ -149,6 +159,10 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 			if !same && (!replace || dfi.IsDir()) {
 				return statusObjectNameCollision
 			}
+			replacing = !same
+		}
+		if !c.renameAccess(of, dst, newRel, replacing) { // Zielordner/ersetztes Ziel (access.go)
+			return statusAccessDenied
 		}
 		if err := os.Rename(of.path, dst); err != nil {
 			// Windows-Host: Go oeffnet Dateien ohne FILE_SHARE_DELETE, eine vom Server selbst offen
