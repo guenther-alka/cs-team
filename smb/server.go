@@ -513,7 +513,7 @@ func (s *Server) dispatch(cn *conn, msg []byte) []byte {
 		return s.negotiate(cn, msg, h)
 	case cmdSessionSetup, cmdLogoff, cmdTreeConnect, cmdTreeDisconnect,
 		cmdCreate, cmdClose, cmdRead, cmdWrite, cmdQueryDirectory,
-		cmdQueryInfo, cmdSetInfo, cmdFlush, cmdLock, cmdEcho, cmdChangeNotify:
+		cmdQueryInfo, cmdSetInfo, cmdFlush, cmdLock, cmdEcho, cmdChangeNotify, cmdIoctl:
 		if resp := cn.handle(msg, h); resp != nil {
 			return resp
 		}

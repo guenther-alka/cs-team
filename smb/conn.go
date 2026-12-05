@@ -179,6 +179,8 @@ func (c *conn) handle(msg []byte, h parsedHeader) []byte {
 		return append(header(cmdEcho, statusSuccess, h.messageID, h.treeID, h.sessionID), smallBody()...)
 	case cmdChangeNotify:
 		return c.handleChangeNotify(msg, h)
+	case cmdIoctl:
+		return c.handleIoctl(msg, h) // nil -> dispatch lehnt ab (pipeioctl.go)
 	}
 	return nil // Aufrufer (dispatch) behandelt alles Unbekannte weiterhin generisch
 }
@@ -496,6 +498,9 @@ func (c *conn) createPipe(name string, h parsedHeader) []byte {
 	if i := lastIndexByte(n, '\\'); i >= 0 { // Clients schicken manchmal "\lsarpc" statt "lsarpc"
 		n = n[i+1:]
 	}
+	if trace {
+		log.Printf("smb trace: pipe open %q", name)
+	}
 	if !equalFold(n, "lsarpc") {
 		return fail(cmdCreate, statusObjectNameNotFound, h)
 	}
@@ -590,7 +595,13 @@ func (c *conn) handleRead(msg []byte, h parsedHeader) []byte {
 		}
 		data := of.pipe.out
 		of.pipe.out = nil
-		return append(header(cmdRead, statusSuccess, h.messageID, h.treeID, h.sessionID), readBody(data)...)
+		st := statusSuccess
+		if req.length > 0 && len(data) > int(req.length) { // Nachrichtenmodus: Rest beim naechsten Read
+			of.pipe.out = data[req.length:]
+			data = data[:req.length]
+			st = statusBufferOverflow
+		}
+		return append(header(cmdRead, st, h.messageID, h.treeID, h.sessionID), readBody(data)...)
 	}
 	if of.f == nil {
 		return fail(cmdRead, statusInvalidHandle, h)

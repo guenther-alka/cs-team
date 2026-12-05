@@ -10,7 +10,10 @@
 // drei bedienten Operationen passen immer in ein einzelnes Write (siehe MaxWriteSize, server.go).
 package smb
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"log"
+)
 
 const (
 	rpcPTypeRequest  = 0
@@ -69,7 +72,27 @@ func rpcCommonHdr(ptype byte, callID uint32, fragLen int) []byte {
 func handleDCERPC(c *conn, sess *session, pipe *pipeState, data []byte) {
 	h, ok := parseRPCHdr(data)
 	if !ok {
+		if trace {
+			log.Printf("smb trace: rpc unparsable len=%d", len(data))
+		}
 		return
+	}
+	if trace {
+		defer func() {
+			var op uint16
+			if h.ptype == rpcPTypeRequest && len(data) >= h.bodyOff+8 {
+				op = binary.LittleEndian.Uint16(data[h.bodyOff+6 : h.bodyOff+8])
+			}
+			var rt byte = 0xff
+			if len(pipe.out) > 2 {
+				rt = pipe.out[2]
+			}
+			n := len(data)
+			if n > 160 {
+				n = 160
+			}
+			log.Printf("smb trace: rpc ptype=%d flags=0x%02x call=%d opnum=%d len=%d -> ptype=%d len=%d in=% x", h.ptype, data[3], h.callID, op, len(data), rt, len(pipe.out), data[:n])
+		}()
 	}
 	switch h.ptype {
 	case rpcPTypeBind:

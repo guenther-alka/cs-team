@@ -155,6 +155,8 @@ func decodeDomainList(t *testing.T, d *ndrDec) (domainName, domainSID string) {
 	}
 	_, ok = d.u32()
 	must(ok, "Domains ptr referent")
+	maxEntries, ok := d.u32()
+	must(ok && maxEntries >= 1, "MaxEntries")
 	_, ok = d.u32()
 	must(ok, "Domains max_count")
 	_, ok = d.u16()

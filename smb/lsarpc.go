@@ -86,9 +86,10 @@ func parseObjectAttributes(d *ndrDec) bool {
 		return false
 	}
 	if sqos != 0 {
-		// SECURITY_QUALITY_OF_SERVICE: Length(4) ImpersonationLevel(4) ContextTrackingMode(1)
-		// EffectiveOnly(1) + 2 Fuellbytes = 12 Byte - Inhalt fuer diesen Stub ohne Bedeutung.
-		if !d.skip(12) {
+		// SECURITY_QUALITY_OF_SERVICE: Length(4) ImpersonationLevel(2, NDR enum16!) ContextTrackingMode(1)
+		// EffectiveOnly(1) = 8 Byte (Trace Windows 11 gegen .203: Length=12 ist die C-Strukturgroesse,
+		// auf dem Draht sind es 8; mit skip(12) lief DesiredAccess ueber das Ende -> Fault, RPC 1717).
+		if !d.skip(8) {
 			return false
 		}
 	}
@@ -169,6 +170,7 @@ func (e *ndrEnc) referencedDomainList(domainName, domainSID string) error {
 	e.u32(0x00020000) // ReferencedDomains-Referent (immer gesetzt, siehe Funktionskommentar)
 	e.u32(1)          // Entries
 	e.u32(0x00020004) // Domains-Zeiger-Referent
+	e.u32(1)          // MaxEntries (MS-LSAT 2.2.12 - fehlte bis 05.12., Windows: RPC 1783 bad stub data)
 	e.u32(1)          // conformant-array max_count (ein LSAPR_TRUST_INFORMATION-Eintrag)
 	e.u16(uint16(len(domainName) * 2))
 	e.u16(uint16(len(domainName) * 2))
