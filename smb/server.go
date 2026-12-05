@@ -31,6 +31,10 @@ type Server struct {
 	ShareName string
 	ShareRoot string
 
+	// Encrypt (0.77.6, crypt.go): jede Sitzung wird mit AES-128-GCM verschluesselt, Clients ohne
+	// SMB 3.1.1-Verschluesselung werden abgewiesen. main.go setzt es aus CS_SMB_ENCRYPT (Vorgabe an).
+	Encrypt bool
+
 	// NTHashOf: liefert den replizierten NT-Hash eines Kontos (auth.Account.NTHash, gesetzt ueber
 	// smb.CredMgr/a.OnPlain - siehe auth/nthash.go, smb/creds.go). Vom Aufrufer (main.go) gesetzt;
 	// nil hier waere ein Programmfehler beim Verdrahten, kein Laufzeitfall.
@@ -147,7 +151,7 @@ func (s *Server) handleConn(c net.Conn) {
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, parallelIO)
 	var fail sync.Once
-	send := func(resp []byte) {
+	sendRaw := func(resp []byte) {
 		frame := make([]byte, 4+len(resp)) // Laenge + Nachricht in einem Write (ein Syscall statt zwei)
 		binary.BigEndian.PutUint32(frame[:4], uint32(len(resp)))
 		copy(frame[4:], resp)
@@ -157,7 +161,10 @@ func (s *Server) handleConn(c net.Conn) {
 		case <-wdone: // Sender nach Schreibfehler beendet
 		}
 	}
-	cn.send = send
+	// send: Antwort, bei verschluesselter Sitzung im Transform-Header (crypt.go); force = die
+	// Anfrage kam verschluesselt, dann auch Negotiate/SessionSetup-Antworten verschluesseln
+	send := func(resp []byte, force bool) { sendRaw(cn.seal(resp, force)) }
+	cn.send = func(resp []byte) { send(resp, false) } // asynchrone Antworten (notify.go, lockwait.go)
 	defer func() { wg.Wait(); cn.closeAll(); close(done); <-wdone }()
 	for {
 		var lenBuf [4]byte
@@ -175,24 +182,40 @@ func (s *Server) handleConn(c net.Conn) {
 			drop("read msg: " + err.Error())
 			return
 		}
+		enc := false
+		if len(msg) >= 4 && msg[0] == 0xFD && msg[1] == 'S' && msg[2] == 'M' && msg[3] == 'B' {
+			sid, plain, err := transformOpen(msg, cn.decKey)
+			if err != nil {
+				drop(fmt.Sprintf("%v (session 0x%x)", err, sid))
+				return
+			}
+			if len(plain) < 64 || binary.LittleEndian.Uint64(plain[40:48]) != sid {
+				drop("transform session mismatch")
+				return
+			}
+			msg, enc = plain, true
+			if trace && cn.firstEnc.CompareAndSwap(false, true) {
+				log.Printf("smb trace %s: first encrypted request (session 0x%x)", ra, sid)
+			}
+		}
 		if parallelOK(msg) && cn.anyAuthed() && cn.diskTree(binary.LittleEndian.Uint32(msg[36:40])) {
 			sem <- struct{}{}
 			wg.Add(1)
-			go func(msg []byte) {
+			go func(msg []byte, enc bool) {
 				defer func() { <-sem; wg.Done() }()
-				resp, why := s.processFrame(cn, msg, ra)
+				resp, why := s.processFrame(cn, msg, ra, enc)
 				if why != "" {
 					fail.Do(func() { drop(why); c.Close() }) // Leser endet am naechsten ReadFull
 					return
 				}
 				if len(resp) > 0 {
-					send(resp)
+					send(resp, enc)
 				}
-			}(msg)
+			}(msg, enc)
 			continue
 		}
 		wg.Wait() // alles Uebrige erst nach den laufenden Read/Write, in Ankunftsreihenfolge
-		resp, why := s.processFrame(cn, msg, ra)
+		resp, why := s.processFrame(cn, msg, ra, enc)
 		if why != "" {
 			drop(why)
 			return
@@ -200,7 +223,7 @@ func (s *Server) handleConn(c net.Conn) {
 		if len(resp) == 0 {
 			continue // z.B. reines CANCEL: bekommt keine Antwort (MS-SMB2 3.3.5.16)
 		}
-		send(resp)
+		send(resp, enc)
 	}
 }
 
@@ -241,7 +264,10 @@ func fileIDOffset(cmd uint16) int {
 // verwandte Elemente (SMB2_FLAGS_RELATED_OPERATIONS) erben SessionId/TreeId/FileId vom vorigen Element
 // und dessen Fehlerstatus. Antworten werden ebenso verkettet: 8-Byte-ausgerichtet, NextCommand gesetzt,
 // jedes Element einzeln signiert. Rueckgabe nil + Grund = Verbindung schliessen.
-func (s *Server) processFrame(cn *conn, msg []byte, ra string) ([]byte, string) {
+// enc: msg kam in einem Transform-Header (crypt.go) - dann keine Signaturpruefung (GCM hat die
+// Nachricht schon authentifiziert); ohne enc weist eine verschluesselte Sitzung alles ausser
+// Negotiate/SessionSetup ab.
+func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte, string) {
 	if len(msg) < 64 || msg[0] != 0xFE {
 		resp := s.dispatch(cn, msg) // SMB1-Multiprotokoll-Negotiate oder Unbekanntes
 		if resp == nil {
@@ -285,7 +311,10 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string) ([]byte, string) 
 			sess = prevSess
 		}
 		// SMB 3.1.1: Anfragen einer signierten Sitzung muessen gueltig signiert sein
-		if key := cn.signKey(sess); key != nil {
+		if c := binary.LittleEndian.Uint16(raw[12:14]); !enc && c != cmdNegotiate && c != cmdSessionSetup && cn.encrypted(sess) {
+			return nil, fmt.Sprintf("unencrypted request on encrypted session (cmd 0x%04x)", c)
+		}
+		if key := cn.signKey(sess); key != nil && !enc {
 			if flags&flagsSigned == 0 || !verifyMsg(raw, key) {
 				return nil, fmt.Sprintf("bad or missing signature (cmd 0x%04x next=%d mid=%d flags 0x%08x len %d)",
 					binary.LittleEndian.Uint16(raw[12:14]), next, binary.LittleEndian.Uint64(raw[24:32]), flags, len(raw))
@@ -470,14 +499,30 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 	c1 := ctx(ctxPreauth, pre)
 	b = append(b, c1...)
 	b = append(b, pad8(len(c1))...)
-	b = append(b, ctx(ctxSigning, sig)...)
-	binary.LittleEndian.PutUint16(b[6:8], 2) // NegotiateContextCount
+	c2 := ctx(ctxSigning, sig)
+	b = append(b, c2...)
+	nctx := 2
+	// Verschluesselung (crypt.go): nur antworten, wenn der Client den Kontext schickt; Cipher 0 =
+	// keine gemeinsame (dann bleibt die Verbindung unverschluesselt, bzw. Encrypt weist sie beim Anmelden ab)
+	var cph uint16
+	if cs := clientCiphers(msg); cs != nil {
+		for _, x := range cs {
+			if x == cipherAES128GCM {
+				cph = cipherAES128GCM
+			}
+		}
+		b = append(b, pad8(len(c2))...)
+		b = append(b, ctx(ctxEncryption, []byte{1, 0, byte(cph), byte(cph >> 8)})...)
+		nctx = 3
+	}
+	binary.LittleEndian.PutUint16(b[6:8], uint16(nctx)) // NegotiateContextCount
 	binary.LittleEndian.PutUint32(b[60:64], uint32(ctxOff))
 
 	resp := append(header(cmdNegotiate, statusSuccess, h.messageID, 0, 0), b...)
 	grantCredits(msg, resp)
 	cn.mu.Lock()
 	cn.dialect = dialect311
+	cn.cipher = cph
 	cn.preauth = preauthUpdate(preauthUpdate([64]byte{}, msg), resp)
 	cn.mu.Unlock()
 	return resp

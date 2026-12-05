@@ -8,6 +8,7 @@ package smb
 
 import (
 	"context"
+	"crypto/cipher"
 	"encoding/binary"
 	"io"
 	"log"
@@ -29,6 +30,10 @@ type session struct {
 	preauth    [64]byte
 	sessionKey []byte
 	signingKey []byte
+
+	// Verschluesselung (crypt.go): nil = Sitzung unverschluesselt; nonce zaehlt die gesendeten Nachrichten
+	enc, dec cipher.AEAD
+	nonce    atomic.Uint64
 }
 
 type tree struct {
@@ -71,6 +76,9 @@ type conn struct {
 
 	dialect uint16   // ausgehandelter Dialekt (0x0210 oder 0x0311), 0 vor dem Negotiate
 	preauth [64]byte // Preauth-Hash der Verbindung nach Negotiate (nur 0x0311)
+	cipher  uint16   // ausgehandelte Verschluesselung (crypt.go), 0 = keine gemeinsame
+
+	firstEnc atomic.Bool // nur fuer Trace: erste verschluesselte Anfrage gemeldet
 
 	send func(resp []byte) // asynchrone Antworten (ChangeNotify, notify.go), gesetzt in handleConn
 }
@@ -119,6 +127,14 @@ func (c *conn) sessionSetup311(msg []byte, h parsedHeader) []byte {
 		s.preauth = pre
 		if len(s.sessionKey) == 16 {
 			s.signingKey = signingKey311(s.sessionKey, pre)
+			if c.s.Encrypt && c.cipher == cipherAES128GCM && len(resp) >= 64+4 {
+				s.enc, s.dec = cipherKeys311(s.sessionKey, pre)
+				f := binary.LittleEndian.Uint16(resp[66:68])
+				binary.LittleEndian.PutUint16(resp[66:68], f|sessFlagEncrypt)
+				if trace {
+					log.Printf("smb trace: session 0x%x user=%q encrypted (AES-128-GCM)", sid, s.user)
+				}
+			}
 		}
 	}
 	return resp
@@ -299,6 +315,16 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 	}
 	if trace {
 		log.Printf("smb trace: logon ok user=%q domain=%q", am.user, am.domain)
+	}
+	c.mu.Lock()
+	canEncrypt := c.dialect == dialect311 && c.cipher == cipherAES128GCM
+	c.mu.Unlock()
+	if c.s.Encrypt && !canEncrypt { // Verschluesselung verlangt (crypt.go), Client kann kein SMB 3.1.1 mit AES-128-GCM
+		log.Printf("smb: logon user=%q rejected: client does not support SMB 3.1.1 AES-128-GCM encryption (CS_SMB_ENCRYPT=0 allows it)", am.user)
+		c.mu.Lock()
+		delete(c.sessions, sessID)
+		c.mu.Unlock()
+		return fail(cmdSessionSetup, statusAccessDenied, h)
 	}
 	c.mu.Lock()
 	sess.authenticated, sess.user = true, am.user

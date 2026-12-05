@@ -29,7 +29,7 @@ func TestCompoundChain(t *testing.T) {
 	binary.LittleEndian.PutUint32(e1[20:24], uint32(len(e1)))
 	msg := append(e1, el(6, true)...)
 
-	out, why := s.processFrame(cn, msg, "test")
+	out, why := s.processFrame(cn, msg, "test", false)
 	if out == nil {
 		t.Fatalf("processFrame: %s", why)
 	}
