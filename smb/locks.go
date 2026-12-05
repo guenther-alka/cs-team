@@ -6,9 +6,9 @@ package smb
 // STATUS_FILE_LOCK_CONFLICT. Office, Datenbanken (Access, SQLite ueber SMB) und Buchhaltungsprogramme
 // verlassen sich darauf, wenn mehrere Benutzer dieselbe Datei offen haben.
 //
-// Vereinfachung: eine Sperre, die nicht sofort gewaehrt werden kann, wartet nicht (kein asynchrones
-// Warten bis zur Freigabe), sondern liefert STATUS_LOCK_NOT_GRANTED - das ist auch die Antwort, die
-// Anwendungen mit FAIL_IMMEDIATELY erwarten (der Normalfall bei Office/SMB). Ein Handle kollidiert nur
+// Eine Sperre, die nicht sofort gewaehrt werden kann, liefert mit FAIL_IMMEDIATELY (Normalfall bei
+// Office) oder bei mehreren Elementen STATUS_LOCK_NOT_GRANTED; ein einzelnes Element ohne
+// FAIL_IMMEDIATELY wartet asynchron bis zur Freigabe (lockwait.go, 0.77.5). Ein Handle kollidiert nur
 // mit Sperren anderer Handles.
 
 import (
@@ -37,8 +37,9 @@ type brl struct {
 }
 
 type lockTable struct {
-	mu sync.Mutex
-	m  map[string][]brl
+	mu      sync.Mutex
+	m       map[string][]brl
+	waiters []*lockWaiter // wartende Sperranfragen (lockwait.go)
 }
 
 func lockEnd(off, n uint64) uint64 {
@@ -67,13 +68,7 @@ func (t *lockTable) conflict(path string, owner *openFile, off, end uint64, writ
 func (t *lockTable) lock(path string, owner *openFile, off, end uint64, excl bool) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	for _, l := range t.m[path] {
-		if l.owner != owner && l.overlaps(off, end) && (l.excl || excl) {
-			return false
-		}
-	}
-	t.m[path] = append(t.m[path], brl{owner: owner, off: off, end: end, excl: excl})
-	return true
+	return t.lockLocked(path, owner, off, end, excl)
 }
 
 func (t *lockTable) unlock(path string, owner *openFile, off, end uint64) bool {
@@ -162,9 +157,11 @@ func (c *conn) handleLock(msg []byte, h parsedHeader) []byte {
 				return fail(cmdLock, statusInvalidParameter, h)
 			}
 			if !t.unlock(of.path, of, e.off, e.end) {
+				c.s.wakeLocks() // fruehere Elemente sind schon frei
 				return fail(cmdLock, statusRangeNotLocked, h)
 			}
 		}
+		c.s.wakeLocks()
 		return append(header(cmdLock, statusSuccess, h.messageID, h.treeID, h.sessionID), smallBody()...)
 	}
 	for i, e := range els {
@@ -174,6 +171,17 @@ func (c *conn) handleLock(msg []byte, h parsedHeader) []byte {
 				t.unlock(of.path, of, r.off, r.end)
 			}
 			return fail(cmdLock, statusInvalidParameter, h)
+		}
+		if n == 1 && e.flags&lockFailImmediately == 0 { // einzelnes Element ohne FAIL_IMMEDIATELY: warten
+			p := &pendingReq{asyncID: c.s.notifier().next.Add(1), msgID: h.messageID, sessID: h.sessionID}
+			granted, queued := t.lockOrWait(&lockWaiter{cn: c, owner: of, path: of.path, off: e.off, end: e.end, excl: excl, p: p})
+			if granted {
+				break
+			}
+			if !queued {
+				return fail(cmdLock, statusInsufficientResources, h)
+			}
+			return pendingResp(cmdLock, h, p.asyncID)
 		}
 		if !t.lock(of.path, of, e.off, e.end, excl) {
 			for _, r := range els[:i] { // alles oder nichts

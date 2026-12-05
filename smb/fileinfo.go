@@ -213,6 +213,8 @@ func fsInfo(class byte, root, label string) ([]byte, bool) {
 		binary.LittleEndian.PutUint32(b[24:28], spu)
 		binary.LittleEndian.PutUint32(b[28:32], bps)
 		return b, true
+	case 8: // FileFsObjectIdInformation (MS-FSCC 2.5.6): Objekt-ID der Freigabewurzel, 48 Byte ExtendedInfo 0
+		return objectIDBuffer(root), true
 	case 11: // FileFsSectorSizeInformation, 28 Byte
 		b := make([]byte, 28)
 		for i := 0; i < 4; i++ {

@@ -344,6 +344,7 @@ func (c *conn) cancel(msg []byte) {
 	}, false) {
 		c.completeAsync(p, statusCancelled, nil)
 	}
+	c.cancelLockWaiters(async, aid, mid) // wartende Sperren (lockwait.go)
 }
 
 // notifyCleanup: Close des beobachteten Ordners beendet Beobachtung und wartende Anfrage.
@@ -357,6 +358,9 @@ func (c *conn) notifyCleanup(id [16]byte) {
 // dieser Verbindung ohne Antwort verwerfen (es gibt niemanden mehr, der sie liest).
 func (c *conn) closeAll() {
 	c.takePending(func(*watch, *pendingReq) bool { return true }, true)
+	c.s.notifier()
+	c.s.locks.takeWaiters(func(w *lockWaiter) bool { return w.cn == c }) // ohne Antwort verwerfen
+	defer c.s.wakeLocks()                                                // freigegebene Sperren: Wartende anderer Verbindungen
 	c.mu.Lock()
 	files := c.files
 	c.files = map[[16]byte]*openFile{}

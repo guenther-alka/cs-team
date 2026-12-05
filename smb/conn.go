@@ -561,8 +561,10 @@ func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
 	if of.f != nil {
 		of.f.Close()
 	}
-	c.s.notifier() // initialisiert locks
+	c.s.notifier()            // initialisiert locks
+	c.cancelLockWaitersOf(of) // wartende Sperren dieses Handles: STATUS_CANCELLED (lockwait.go)
 	c.s.locks.releaseOwner(of)
+	c.s.wakeLocks() // Wartende anderer Handles, die jetzt frei sind
 	c.s.shares.release(of)
 	if of.isDir {
 		c.notifyCleanup(id)
