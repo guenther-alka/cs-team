@@ -1,0 +1,847 @@
+package smb
+
+// conn.go: Zustand je TCP-Verbindung (Sitzungen, Baeume, offene Dateien/Verzeichnisse) und die
+// eigentliche Verarbeitung der Baustufe-2-Kommandos (siehe proto_ops.go fuer die Wire-Kodierung,
+// ntlm.go/spnego.go fuer die Anmeldung). dispatch() in server.go ruft (*conn).handle fuer jede
+// Nachricht auf; eine Verbindung darf mehrere Sitzungen/Baeume/Handles gleichzeitig offen haben
+// (einfaches, aber korrektes Zustandsmodell - kein Multi-Channel, keine Durable Handles).
+
+import (
+	"context"
+	"encoding/binary"
+	"io"
+	"log"
+	"os"
+	"sort"
+	"sync"
+)
+
+type session struct {
+	authenticated bool
+	user          string
+	challenge     [8]byte // Server-Nonce dieser SessionSetup-Runde, bis AUTHENTICATE geprueft ist
+	wantNegotiate bool    // erster Token war kein NTLM (Kerberos/NegoEx), auf NTLMSSP umgelenkt - naechster Leg muss NTLM-NEGOTIATE sein
+	raw           bool    // Client spricht rohes NTLMSSP ohne SPNEGO-Umschlag (z.B. Windows bei erneuter Anmeldung nach Logoff) - Antworten dann ebenfalls roh
+
+	// SMB 3.1.1 (sign.go): Preauth-Hashkette dieser Sitzung, Sitzungsschluessel aus NTLM,
+	// abgeleiteter Signierschluessel (nil = Sitzung nicht signiert, z.B. Dialekt 2.1 im Testclient)
+	preauth    [64]byte
+	sessionKey []byte
+	signingKey []byte
+}
+
+type tree struct {
+	root  string // echter Dateisystempfad der Freigabe
+	isIPC bool   // IPC$ (2026-12-05, Schritt 4): kein Dateisystem, nur \PIPE\lsarpc (lsarpc.go) darunter
+}
+
+type openFile struct {
+	path     string
+	relPath  string   // der rohe SMB-Pfad aus dem Create-Request (Backslash-getrennt) - Schluessel fuer AclBackend (aclstore.go)
+	f        *os.File // nil bei einem Verzeichnis oder einer Pipe
+	isDir    bool
+	dirNames []string // einmal eingelesen bei Create (siehe cmdCreate) und bei QueryDirectory abgearbeitet
+	dirPos   int
+	dirPat   string // Suchmuster der laufenden Aufzaehlung (erste QueryDirectory-Anfrage bzw. RESTART/REOPEN)
+	dirSeen  bool   // Aufzaehlung begonnen; dirHit: mindestens ein Treffer geliefert
+	dirHit   bool
+
+	deleteOnClose bool // FILE_DELETE_ON_CLOSE bzw. SetInfo Disposition (fileops.go): beim Close loeschen
+
+	isPipe bool       // \PIPE\lsarpc (2026-12-05, Schritt 4 - IPC$-Baum, siehe handleCreate/handleRead/handleWrite)
+	pipe   *pipeState // nil ausser bei isPipe (lsarpc.go)
+}
+
+type conn struct {
+	s *Server
+
+	mu            sync.Mutex
+	nextSessionID uint64
+	nextTreeID    uint32
+	nextFileCtr   uint64
+	sessions      map[uint64]*session
+	trees         map[uint32]*tree
+	files         map[[16]byte]*openFile
+
+	dialect uint16   // ausgehandelter Dialekt (0x0210 oder 0x0311), 0 vor dem Negotiate
+	preauth [64]byte // Preauth-Hash der Verbindung nach Negotiate (nur 0x0311)
+}
+
+// signKey: Signierschluessel der Sitzung oder nil.
+func (c *conn) signKey(sessID uint64) []byte {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if s, ok := c.sessions[sessID]; ok {
+		return s.signingKey
+	}
+	return nil
+}
+
+// sessionSetup311: SessionSetup mit Preauth-Hashkette (MS-SMB2 3.3.5.5): jede SessionSetup-Anfrage
+// und jede Antwort mit STATUS_MORE_PROCESSING_REQUIRED geht in den Hash der Sitzung ein (Start =
+// Hash der Verbindung nach Negotiate), die abschliessende Erfolgsantwort nicht. Aus dem Hash nach der
+// letzten Anfrage und dem NTLM-Sitzungsschluessel entsteht der Signierschluessel; signiert wird die
+// Erfolgsantwort danach zentral in handleConn (wie jede weitere Antwort dieser Sitzung).
+func (c *conn) sessionSetup311(msg []byte, h parsedHeader) []byte {
+	c.mu.Lock()
+	base := c.preauth
+	if s, ok := c.sessions[h.sessionID]; ok && h.sessionID != 0 {
+		base = s.preauth
+	}
+	c.mu.Unlock()
+	pre := preauthUpdate(base, msg)
+
+	resp := c.handleSessionSetup(msg, h)
+	if len(resp) < 64 {
+		return resp
+	}
+	grantCredits(msg, resp) // vor dem Hash: die gehashten Bytes muessen die gesendeten sein
+	sid := binary.LittleEndian.Uint64(resp[40:48])
+	status := binary.LittleEndian.Uint32(resp[8:12])
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s, ok := c.sessions[sid]
+	if !ok {
+		return resp
+	}
+	switch status {
+	case statusMoreProcessingReq:
+		s.preauth = preauthUpdate(pre, resp)
+	case statusSuccess:
+		s.preauth = pre
+		if len(s.sessionKey) == 16 {
+			s.signingKey = signingKey311(s.sessionKey, pre)
+		}
+	}
+	return resp
+}
+
+func newConn(s *Server) *conn {
+	return &conn{
+		s:        s,
+		sessions: map[uint64]*session{},
+		trees:    map[uint32]*tree{},
+		files:    map[[16]byte]*openFile{},
+	}
+}
+
+func (c *conn) newFileID() [16]byte {
+	c.nextFileCtr++
+	var id [16]byte
+	binary.LittleEndian.PutUint64(id[8:], c.nextFileCtr) // Persistent-Teil (0:8) bleibt 0 - keine Durable Handles
+	return id
+}
+
+// handle: wie dispatch() fuer Negotiate - baut Kopf+Rumpf der Antwort. ok=false bei statusNotSupported
+// heisst hier nichts Besonderes, der Rueckgabewert ist immer vollstaendig (status steckt im Header).
+func (c *conn) handle(msg []byte, h parsedHeader) []byte {
+	switch h.cmd {
+	case cmdSessionSetup:
+		if c.dialect == dialect311 {
+			return c.sessionSetup311(msg, h)
+		}
+		return c.handleSessionSetup(msg, h)
+	case cmdLogoff:
+		c.mu.Lock()
+		delete(c.sessions, h.sessionID)
+		c.mu.Unlock()
+		return header(cmdLogoff, statusSuccess, h.messageID, h.treeID, h.sessionID)
+	case cmdTreeConnect:
+		return c.handleTreeConnect(msg, h)
+	case cmdTreeDisconnect:
+		c.mu.Lock()
+		delete(c.trees, h.treeID)
+		c.mu.Unlock()
+		return header(cmdTreeDisconnect, statusSuccess, h.messageID, h.treeID, h.sessionID)
+	case cmdCreate:
+		return c.handleCreate(msg, h)
+	case cmdClose:
+		return c.handleClose(msg, h)
+	case cmdRead:
+		return c.handleRead(msg, h)
+	case cmdWrite:
+		return c.handleWrite(msg, h)
+	case cmdQueryDirectory:
+		return c.handleQueryDirectory(msg, h)
+	case cmdQueryInfo:
+		return c.handleQueryInfo(msg, h)
+	case cmdSetInfo:
+		return c.handleSetInfo(msg, h)
+	case cmdFlush:
+		return c.handleFlush(msg, h)
+	case cmdLock:
+		return c.handleLock(msg, h)
+	case cmdEcho:
+		return append(header(cmdEcho, statusSuccess, h.messageID, h.treeID, h.sessionID), smallBody()...)
+	}
+	return nil // Aufrufer (dispatch) behandelt alles Unbekannte weiterhin generisch
+}
+
+func fail(cmd uint16, status uint32, h parsedHeader) []byte {
+	return append(header(cmd, status, h.messageID, h.treeID, h.sessionID), errorBody()...)
+}
+
+// --- SessionSetup: zweistufiges NTLMv2 (NEGOTIATE/CHALLENGE dann AUTHENTICATE) ---
+
+func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
+	req, ok := parseSessionSetupReq(msg)
+	if !ok {
+		return fail(cmdSessionSetup, statusLogonFailure, h)
+	}
+
+	sessID := h.sessionID
+	c.mu.Lock()
+	sess, exists := c.sessions[sessID]
+	c.mu.Unlock()
+
+	if (sessID == 0 || !exists) && isRawNTLM(req.secBuf) {
+		// erste Runde ohne SPNEGO: rohes NTLM-NEGOTIATE -> rohe CHALLENGE
+		if !isNTLMNegotiate(req.secBuf) {
+			return fail(cmdSessionSetup, statusLogonFailure, h)
+		}
+		c.mu.Lock()
+		c.nextSessionID++
+		sessID = c.nextSessionID
+		sess = &session{challenge: newServerChallenge(), raw: true}
+		c.sessions[sessID] = sess
+		c.mu.Unlock()
+		return append(header(cmdSessionSetup, statusMoreProcessingReq, h.messageID, h.treeID, sessID), sessionSetupBody(buildChallenge(sess.challenge, ntlmTargetName))...)
+	}
+
+	if sessID == 0 || !exists {
+		// erste Runde: NEGOTIATE (eingepackt in SPNEGO NegTokenInit) -> neue Sitzung, CHALLENGE
+		tok, ok := parseNegTokenInit(req.secBuf)
+		if !ok {
+			if trace {
+				k := len(req.secBuf)
+				if k > 24 {
+					k = 24
+				}
+				log.Printf("smb trace: leg1 not NegTokenInit, sess=%d exists=%v len=%d head % x", h.sessionID, exists, len(req.secBuf), req.secBuf[:k])
+			}
+			return fail(cmdSessionSetup, statusLogonFailure, h)
+		}
+		c.mu.Lock()
+		c.nextSessionID++
+		sessID = c.nextSessionID
+		sess = &session{challenge: newServerChallenge()}
+		c.sessions[sessID] = sess
+		c.mu.Unlock()
+		if tok != nil && !isNTLMNegotiate(tok) {
+			// optimistischer Token fuer einen anderen Mechanismus (Kerberos/NegoEx): nicht ablehnen,
+			// sondern per SPNEGO auf NTLMSSP umlenken (accept-incomplete + supportedMech, ohne
+			// responseToken) - der Client schickt dann im naechsten Leg das NTLM-NEGOTIATE.
+			sess.wantNegotiate = true
+			resp := buildNegTokenResp(spnegoAcceptIncomplete, true, nil)
+			return append(header(cmdSessionSetup, statusMoreProcessingReq, h.messageID, h.treeID, sessID), sessionSetupBody(resp)...)
+		}
+
+		challengeMsg := buildChallenge(sess.challenge, "CS-TEAM")
+		resp := buildNegTokenResp(spnegoAcceptIncomplete, true, challengeMsg)
+		return append(header(cmdSessionSetup, statusMoreProcessingReq, h.messageID, h.treeID, sessID), sessionSetupBody(resp)...)
+	}
+
+	// zweite Runde: AUTHENTICATE pruefen
+	var tok []byte
+	if sess.raw {
+		tok = req.secBuf
+	} else if tok, ok = parseNegTokenResp(req.secBuf); !ok {
+		return fail(cmdSessionSetup, statusLogonFailure, h)
+	}
+	if sess.wantNegotiate {
+		// nach der Umlenkung oben: jetzt muss das NTLM-NEGOTIATE kommen -> CHALLENGE wie in Runde 1
+		if !isNTLMNegotiate(tok) {
+			c.mu.Lock()
+			delete(c.sessions, sessID)
+			c.mu.Unlock()
+			return fail(cmdSessionSetup, statusLogonFailure, h)
+		}
+		c.mu.Lock()
+		sess.wantNegotiate = false
+		c.mu.Unlock()
+		resp := buildNegTokenResp(spnegoAcceptIncomplete, false, buildChallenge(sess.challenge, "CS-TEAM"))
+		return append(header(cmdSessionSetup, statusMoreProcessingReq, h.messageID, h.treeID, sessID), sessionSetupBody(resp)...)
+	}
+	am, ok := parseAuthenticate(tok)
+	if !ok || am.user == "" {
+		return fail(cmdSessionSetup, statusLogonFailure, h)
+	}
+	ntHash, known := c.s.NTHashOf(context.Background(), am.user)
+	var baseKey []byte
+	valid := false
+	if known && ntHash != "" {
+		valid, baseKey = verifyNTLMv2Key(ntHash, sess.challenge, am)
+	}
+	if !valid {
+		if trace {
+			log.Printf("smb trace: logon failed user=%q domain=%q known=%v hash=%v ntresp=%d", am.user, am.domain, known, ntHash != "", len(am.ntResponse))
+		}
+		c.mu.Lock()
+		delete(c.sessions, sessID)
+		c.mu.Unlock()
+		if sess.raw {
+			return fail(cmdSessionSetup, statusLogonFailure, h)
+		}
+		resp := buildNegTokenResp(spnegoRejected, false, nil)
+		return append(fail(cmdSessionSetup, statusLogonFailure, h), resp...)
+	}
+	if trace {
+		log.Printf("smb trace: logon ok user=%q domain=%q", am.user, am.domain)
+	}
+	c.mu.Lock()
+	sess.authenticated, sess.user = true, am.user
+	sess.sessionKey = exportedSessionKey(baseKey, am)
+	c.mu.Unlock()
+
+	var resp []byte // roh: leerer Sicherheitspuffer
+	if !sess.raw {
+		resp = buildNegTokenResp(spnegoAcceptCompleted, false, nil)
+	}
+	return append(header(cmdSessionSetup, statusSuccess, h.messageID, h.treeID, sessID), sessionSetupBody(resp)...)
+}
+
+func (c *conn) authed(sessID uint64) (*session, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s, ok := c.sessions[sessID]
+	if !ok || !s.authenticated {
+		return nil, false
+	}
+	return s, true
+}
+
+// --- TreeConnect: genau eine feste Freigabe (siehe Server.ShareName/ShareRoot) ---
+
+func (c *conn) handleTreeConnect(msg []byte, h parsedHeader) []byte {
+	if _, ok := c.authed(h.sessionID); !ok {
+		return fail(cmdTreeConnect, statusAccessDenied, h)
+	}
+	path, ok := parseTreeConnectReq(msg)
+	if trace {
+		log.Printf("smb trace: tree connect %q", path)
+	}
+	if !ok {
+		return fail(cmdTreeConnect, statusBadNetworkName, h)
+	}
+	name := path
+	if i := lastIndexByte(path, '\\'); i >= 0 {
+		name = path[i+1:]
+	}
+	shareType := shareTypeDisk
+	t := &tree{root: c.s.ShareRoot}
+	switch {
+	case equalFold(name, c.s.ShareName):
+		// Normalfall, siehe oben
+	case equalFold(name, "IPC$"):
+		// IPC$ (2026-12-05, Schritt 4 - Konzept Abschnitt 4b): nur fuer \PIPE\lsarpc gedacht, siehe
+		// handleCreate. Anonyme/Gast-Sitzungen kommen hier ohnehin nicht an - c.authed() oben verlangt
+		// bereits volle NTLMv2-Authentifizierung (Haertungs-Abschnitt 10e: "IPC$ tree connect refused
+		// for anonymous/guest sessions").
+		t, shareType = &tree{isIPC: true}, shareTypePipe
+	default:
+		return fail(cmdTreeConnect, statusBadNetworkName, h)
+	}
+	c.mu.Lock()
+	c.nextTreeID++
+	treeID := c.nextTreeID
+	c.trees[treeID] = t
+	c.mu.Unlock()
+	return append(header(cmdTreeConnect, statusSuccess, h.messageID, treeID, h.sessionID), treeConnectBody(shareType)...)
+}
+
+func (c *conn) treeOf(treeID uint32) (*tree, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	t, ok := c.trees[treeID]
+	return t, ok
+}
+
+// --- Create ---
+
+func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
+	if _, ok := c.authed(h.sessionID); !ok {
+		return fail(cmdCreate, statusAccessDenied, h)
+	}
+	t, ok := c.treeOf(h.treeID)
+	if !ok {
+		return fail(cmdCreate, statusAccessDenied, h)
+	}
+	req, ok := parseCreateReq(msg)
+	if !ok {
+		return fail(cmdCreate, statusInvalidHandle, h)
+	}
+	if t.isIPC {
+		return c.createPipe(req.name, h)
+	}
+	p, ok := resolvePath(t.root, req.name)
+	if !ok {
+		return fail(cmdCreate, statusAccessDenied, h)
+	}
+
+	fi, statErr := os.Stat(p)
+	exists := statErr == nil
+	if exists && req.disposition == 2 { // FILE_CREATE: muss neu sein
+		return fail(cmdCreate, statusObjectNameCollision, h)
+	}
+	if !exists && (req.disposition == 1 || req.disposition == 4) { // FILE_OPEN/FILE_OVERWRITE: muss existieren
+		return fail(cmdCreate, statusObjectNameNotFound, h)
+	}
+	// Ein vorhandenes Verzeichnis darf ohne FILE_DIRECTORY_FILE geoeffnet werden (Windows tut das z.B.
+	// fuer Attribute der Freigabewurzel, Trace 05.12.: "dir" -> Access denied); Fehler nur bei
+	// ausdruecklichem FILE_NON_DIRECTORY_FILE, wie NTFS.
+	if exists && fi.IsDir() && req.nonDir {
+		return fail(cmdCreate, statusFileIsADirectory, h)
+	}
+	if exists && !fi.IsDir() && req.wantDir {
+		return fail(cmdCreate, statusNotADirectory, h)
+	}
+
+	if req.delOnClose && req.name == "" {
+		return fail(cmdCreate, statusCannotDelete, h) // Freigabewurzel nie loeschen
+	}
+	of := &openFile{path: p, relPath: req.name, isDir: req.wantDir || (exists && fi.IsDir()), deleteOnClose: req.delOnClose}
+	var size int64
+	if of.isDir {
+		if !exists {
+			if err := os.Mkdir(p, 0o755); err != nil {
+				return fail(cmdCreate, statusAccessDenied, h)
+			}
+		}
+		names, err := readDirNames(p)
+		if err != nil {
+			return fail(cmdCreate, statusAccessDenied, h)
+		}
+		of.dirNames = names
+	} else {
+		flag := os.O_RDWR
+		if !exists || req.disposition == 4 || req.disposition == 5 || req.disposition == 0 {
+			flag |= os.O_CREATE | os.O_TRUNC
+		}
+		f, err := os.OpenFile(p, flag, 0o644)
+		if err != nil {
+			return fail(cmdCreate, statusAccessDenied, h)
+		}
+		of.f = f
+		if st, err := f.Stat(); err == nil {
+			size = st.Size()
+		}
+	}
+
+	id := c.newFileID()
+	c.mu.Lock()
+	c.files[id] = of
+	c.mu.Unlock()
+	if nfi, err := os.Stat(p); err == nil {
+		var action uint32 = 1 // FILE_OPENED
+		if !exists {
+			action = 2 // FILE_CREATED
+		} else if !of.isDir && (req.disposition == 0 || req.disposition == 4 || req.disposition == 5) {
+			action = 3 // FILE_OVERWRITTEN
+		}
+		name := req.name
+		if i := lastIndexByte(name, '\\'); i >= 0 {
+			name = name[i+1:]
+		}
+		return append(header(cmdCreate, statusSuccess, h.messageID, h.treeID, h.sessionID), createBodyFI(name, nfi, action, id)...)
+	}
+	return append(header(cmdCreate, statusSuccess, h.messageID, h.treeID, h.sessionID), createBody(of.isDir, size, id)...)
+}
+
+// createPipe: Create auf dem IPC$-Baum - einzig unterstuetzter Pipe-Name ist "lsarpc" (ohne
+// "\PIPE\"-Vorsatz, so wie Windows-Clients den Namen im SMB2-Create-Request tatsaechlich schicken),
+// siehe Konzept Abschnitt 4b. Alles andere (z.B. "srvsvc", "browser", "netlogon") lehnt dieser
+// minimale Stub ab, statt so zu tun, als gaebe es die Pipe.
+func (c *conn) createPipe(name string, h parsedHeader) []byte {
+	n := name
+	if i := lastIndexByte(n, '\\'); i >= 0 { // Clients schicken manchmal "\lsarpc" statt "lsarpc"
+		n = n[i+1:]
+	}
+	if !equalFold(n, "lsarpc") {
+		return fail(cmdCreate, statusObjectNameNotFound, h)
+	}
+	of := &openFile{isPipe: true, pipe: &pipeState{}}
+	id := c.newFileID()
+	c.mu.Lock()
+	c.files[id] = of
+	c.mu.Unlock()
+	return append(header(cmdCreate, statusSuccess, h.messageID, h.treeID, h.sessionID), createBody(false, 0, id)...)
+}
+
+func readDirNames(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	names := []string{".", ".."}
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	sort.Strings(names[2:])
+	return names, nil
+}
+
+// --- Close ---
+
+func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
+	if _, ok := c.authed(h.sessionID); !ok {
+		return fail(cmdClose, statusAccessDenied, h)
+	}
+	id, ok := parseCloseReq(msg)
+	if !ok {
+		return fail(cmdClose, statusInvalidHandle, h)
+	}
+	c.mu.Lock()
+	of, ok := c.files[id]
+	delete(c.files, id)
+	c.mu.Unlock()
+	if !ok {
+		return fail(cmdClose, statusInvalidHandle, h)
+	}
+	if of.f != nil {
+		of.f.Close()
+	}
+	if of.deleteOnClose && of.path != "" && of.relPath != "" {
+		os.Remove(of.path) // Verzeichnis nur, wenn leer (os.Remove schlaegt sonst fehl)
+		return append(header(cmdClose, statusSuccess, h.messageID, h.treeID, h.sessionID), closeBody()...)
+	}
+	if len(msg) >= 64+4 && binary.LittleEndian.Uint16(msg[64+2:64+4])&0x0001 != 0 && !of.isPipe {
+		if fi, err := os.Stat(of.path); err == nil { // POSTQUERY_ATTRIB: Zeiten/Groesse mitliefern
+			return append(header(cmdClose, statusSuccess, h.messageID, h.treeID, h.sessionID), closeBodyFI(baseName(of.relPath), fi)...)
+		}
+	}
+	return append(header(cmdClose, statusSuccess, h.messageID, h.treeID, h.sessionID), closeBody()...)
+}
+
+func (c *conn) openOf(id [16]byte) (*openFile, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	of, ok := c.files[id]
+	return of, ok
+}
+
+// --- Read ---
+
+func (c *conn) handleRead(msg []byte, h parsedHeader) []byte {
+	if _, ok := c.authed(h.sessionID); !ok {
+		return fail(cmdRead, statusAccessDenied, h)
+	}
+	req, ok := parseReadReq(msg)
+	if !ok {
+		return fail(cmdRead, statusInvalidHandle, h)
+	}
+	of, ok := c.openOf(req.fileID)
+	if !ok {
+		return fail(cmdRead, statusInvalidHandle, h)
+	}
+	if of.isPipe {
+		if len(of.pipe.out) == 0 {
+			return fail(cmdRead, statusObjectNameNotFound, h) // STATUS_END_OF_FILE waere praeziser, siehe Kommentar unten
+		}
+		data := of.pipe.out
+		of.pipe.out = nil
+		return append(header(cmdRead, statusSuccess, h.messageID, h.treeID, h.sessionID), readBody(data)...)
+	}
+	if of.f == nil {
+		return fail(cmdRead, statusInvalidHandle, h)
+	}
+	buf := make([]byte, req.length)
+	n, err := of.f.ReadAt(buf, int64(req.offset))
+	if n == 0 && err != nil && err != io.EOF {
+		return fail(cmdRead, statusAccessDenied, h)
+	}
+	if n == 0 {
+		return fail(cmdRead, statusEndOfFile, h)
+	}
+	return append(header(cmdRead, statusSuccess, h.messageID, h.treeID, h.sessionID), readBody(buf[:n])...)
+}
+
+// --- Write ---
+
+func (c *conn) handleWrite(msg []byte, h parsedHeader) []byte {
+	if _, ok := c.authed(h.sessionID); !ok {
+		return fail(cmdWrite, statusAccessDenied, h)
+	}
+	req, ok := parseWriteReq(msg)
+	if !ok {
+		return fail(cmdWrite, statusInvalidHandle, h)
+	}
+	of, ok := c.openOf(req.fileID)
+	if !ok {
+		return fail(cmdWrite, statusInvalidHandle, h)
+	}
+	if of.isPipe {
+		sess, ok := c.authed(h.sessionID)
+		if !ok {
+			return fail(cmdWrite, statusAccessDenied, h)
+		}
+		handleDCERPC(c, sess, of.pipe, req.data)
+		return append(header(cmdWrite, statusSuccess, h.messageID, h.treeID, h.sessionID), writeBody(uint32(len(req.data)))...)
+	}
+	if of.f == nil {
+		return fail(cmdWrite, statusInvalidHandle, h)
+	}
+	n, err := of.f.WriteAt(req.data, int64(req.offset))
+	if err != nil {
+		return fail(cmdWrite, statusAccessDenied, h)
+	}
+	return append(header(cmdWrite, statusSuccess, h.messageID, h.treeID, h.sessionID), writeBody(uint32(n))...)
+}
+
+// --- QueryDirectory ---
+
+func (c *conn) handleQueryDirectory(msg []byte, h parsedHeader) []byte {
+	if _, ok := c.authed(h.sessionID); !ok {
+		return fail(cmdQueryDirectory, statusAccessDenied, h)
+	}
+	req, ok := parseQueryDirReq(msg)
+	if !ok {
+		return fail(cmdQueryDirectory, statusInvalidHandle, h)
+	}
+	of, ok := c.openOf(req.fileID)
+	if !ok || !of.isDir {
+		return fail(cmdQueryDirectory, statusInvalidHandle, h)
+	}
+	if !dirClassOK(req.class) {
+		return fail(cmdQueryDirectory, statusInvalidInfo, h)
+	}
+	if !of.dirSeen || req.flags&0x11 != 0 { // erste Anfrage, RESTART_SCANS oder REOPEN: neu einlesen
+		if names, err := readDirNames(of.path); err == nil {
+			of.dirNames = names
+		}
+		of.dirPos, of.dirPat, of.dirSeen, of.dirHit = 0, req.pattern, true, false
+	}
+	outLen := int(req.outLen)
+	if outLen <= 0 || outLen > 1<<20 {
+		outLen = 1 << 16
+	}
+	var out []byte
+	lastStart := -1
+	for of.dirPos < len(of.dirNames) {
+		name := of.dirNames[of.dirPos]
+		if !wildMatch(of.dirPat, name) {
+			of.dirPos++
+			continue
+		}
+		full := of.path
+		if name != "." && name != ".." { // ".." der Freigabewurzel darf nicht nach aussen zeigen
+			full = of.path + string(os.PathSeparator) + name
+		}
+		fi, err := os.Lstat(full)
+		if err != nil { // inzwischen geloescht: ueberspringen
+			of.dirPos++
+			continue
+		}
+		e, _ := dirEntry(req.class, uint32(of.dirPos), name, full, fi)
+		start := len(out)
+		if start > 0 {
+			start = (start + 7) &^ 7 // jeder Eintrag 8-Byte-ausgerichtet (MS-FSCC 2.4)
+		}
+		if start+len(e) > outLen {
+			if lastStart < 0 {
+				return fail(cmdQueryDirectory, 0xC0000004, h) // STATUS_INFO_LENGTH_MISMATCH: nicht mal ein Eintrag passt
+			}
+			break
+		}
+		if lastStart >= 0 {
+			out = append(out, make([]byte, start-len(out))...)
+			binary.LittleEndian.PutUint32(out[lastStart:lastStart+4], uint32(start-lastStart))
+		}
+		out = append(out, e...)
+		lastStart = start
+		of.dirPos++
+		of.dirHit = true
+		if req.flags&0x02 != 0 { // RETURN_SINGLE_ENTRY
+			break
+		}
+	}
+	if lastStart < 0 {
+		if !of.dirHit {
+			return fail(cmdQueryDirectory, statusNoSuchFile, h)
+		}
+		return fail(cmdQueryDirectory, statusNoMoreFiles, h)
+	}
+	return append(header(cmdQueryDirectory, statusSuccess, h.messageID, h.treeID, h.sessionID), queryDirBody(out)...)
+}
+
+// --- QueryInfo/SetInfo: nur InfoType=SECURITY (Explorer-Security-Tab, Konzept Abschnitte 3-4) ---
+
+func (c *conn) handleQueryInfo(msg []byte, h parsedHeader) []byte {
+	sess, ok := c.authed(h.sessionID)
+	if !ok {
+		return fail(cmdQueryInfo, statusAccessDenied, h)
+	}
+	req, ok := parseQueryInfoReq(msg)
+	if !ok {
+		return fail(cmdQueryInfo, statusInvalidHandle, h)
+	}
+	of, ok := c.openOf(req.fileID)
+	if !ok {
+		return fail(cmdQueryInfo, statusInvalidHandle, h)
+	}
+	if req.infoType == infoTypeFile || req.infoType == infoTypeFilesystem {
+		var data []byte
+		if of.isPipe {
+			return fail(cmdQueryInfo, statusNotSupported, h)
+		}
+		if req.infoType == infoTypeFile {
+			fi, err := os.Stat(of.path)
+			if err != nil {
+				return fail(cmdQueryInfo, statusObjectNameNotFound, h)
+			}
+			if data, ok = fileInfo(req.class, of, fi); !ok {
+				if trace {
+					log.Printf("smb trace: queryinfo FILE class %d not supported", req.class)
+				}
+				return fail(cmdQueryInfo, statusInvalidInfo, h)
+			}
+		} else {
+			root := c.s.ShareRoot
+			if t, ok := c.treeOf(h.treeID); ok && t.root != "" {
+				root = t.root
+			}
+			if data, ok = fsInfo(req.class, root, c.s.ShareName); !ok {
+				if trace {
+					log.Printf("smb trace: queryinfo FS class %d not supported", req.class)
+				}
+				return fail(cmdQueryInfo, statusInvalidInfo, h)
+			}
+		}
+		st := statusSuccess
+		if req.outBufLen > 0 && uint32(len(data)) > req.outBufLen {
+			data, st = data[:req.outBufLen], statusBufferOverflow // variable Laenge: gekuerzt + Warnung
+		}
+		return append(header(cmdQueryInfo, st, h.messageID, h.treeID, h.sessionID), queryInfoBody(data)...)
+	}
+	if req.infoType != infoTypeSecurity {
+		return fail(cmdQueryInfo, statusNotSupported, h)
+	}
+	ctx := context.Background()
+	acl, ok := c.aclOf(ctx, sess, of)
+	if !ok {
+		return fail(cmdQueryInfo, statusAccessDenied, h)
+	}
+	sd, err := EncodeSD(acl)
+	if err != nil {
+		return fail(cmdQueryInfo, statusAccessDenied, h)
+	}
+	if req.outBufLen > 0 && uint32(len(sd)) > req.outBufLen {
+		return fail(cmdQueryInfo, statusBufferTooSmall, h)
+	}
+	return append(header(cmdQueryInfo, statusSuccess, h.messageID, h.treeID, h.sessionID), queryInfoBody(sd)...)
+}
+
+func (c *conn) handleSetInfo(msg []byte, h parsedHeader) []byte {
+	sess, ok := c.authed(h.sessionID)
+	if !ok {
+		return fail(cmdSetInfo, statusAccessDenied, h)
+	}
+	req, ok := parseSetInfoReq(msg)
+	if !ok {
+		return fail(cmdSetInfo, statusInvalidHandle, h)
+	}
+	of, ok := c.openOf(req.fileID)
+	if !ok {
+		return fail(cmdSetInfo, statusInvalidHandle, h)
+	}
+	if req.infoType == infoTypeFile {
+		st := c.setFileInfo(req.class, req.data, of, h.treeID)
+		if trace && st != statusSuccess {
+			log.Printf("smb trace: setinfo FILE class %d -> 0x%08x", req.class, st)
+		}
+		if st != statusSuccess {
+			return fail(cmdSetInfo, st, h)
+		}
+		return append(header(cmdSetInfo, statusSuccess, h.messageID, h.treeID, h.sessionID), setInfoBody()...)
+	}
+	if req.infoType != infoTypeSecurity {
+		return fail(cmdSetInfo, statusNotSupported, h)
+	}
+	ctx := context.Background()
+	cur, ok := c.aclOf(ctx, sess, of)
+	if !ok {
+		return fail(cmdSetInfo, statusAccessDenied, h)
+	}
+	userSID, groupSIDs, ok := c.userToken(ctx, sess.user)
+	if !ok || !cur.Allowed(userSID, groupSIDs, RightChangeACL) {
+		return fail(cmdSetInfo, statusAccessDenied, h)
+	}
+	newAcl, err := DecodeSD(req.data)
+	if err != nil {
+		return fail(cmdSetInfo, statusInvalidHandle, h)
+	}
+	// SECURITY_INFORMATION-Bits: nur die angeforderten Teile uebernehmen, Rest (z.B. Owner, wenn
+	// Explorer nur die DACL setzt) vom bisherigen Bestand beibehalten statt zu loeschen.
+	if req.addInfo&secInfoOwner == 0 {
+		newAcl.Owner = cur.Owner
+	}
+	if req.addInfo&secInfoGroup == 0 {
+		newAcl.Group = cur.Group
+	}
+	if req.addInfo&secInfoDacl == 0 {
+		newAcl.Aces = cur.Aces
+	}
+	if c.s.Acl == nil {
+		return fail(cmdSetInfo, statusAccessDenied, h)
+	}
+	if err := c.s.Acl.Set(of.relPath, newAcl); err != nil {
+		return fail(cmdSetInfo, statusAccessDenied, h)
+	}
+	return append(header(cmdSetInfo, statusSuccess, h.messageID, h.treeID, h.sessionID), setInfoBody()...)
+}
+
+// aclOf: liest die gespeicherte Acl (oder die Ersatz-ACL aus den POSIX-Bits, falls fuer diesen Pfad
+// noch keine eigene gespeichert wurde - defaultACLFromMode, acl.go). Das zugrundeliegende OS-Verzeichnis
+// gehoert auf diesem Server ohnehin immer dem cs-team-Prozess selbst (Mode=internal, kein Per-User-
+// Dateisystemzugriff - siehe acl.go-Kommentar zu defaultACLFromMode); als Ersatz-Owner/-Group fuer eine
+// Datei ohne eigene ACL dient deshalb der anfragende Benutzer selbst bzw. seine erste aufgeloeste
+// Gruppe, nicht der echte OS-Dateieigentuemer.
+func (c *conn) aclOf(ctx context.Context, sess *session, of *openFile) (Acl, bool) {
+	if c.s.Acl == nil {
+		return Acl{}, false
+	}
+	fi, err := os.Stat(of.path)
+	if err != nil {
+		return Acl{}, false
+	}
+	userSID, groupSIDs, ok := c.userToken(ctx, sess.user)
+	if !ok {
+		return Acl{}, false
+	}
+	groupSID := everyoneSID
+	if len(groupSIDs) > 0 {
+		groupSID = groupSIDs[0]
+	}
+	acl, err := c.s.Acl.Get(of.relPath, fi, userSID, groupSID)
+	if err != nil {
+		return Acl{}, false
+	}
+	return acl, true
+}
+
+func lastIndexByte(s string, b byte) int {
+	for i := len(s) - 1; i >= 0; i-- {
+		if s[i] == b {
+			return i
+		}
+	}
+	return -1
+}
+
+func equalFold(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := 0; i < len(a); i++ {
+		ca, cb := a[i], b[i]
+		if 'A' <= ca && ca <= 'Z' {
+			ca += 'a' - 'A'
+		}
+		if 'A' <= cb && cb <= 'Z' {
+			cb += 'a' - 'A'
+		}
+		if ca != cb {
+			return false
+		}
+	}
+	return true
+}

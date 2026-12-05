@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/mail"
 	"net/url"
+	"os"
 	"regexp"
 	"sort"
 	"strconv"
@@ -525,6 +526,15 @@ func (s *Settings) set(in settingsIn) error {
 	return nil
 }
 
+// listenDefault: wie main.env("CS_LISTEN", ":8080"), aber lokal (chat kann main nicht importieren) -
+// nur fuer die reine Anzeige in den Grundeinstellungen (Feld "napp.listen", 2026-12-04).
+func listenDefault(v string) string {
+	if v == "" {
+		return ":8080"
+	}
+	return v
+}
+
 func (s *Settings) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler, m *Mailer) {
 	admin := func(fn http.HandlerFunc) http.Handler {
 		return wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -544,6 +554,9 @@ func (s *Settings) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handl
 		json.NewEncoder(w).Encode(map[string]any{
 			"host": c.Host, "port": c.Port, "user": c.User, "from": c.From, "tls": c.TLS, "passSet": c.Pass != "",
 			"alt": altOut(own.Alt), // zweiter Mailserver (0.71), nur Gespeichertes, Passwort nie
+			// napp: nur Anzeige (2026-12-04) - Ordner/Port sind Startparameter aus dem napp-it-Menue (team.par/team.cfg:
+			// CS_DIR, CS_LISTEN, siehe cstlib.pl) und werden hier nie geaendert, nur gezeigt (Grundeinstellungen-Reiter).
+			"napp": map[string]any{"dir": os.Getenv("CS_DIR"), "listen": strings.TrimPrefix(listenDefault(os.Getenv("CS_LISTEN")), ":")},
 			"public": own.Public, "private": s.AllowPrivate(), "enabled": c.Enabled(),
 			"envHost":   s.Env.Host != "", // Vorgabe aus den Startparametern vorhanden
 			"video":     s.Video(),

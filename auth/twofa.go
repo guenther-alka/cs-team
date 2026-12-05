@@ -64,9 +64,9 @@ type AppPass struct {
 }
 
 type sessEnt struct {
-	h   [32]byte
-	exp time.Time
-	app string // ID des App-Passworts, leer = Passwort + Code
+	h    [32]byte
+	exp  time.Time
+	app  string // ID des App-Passworts, leer = Passwort + Code
 	user string // Konto (dropSessions verwirft nur die Sitzungen des betroffenen Kontos)
 }
 
@@ -181,7 +181,9 @@ func (a *Auth) sessKey(name, ip, pass string) [32]byte {
 
 func sessHash(u Account) [32]byte { return sha256.Sum256([]byte(u.Hash + "\x00" + u.TOTP)) }
 
-func appHash(u Account, p AppPass) [32]byte { return sha256.Sum256([]byte("app\x00" + p.Hash + "\x00" + u.TOTP)) }
+func appHash(u Account, p AppPass) [32]byte {
+	return sha256.Sum256([]byte("app\x00" + p.Hash + "\x00" + u.TOTP))
+}
 
 // sessGood: gültige Sitzung (Passwort + Code bzw. App-Passwort) aus dem Speicher; app = der Eintrag gehört einem App-Passwort.
 func (a *Auth) sessGood(u Account, key [32]byte) (ok, app bool) {

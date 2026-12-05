@@ -23,11 +23,15 @@ type ExpGroup struct {
 
 // ExportData liefert die exportierten Konten und Gruppen, nach Name sortiert (LDAP-Dienst: ohne Spiegelkonten, deren
 // Passwort das Quellverzeichnis prueft).
-func (a *Auth) ExportData(ctx context.Context) ([]ExpUser, []ExpGroup) { return a.exportData(ctx, false) }
+func (a *Auth) ExportData(ctx context.Context) ([]ExpUser, []ExpGroup) {
+	return a.exportData(ctx, false)
+}
 
 // ExportDataOS: wie ExportData, aber mit Spiegelkonten (Name ohne @, 0.72): Betriebssystem-Konten fuer SMB auf dem
 // cs-team-Rechner. Ihr Passwort setzt cs-team bei der naechsten erfolgreichen Anmeldung (Verzeichnis oder Zwischenspeicher).
-func (a *Auth) ExportDataOS(ctx context.Context) ([]ExpUser, []ExpGroup) { return a.exportData(ctx, true) }
+func (a *Auth) ExportDataOS(ctx context.Context) ([]ExpUser, []ExpGroup) {
+	return a.exportData(ctx, true)
+}
 
 func (a *Auth) exportData(ctx context.Context, withDir bool) ([]ExpUser, []ExpGroup) {
 	a.refresh(ctx)

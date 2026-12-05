@@ -10,6 +10,7 @@ import (
 	"context"
 	"crypto/tls"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -21,6 +22,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,14 +32,16 @@ import (
 
 	"cs-team/ai"
 	"cs-team/auth"
-	"cs-team/ha"
 	"cs-team/cal"
 	"cs-team/chat"
 	"cs-team/doc"
 	"cs-team/files"
+	"cs-team/ha"
 	"cs-team/news"
 	"cs-team/office"
+	"cs-team/osacct"
 	"cs-team/share"
+	"cs-team/smb"
 	"cs-team/store"
 	"cs-team/tasks"
 )
@@ -80,7 +84,7 @@ func envIdentity() auth.Identity {
 		DefaultRealm: env("CS_IDENTITY_REALM_DEFAULT", ""),           // Namensraum fÃ¼r Namen ohne @ (Anzeige)
 		AdmitGroups:  envList(os.Getenv("CS_IDENTITY_ADMIT_GROUPS")), // Gruppen im Verzeichnis (leer = alle)
 		LocalGroup:   env("CS_IDENTITY_LOCAL_GROUP", ""),             // cs-team-Gruppe der Verzeichnisbenutzer
-		AllowLocal:   os.Getenv("CS_IDENTITY_ALLOW_LOCAL") == "1", // ohne Wirkung (0.55): lokale Konten sind immer erlaubt
+		AllowLocal:   os.Getenv("CS_IDENTITY_ALLOW_LOCAL") == "1",    // ohne Wirkung (0.55): lokale Konten sind immer erlaubt
 		CacheDays:    envInt("CS_IDENTITY_CACHE_DAYS", 0),
 		URL:          env("CS_IDENTITY_URL", ""),       // ldap://host:389 oder ldaps://host:636
 		Base:         env("CS_IDENTITY_BASE", ""),      // Suchbasis, z.B. DC=local,DC=de
@@ -127,14 +131,18 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.72.1" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.76.1" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
 // haSvc: Ausfallschutz (Startoption CS_FAILOVER); haStandby = nur lesen, keine Hintergrundauftraege (docs/HA_SPEC.md)
+// osAcctMgr: CS_OSACCOUNTS=1 (osacct_glue.go), nil wenn aus oder auf diesem GOOS nicht unterstuetzt;
+// 2026-12-04 fuer den read-only Status in der Settings-Oberflaeche (Tab "SMB") sichtbar gemacht, siehe routes().
 var (
 	haSvc     *ha.Svc
 	haStandby bool
+	smbMode   smb.Mode // 2026-12-05: Mode="internal"/"osaccounts"/"" (FromEnv in main()), fuer /api/osaccounts ("internal")
+	osAcctMgr *osacct.Mgr
 )
 
 func init() { auth.Version = version }
@@ -203,8 +211,8 @@ func main() {
 
 	a.TrustProxy = os.Getenv("CS_TRUST_PROXY") == "1"
 	auth.LoginForm = os.Getenv("CS_LOGIN_FORM") != "0" // Anmeldeformular mit Sitzungs-Cookie (Standard; CS_LOGIN_FORM=0 = Browser-Dialog wie bisher). WebDAV/CalDAV bleiben bei Basic Auth
-	auth.OIDCFromEnv(os.Getenv, log.Printf)           // OIDC-Anbieter (CS_OIDC, CS_OIDC_BASE, CS_OIDC_<ID>_...), nur mit Anmeldeformular
-	if n := envInt("CS_MAX_FAILS_IP", 0); n > 0 { // Fehlversuche je Adresse bis zur Sperre (Schul-NAT/Proxy: hÃ¶her setzen)
+	auth.OIDCFromEnv(os.Getenv, log.Printf)            // OIDC-Anbieter (CS_OIDC, CS_OIDC_BASE, CS_OIDC_<ID>_...), nur mit Anmeldeformular
+	if n := envInt("CS_MAX_FAILS_IP", 0); n > 0 {      // Fehlversuche je Adresse bis zur Sperre (Schul-NAT/Proxy: hÃ¶her setzen)
 		auth.MaxFailsIP = n
 	}
 	if !haStandby {
@@ -245,24 +253,74 @@ func main() {
 
 	// Betriebssystem-Konten fuer den SMB-Server auf diesem Rechner (CS_OSACCOUNTS=1, osacct_glue.go)
 	osm := newOSAccounts(st, a, haName, haStandby)
+	osAcctMgr = osm // 2026-12-04: fuer den read-only Status in /api/osaccounts (routes(), Settings-Tab "SMB")
 	if len(os.Args) == 3 && os.Args[1] == "osaccounts" {
 		osAccountsCmd(osm, os.Args[2])
 		return
 	}
 	if osm != nil {
 		a.OnPlain = osm.Plain
-		if haMode == "master" { // Failover/Umzug: Zustand des letzten Masters uebernehmen (Rechner-SID, SMB-Passwoerter, SIDs in ACL)
-			if last, need := osm.NeedAdopt(ctx); need {
-				log.Printf("osaccounts: last master was %s, adopting", last)
-				if err := osm.Adopt(ctx, false); err != nil {
-					log.Println("osaccounts:", err)
-				}
-			}
-		}
 		if !haStandby {
 			osm.Run(ctx, time.Minute)
 		}
 		log.Printf("osaccounts: on (%s), host %s, standby %v", runtime.GOOS, haName, haStandby)
+	}
+
+	// Mode="internal" (2026-12-05, zweiter Baustein - SessionSetup/TreeConnect/Create/Read/Write/
+	// QueryDirectory, siehe csweb-gui/data/howto.ai/cs-team-smb.info Abschnitt 2 und smb/conn.go):
+	// cs-teams eigener SMB2-Server, Startparameter CS_SMB_INTERNAL=1 (napp-it-Menue, wie CS_OSACCOUNTS
+	// gleichrangig neben diesem Modus, nie gleichzeitig - FromEnv lehnt beide zusammen ab). Faengt den
+	// Betriebssystem-eigenen SMB-Dienst NICHT automatisch ab (das bleibt eine eigene, ausdruecklich
+	// bestaetigte Settings-Aktion, siehe smb/osctl.go) - belegt Port 445 schon der native Dienst, schlaegt
+	// das Listen schlicht fehl und wird geloggt, statt den Dienst des Admins ungefragt zu stoppen.
+	var err2 error
+	smbMode, err2 = smb.FromEnv()
+	if err2 != nil {
+		log.Fatal(err2)
+	}
+	if smbMode == smb.ModeInternal && !haStandby {
+		// a.OnPlain ist an dieser Stelle garantiert noch frei: osm (oben) ist nil, da CS_OSACCOUNTS und
+		// CS_SMB_INTERNAL sich gegenseitig ausschliessen (smb.FromEnv). Die NT-Hashes landen repliziert
+		// in auth.Account.NTHash statt host-lokal (osacct-Muster) - kein "erst beim naechsten Login auf
+		// diesem Host" nach einem HA-Failover.
+		a.OnPlain = (&smb.CredMgr{SetNTHash: a.SetNTHash}).Plain
+
+		shareRoot := env("CS_SMB_SHARE_ROOT", filepath.Join(".", "smb-share"))
+		if err := os.MkdirAll(shareRoot, 0o755); err != nil {
+			log.Fatal("smb (internal): share root: ", err)
+		}
+		shareRootAbs, err := filepath.Abs(shareRoot)
+		if err != nil {
+			shareRootAbs = shareRoot
+		}
+		srv := smb.NewServer()
+		srv.ShareName = env("CS_SMB_SHARE_NAME", "share")
+		srv.ShareRoot = shareRootAbs
+		srv.NTHashOf = a.NTHashOf
+
+		// Store/UserInfo/Acl (2026-12-05, Schritt 3 - QueryInfo/SetInfo SECURITY, siehe smb/sid.go,
+		// smb/aclstore.go): Store traegt die einmalig erzeugte, replizierte Domaenen-SID. UserInfo
+		// liefert Uid/Gids eines Kontos (auth.Auth.SMBToken, siehe auth/smbtoken.go). Acl ist die
+		// Zwischenstufen-Persistenz (jsonAclStore) - bewusst eine einzelne JSON-Datei ausserhalb des
+		// Freigabe-Baums (Geschwister-Pfad zu ShareRoot), damit sie nie in QueryDirectory auftaucht;
+		// host-lokal wie osacct's Dateien, nicht Teil der HA-Replikation (siehe CHANGELOG).
+		srv.Store = st
+		srv.UserInfo = a.SMBToken
+		srv.Acl = smb.NewJSONAclStore(filepath.Join(filepath.Dir(shareRootAbs), ".smb-acl.json"))
+
+		// LookupName/LookupID (2026-12-05, Schritt 4 - LSARPC-Stub, siehe smb/lsarpc.go): dieselben
+		// Haken-Einspritz-Muster wie oben, diesmal fuer Explorers "Select Users or Groups"-Dialog und
+		// die Namensanzeige im Security-Tab (auth.Auth.SMBLookupName/SMBLookupID, siehe auth/smbtoken.go).
+		srv.LookupName = a.SMBLookupName
+		srv.LookupID = a.SMBLookupID
+
+		smbAddr := env("CS_SMB_LISTEN", ":445")
+		go func() {
+			if err := srv.ListenAndServe(smbAddr); err != nil {
+				log.Println("smb (internal):", err, "- host SMB or something else already on", smbAddr+"?")
+			}
+		}()
+		log.Printf("smb (internal): listening on %s, share \\\\<host>\\%s -> %s (NTLMv2, Explorer-Security-Tab+Namensaufloesung seit 0.76.0, kein napp-it-ACL-UI)", smbAddr, srv.ShareName, srv.ShareRoot)
 	}
 
 	handler := routes(st, a)
@@ -385,7 +443,9 @@ func routes(st store.Store, a *auth.Auth) http.Handler {
 		cs.MaxMB = int64(n)
 	}
 	cs.Routes(mux, a.Wrap)
-	if !haStandby { cs.RunRetention(context.Background()) } // Aufbewahrung Chat je Gruppe (stÃ¼ndlich)
+	if !haStandby {
+		cs.RunRetention(context.Background())
+	} // Aufbewahrung Chat je Gruppe (stÃ¼ndlich)
 	envSMTP := chat.SMTP{Host: os.Getenv("CS_SMTP_HOST"), Port: os.Getenv("CS_SMTP_PORT"), User: os.Getenv("CS_SMTP_USER"), Pass: os.Getenv("CS_SMTP_PASS"), From: os.Getenv("CS_SMTP_FROM"), TLS: os.Getenv("CS_SMTP_TLS")}
 	cfg := chat.NewSettings(st, envSMTP, os.Getenv("CS_CHAT_ALLOW_PRIVATE") == "1") // Einstellungen der OberflÃ¤che; Umgebung nur als Vorgabe
 	if n, err := strconv.ParseInt(os.Getenv("CS_QUOTA_MB"), 10, 64); err == nil && n > 0 {
@@ -400,10 +460,12 @@ func routes(st store.Store, a *auth.Auth) http.Handler {
 	a.WarmDir(context.Background()) // Verzeichnisverbindung im Hintergrund offen halten (erster Aufbau ist nach Leerlauf trÃ¤ge)
 	fsvc.Quota = cfg.Quota          // Dateikontingent aus den Einstellungen
 	fsvc.TrashDays = cfg.TrashDays
-	fsvc.PubMax = cfg.PubMaxDays // Ã¶ffentliche Links: lÃ¤ngste GÃ¼ltigkeit (globale Einstellung, 0 = unbegrenzt erlaubt)
+	fsvc.PubMax = cfg.PubMaxDays     // Ã¶ffentliche Links: lÃ¤ngste GÃ¼ltigkeit (globale Einstellung, 0 = unbegrenzt erlaubt)
 	auth.Enforce2FA = cfg.Enforce2FA // Zwei-Faktor-Pflicht fÃ¼r globale Admins (globale Einstellung)
-	if !haStandby { go fsvc.RunTrash(context.Background()) } // abgelaufene EintrÃ¤ge im Papierkorb entfernen
-	cs.Cfg = cfg                           // Videochat-Server aus den Einstellungen
+	if !haStandby {
+		go fsvc.RunTrash(context.Background())
+	} // abgelaufene EintrÃ¤ge im Papierkorb entfernen
+	cs.Cfg = cfg // Videochat-Server aus den Einstellungen
 	mailer := &chat.Mailer{St: st, Chat: cs, Cfg: cfg}
 	cb.Mail, cb.MailOK = mailer.Invite, mailer.MailEnabled
 	auth.SendMail, auth.MailOK = mailer.SendOne, mailer.MailEnabled
@@ -413,7 +475,7 @@ func routes(st store.Store, a *auth.Auth) http.Handler {
 	ts := tasks.New(st)
 	ts.Notify = func(user, subj, text string) { notifyUser(mailer, user, "task", subj, text) }
 	cs.Notify = func(user, subj, text string) { notifyUser(mailer, user, "mention", subj, text) } // Erwaehnung und Antwort im Chat (chat/notify.go)
-	cs.NotifyDM = func(user, subj, text string) { notifyUser(mailer, user, "dm", subj, text) }       // 1:1-Nachricht
+	cs.NotifyDM = func(user, subj, text string) { notifyUser(mailer, user, "dm", subj, text) }    // 1:1-Nachricht
 	cs.Base = cfg.PublicURL
 	ts.Base = cfg.PublicURL
 	ts.ClosedDays = cfg.ClosedDays // Aufbewahrung abgeschlossener Aufgaben (globale Einstellung, 0 = unbegrenzt)
@@ -427,6 +489,48 @@ func routes(st store.Store, a *auth.Auth) http.Handler {
 		ts.Start(context.Background())
 	}
 	haSvc.Routes(mux, a.Wrap, func(r *http.Request) bool { return auth.IsAdmin(r.Context()) })
+	// /api/osaccounts (2026-12-04): nur lesender Status fuer den Settings-Tab "SMB" (CS_OSACCOUNTS wird per
+	// Startparameter im napp-it-Menue gesetzt, siehe cstlib.pl osacct/osacct_shares - hier nur Anzeige, analog haPanel).
+	mux.Handle("GET /api/osaccounts", a.Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !auth.IsAdmin(r.Context()) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		// smbInternalInfo: Status von Mode="internal" (2026-12-05 - SessionSetup/TreeConnect/Create/Read/
+		// Write/QueryDirectory, siehe smb/conn.go) fuer dieselbe Anzeige wie CS_OSACCOUNTS; beide koennen
+		// gleichzeitig im JSON stehen, da main() den Start bereits ablehnt, wenn beide Startparameter
+		// gleichzeitig gesetzt sind.
+		smbInternal := map[string]any{"mode": string(smbMode), "listen": env("CS_SMB_LISTEN", ":445")}
+		if host, err := smb.DetectHostSMB(); err == nil && host.Known {
+			smbInternal["hostRunning"] = host.Running
+			smbInternal["hostName"] = host.Name
+		}
+		if osAcctMgr == nil {
+			json.NewEncoder(w).Encode(map[string]any{"enabled": false, "os": runtime.GOOS, "internal": smbInternal})
+			return
+		}
+		s, err := osAcctMgr.LoadState(r.Context())
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		users := make([]string, 0, len(s.Users))
+		for u := range s.Users {
+			users = append(users, u)
+		}
+		sort.Strings(users)
+		locked := make([]string, 0, len(s.Locked))
+		for u, v := range s.Locked {
+			if v {
+				locked = append(locked, u)
+			}
+		}
+		sort.Strings(locked)
+		json.NewEncoder(w).Encode(map[string]any{
+			"enabled": true, "host": osAcctMgr.Host, "os": runtime.GOOS,
+			"users": users, "groups": len(s.Groups), "locked": locked, "internal": smbInternal,
+		})
+	})))
 	auth.RenameHooks = []auth.RenameHook{ // Jahrgangswechsel im Modus "Gruppe wird umbenannt": jedes Modul benennt seine Daten um
 		{Name: "files", Rename: fsvc.RenameGroup, Used: fsvc.FolderUsed},
 		{Name: "file shares", Rename: fsvc.RenameShares},
@@ -443,7 +547,7 @@ func routes(st store.Store, a *auth.Auth) http.Handler {
 		{Name: "files", Count: fsvc.UserCount, Purge: fsvc.PurgeUser},
 		{Name: "documents", Count: hub.UserCount, Purge: hub.PurgeUser},
 		{Name: "calendar", Count: cb.UserCount, Purge: cb.PurgeUser},
-		{Name: "news", Early: true, Count: ns.Count, Purge: ns.Purge}, // vor dem Anonymisieren, sonst findet Purge die Aushaenge nicht mehr
+		{Name: "news", Early: true, Count: ns.Count, Purge: ns.Purge},         // vor dem Anonymisieren, sonst findet Purge die Aushaenge nicht mehr
 		{Name: "chat", Early: true, Count: cs.UserCount, Purge: cs.PurgeUser}, // 1:1-Kanaele, eigene Anhaenge, auf Wunsch die Nachrichten
 	}
 	auth.AnonHooks = []auth.AnonHook{ // Benutzer lÃ¶schen mit Option "anonymize": der Name bleibt in Inhalten der Gruppen nicht stehen
@@ -494,7 +598,7 @@ func routes(st store.Store, a *auth.Auth) http.Handler {
 	aiSvc.Routes(mux, a.Wrap)
 	web, _ := fs.Sub(webFS, "web")
 	mux.Handle("GET /lang/", a.Public(http.HandlerFunc(langHandler))) // Public: ohne Anmeldung nur bei CS_LOGIN_FORM=1 (auth/session.go)
-	if d := webcraftDir(); d != "" { // Webcraft-Apps selbst ausliefern (ohne cs-proxy), webcraft.go
+	if d := webcraftDir(); d != "" {                                  // Webcraft-Apps selbst ausliefern (ohne cs-proxy), webcraft.go
 		mux.Handle("/webcraft/", a.Public(webcraftHandler(d)))
 		log.Println("webcraft:", d)
 	} else if !napp() { // Standalone (ohne napp-it oder mit standalone.set): leere App-Liste, nie die Apps von napp-it/cs-proxy

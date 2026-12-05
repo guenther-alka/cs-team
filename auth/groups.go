@@ -70,26 +70,26 @@ func groupCalMode(s string) (string, bool) {
 }
 
 type Group struct {
-	Areas  []string `json:"areas"`            // Bereiche mit Schreibrecht ("ändern")
-	Read   []string `json:"read,omitempty"`   // Bereiche nur lesen
-	Admins []string `json:"admins,omitempty"` // Gruppen-Admins: verwalten Mitglieder ihrer Gruppe
-	Dir    []string `json:"dir,omitempty"`    // Mitglieder-Quelle Verzeichnis: "DOMAENE\gruppe" oder "gruppe" (0.55)
-	Sub    []string `json:"sub,omitempty"`    // Mitglieder-Quelle cs-team: "@untergruppe" oder Gruppenname (0.55)
-	Unit   []string `json:"unit,omitempty"`   // Mitglieder-Quelle Organisation: "#schule" = alle Mitglieder der Gruppen dieser Organisation (0.55)
-	Chat   string   `json:"chat,omitempty"`   // Gruppen-Chat: "" = member, "admin" (nur Admins schreiben), "off"
-	Msg    string   `json:"msg,omitempty"`    // Nachrichten an die Gruppe: "" = admin, "member", "off"
-	Tasks  string   `json:"tasks,omitempty"`  // wer Aufgaben der Gruppe anlegen darf: "" = member, "admin", "off"
-	Chans  string   `json:"chans,omitempty"`  // wer weitere Chat-Kanäle anlegen darf: "" = admin, "member", "off" (niemand)
-	ChatDays int    `json:"chatDays,omitempty"` // Aufbewahrung Chat in Tagen: ältere Nachrichten werden gelöscht (0 = unbegrenzt)
-	Units  []string `json:"units,omitempty"`  // Organisationen (leer = "all")
-	Stay   []string `json:"stay,omitempty"`   // Wiederholer: bleiben beim nächsten Jahrgangswechsel in der Gruppe (wird danach geleert)
-	AI     string   `json:"ai,omitempty"`     // KI-Assistent legt Dokumente an: "" = nur Admins, "member" = auch Mitglieder (Gruppen-Admin schaltet)
-	Comment string  `json:"comment,omitempty"` // Beschreibung der Gruppe (z.B. "3D Einfuehrung Prof xyz"), Verwalter der Gruppe aendern sie
-	DM     string   `json:"dm,omitempty"` // 1:1-Nachrichten in der Gruppe: "" = aus, "admin" = nur Gruppen-Admin und Mitglied, "member" = Mitglieder untereinander (Gruppen-Admin schaltet)
-	Folder string   `json:"folder,omitempty"` // Gruppenordner: "" keiner, "ro" Mitglieder lesen (Gruppen-Admins schreiben), "rw" Mitglieder lesen+schreiben
-	Gid    int      `json:"gid,omitempty"`    // feste numerische Kennung (ids.go)
-	Short  string   `json:"short,omitempty"`  // Kurzname fuer SMB-Gruppen (bis 8 Kleinbuchstaben/Ziffern)
-	Export bool     `json:"export,omitempty"` // Gruppe in LDAP/Betriebssystem anbieten (HA_SPEC.md)
+	Areas    []string `json:"areas"`              // Bereiche mit Schreibrecht ("ändern")
+	Read     []string `json:"read,omitempty"`     // Bereiche nur lesen
+	Admins   []string `json:"admins,omitempty"`   // Gruppen-Admins: verwalten Mitglieder ihrer Gruppe
+	Dir      []string `json:"dir,omitempty"`      // Mitglieder-Quelle Verzeichnis: "DOMAENE\gruppe" oder "gruppe" (0.55)
+	Sub      []string `json:"sub,omitempty"`      // Mitglieder-Quelle cs-team: "@untergruppe" oder Gruppenname (0.55)
+	Unit     []string `json:"unit,omitempty"`     // Mitglieder-Quelle Organisation: "#schule" = alle Mitglieder der Gruppen dieser Organisation (0.55)
+	Chat     string   `json:"chat,omitempty"`     // Gruppen-Chat: "" = member, "admin" (nur Admins schreiben), "off"
+	Msg      string   `json:"msg,omitempty"`      // Nachrichten an die Gruppe: "" = admin, "member", "off"
+	Tasks    string   `json:"tasks,omitempty"`    // wer Aufgaben der Gruppe anlegen darf: "" = member, "admin", "off"
+	Chans    string   `json:"chans,omitempty"`    // wer weitere Chat-Kanäle anlegen darf: "" = admin, "member", "off" (niemand)
+	ChatDays int      `json:"chatDays,omitempty"` // Aufbewahrung Chat in Tagen: ältere Nachrichten werden gelöscht (0 = unbegrenzt)
+	Units    []string `json:"units,omitempty"`    // Organisationen (leer = "all")
+	Stay     []string `json:"stay,omitempty"`     // Wiederholer: bleiben beim nächsten Jahrgangswechsel in der Gruppe (wird danach geleert)
+	AI       string   `json:"ai,omitempty"`       // KI-Assistent legt Dokumente an: "" = nur Admins, "member" = auch Mitglieder (Gruppen-Admin schaltet)
+	Comment  string   `json:"comment,omitempty"`  // Beschreibung der Gruppe (z.B. "3D Einfuehrung Prof xyz"), Verwalter der Gruppe aendern sie
+	DM       string   `json:"dm,omitempty"`       // 1:1-Nachrichten in der Gruppe: "" = aus, "admin" = nur Gruppen-Admin und Mitglied, "member" = Mitglieder untereinander (Gruppen-Admin schaltet)
+	Folder   string   `json:"folder,omitempty"`   // Gruppenordner: "" keiner, "ro" Mitglieder lesen (Gruppen-Admins schreiben), "rw" Mitglieder lesen+schreiben
+	Gid      int      `json:"gid,omitempty"`      // feste numerische Kennung (ids.go)
+	Short    string   `json:"short,omitempty"`    // Kurzname fuer SMB-Gruppen (bis 8 Kleinbuchstaben/Ziffern)
+	Export   bool     `json:"export,omitempty"`   // Gruppe in LDAP/Betriebssystem anbieten (HA_SPEC.md)
 }
 
 func defaultGroups() map[string]Group {
@@ -610,31 +610,31 @@ func (a *Auth) groupRoutes(mux *http.ServeMux, adm func(http.HandlerFunc) http.H
 	mux.Handle("GET /api/groups", a.Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a.refresh(r.Context())
 		type row struct {
-			Name    string   `json:"name"`
-			Areas   []string `json:"areas"`
-			Read    []string `json:"read"`
-			Admins  []string `json:"admins"`
-			Folder  string   `json:"folder,omitempty"`
-			Units   []string `json:"units"`
-			Chat    string   `json:"chat"`
-			Msg     string   `json:"msg"`
-			Chans   string   `json:"chans"`
-			Tasks   string   `json:"tasks"`
-			ChatDays int     `json:"chatDays"`
-			AI      string   `json:"ai"`
-			DM      string   `json:"dm"`
-			Comment string   `json:"comment,omitempty"`
-			Gid     int      `json:"gid,omitempty"`
-			Short   string   `json:"short,omitempty"`
-			Export  bool     `json:"export,omitempty"`
-			Members []string `json:"members,omitempty"` // nur für Admin / Gruppen-Admin der Gruppe
-			Entries []string `json:"entries,omitempty"` // Mitgliederliste zum Bearbeiten: Konten + "@untergruppe" + "#organisation" + "DOMAENE\gruppe"
-			Dir     []string `json:"dir,omitempty"`     // Verzeichnisgruppen als Mitgliederquelle (nur Verwalter)
-			Sub     []string `json:"sub,omitempty"`     // cs-team-Untergruppen als Mitgliederquelle (nur Verwalter)
-			Unit    []string `json:"unit,omitempty"`    // Organisationen als Mitgliederquelle: "#schule" (nur Verwalter)
-			Stay    []string `json:"stay,omitempty"`    // Wiederholer (nur für Verwalter der Gruppe)
-			Cal     string   `json:"cal,omitempty"`     // Gruppenkalender: "" keiner, sonst "off"/"ro"/"rw" (Gruppen-Einstellungen)
-			Manage  bool     `json:"manage,omitempty"`
+			Name     string   `json:"name"`
+			Areas    []string `json:"areas"`
+			Read     []string `json:"read"`
+			Admins   []string `json:"admins"`
+			Folder   string   `json:"folder,omitempty"`
+			Units    []string `json:"units"`
+			Chat     string   `json:"chat"`
+			Msg      string   `json:"msg"`
+			Chans    string   `json:"chans"`
+			Tasks    string   `json:"tasks"`
+			ChatDays int      `json:"chatDays"`
+			AI       string   `json:"ai"`
+			DM       string   `json:"dm"`
+			Comment  string   `json:"comment,omitempty"`
+			Gid      int      `json:"gid,omitempty"`
+			Short    string   `json:"short,omitempty"`
+			Export   bool     `json:"export,omitempty"`
+			Members  []string `json:"members,omitempty"` // nur für Admin / Gruppen-Admin der Gruppe
+			Entries  []string `json:"entries,omitempty"` // Mitgliederliste zum Bearbeiten: Konten + "@untergruppe" + "#organisation" + "DOMAENE\gruppe"
+			Dir      []string `json:"dir,omitempty"`     // Verzeichnisgruppen als Mitgliederquelle (nur Verwalter)
+			Sub      []string `json:"sub,omitempty"`     // cs-team-Untergruppen als Mitgliederquelle (nur Verwalter)
+			Unit     []string `json:"unit,omitempty"`    // Organisationen als Mitgliederquelle: "#schule" (nur Verwalter)
+			Stay     []string `json:"stay,omitempty"`    // Wiederholer (nur für Verwalter der Gruppe)
+			Cal      string   `json:"cal,omitempty"`     // Gruppenkalender: "" keiner, sonst "off"/"ro"/"rw" (Gruppen-Einstellungen)
+			Manage   bool     `json:"manage,omitempty"`
 		}
 		a.mu.Lock()
 		out := []row{}
@@ -713,10 +713,10 @@ func (a *Auth) groupRoutes(mux *http.ServeMux, adm func(http.HandlerFunc) http.H
 			Cal       string   // Gruppenkalender: "" keiner, "ro" Mitglieder lesen, "rw" Mitglieder dürfen eintragen
 			Admins    []string // Gruppen-Admins (müssen existieren; werden auch Mitglied)
 			Units     []string // Organisationen (müssen existieren; leer = all)
-			ChatMode  string   `json:"chat"`  // member | admin | off (leer = member)
-			MsgMode   string   `json:"msg"`   // member | admin | off (leer = admin)
-			ChansMode string   `json:"chans"` // wer Kanäle anlegen darf: member | admin | off (leer = admin)
-			TasksMode string   `json:"tasks"` // wer Aufgaben anlegen darf: member | admin | off (leer = member)
+			ChatMode  string   `json:"chat"`     // member | admin | off (leer = member)
+			MsgMode   string   `json:"msg"`      // member | admin | off (leer = admin)
+			ChansMode string   `json:"chans"`    // wer Kanäle anlegen darf: member | admin | off (leer = admin)
+			TasksMode string   `json:"tasks"`    // wer Aufgaben anlegen darf: member | admin | off (leer = member)
 			ChatDays  int      `json:"chatDays"` // Aufbewahrung Chat in Tagen (0 = unbegrenzt)
 		}
 		if !body(w, r, &in) {
@@ -810,18 +810,18 @@ func (a *Auth) groupRoutes(mux *http.ServeMux, adm func(http.HandlerFunc) http.H
 	}))
 	mux.Handle("POST /api/groups/{name}", adm(func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			Areas  []string
-			Read   []string
-			Folder *string
-			Cal    *string // Gruppenkalender: "" keiner (entfernen), "off" Entwurf, "ro", "rw"
-			Units  *[]string
-			Chat   *string
-			Msg    *string
-			Chans  *string
-			Tasks  *string
+			Areas    []string
+			Read     []string
+			Folder   *string
+			Cal      *string // Gruppenkalender: "" keiner (entfernen), "off" Entwurf, "ro", "rw"
+			Units    *[]string
+			Chat     *string
+			Msg      *string
+			Chans    *string
+			Tasks    *string
 			ChatDays *int
-			Short  *string // Kurzname fuer SMB-Gruppen
-			Export *bool   // Gruppe in LDAP/Betriebssystem anbieten
+			Short    *string // Kurzname fuer SMB-Gruppen
+			Export   *bool   // Gruppe in LDAP/Betriebssystem anbieten
 		}
 		if !body(w, r, &in) {
 			return
@@ -1373,7 +1373,6 @@ func dropRef(l []string, name string, sub bool) []string {
 	}
 	return out
 }
-
 
 // setAccountMembers: Handliste (Account.Groups) der genannten cs-team-Konten ändern; jeder Benutzer behält mindestens
 // eine Gruppe. Nur die Handliste wird geschrieben - Mitgliedschaften aus Verzeichnis-/Untergruppen bleiben berechnet.

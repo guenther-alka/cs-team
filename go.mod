@@ -12,12 +12,12 @@ require (
 	github.com/minio/minio-go/v7 v7.3.0
 	golang.org/x/crypto v0.58.0
 	golang.org/x/sys v0.50.0
+	golang.org/x/term v0.48.0
 )
 
 require (
 	github.com/Azure/go-ntlmssp v0.1.1 // indirect
 	github.com/go-asn1-ber/asn1-ber v1.5.8 // indirect
-	golang.org/x/term v0.48.0 // indirect
 )
 
 require (

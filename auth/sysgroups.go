@@ -24,9 +24,9 @@ const (
 )
 
 var (
-	ErrSysOnly  = errors.New("only the sysadmin can create or change global admins")
+	ErrSysOnly    = errors.New("only the sysadmin can create or change global admins")
 	ErrBadComment = errors.New("comment: at most 200 characters, one line")
-	ErrSysGroup = errors.New("system groups (" + AdminGroup + ", " + GAdminGroup + ") cannot be deleted, renamed or given group admins")
+	ErrSysGroup   = errors.New("system groups (" + AdminGroup + ", " + GAdminGroup + ") cannot be deleted, renamed or given group admins")
 )
 
 func sysGroup(n string) bool { return n == AdminGroup || n == GAdminGroup }

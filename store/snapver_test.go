@@ -73,7 +73,13 @@ func TestSnapVersionsRejects(t *testing.T) {
 }
 
 func TestSnapVersionsNoZfs(t *testing.T) {
-	t.Setenv("CS_SNAP_ROOT", "")
+	// 2026-12-04: NICHT CS_SNAP_ROOT="" (Auto-Erkennung) verwenden - die laeuft die Elternordner von
+	// t.TempDir() per Lstat bis "/" hoch (snapMountOf) und findet dort auf jedem Host mit ZFS-Root-Dataset
+	// (z.B. Proxmox/.187: findmnt -no FSTYPE / -> zfs) einen echten .zfs-Ordner (ZFS versteckt .zfs nur vor
+	// readdir, nicht vor Lstat), wodurch der Test dort faelschlich supported=true liefert - kein Codefehler,
+	// sondern eine falsche Testannahme (echtes Root-ZFS statt "kein ZFS"). Stattdessen die reale Produktions-
+	// Fehlerlage testen: CS_SNAP_ROOT zeigt auf einen Pfad ohne .zfs (z.B. Fehlkonfiguration) -> supported=false.
+	t.Setenv("CS_SNAP_ROOT", filepath.Join(t.TempDir(), "no-such-zfs-mount"))
 	st, err := NewFS(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

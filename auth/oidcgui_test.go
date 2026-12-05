@@ -32,7 +32,9 @@ func TestOIDCGuiSettings(t *testing.T) {
 	}
 	root, anna := as("root", "Root-Passwort-1x"), as("anna", "Anna-Passwort-77x")
 	info := func() string { return webReq(mux, "GET", "/api/login/info", "", "", nil).Body.String() }
-	post := func(h map[string]string, js string) int { return webReq(mux, "POST", "/api/settings/oidc", js, "", h).Code }
+	post := func(h map[string]string, js string) int {
+		return webReq(mux, "POST", "/api/settings/oidc", js, "", h).Code
+	}
 
 	// nur Admins
 	if c := post(anna, `{}`); c != 403 {

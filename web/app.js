@@ -3921,73 +3921,144 @@ function aiProvBind(p){
   const q=AIP.find(x=>x.endpoint==g('aiep').value);if(q&&q.local)g('aiip').value=hostOf(q.endpoint);
   if(g('aimod').value&&(g('aikx')||(q&&q.local)))aiLoad(p);   // gespeicherte Konfiguration: Liste still nachladen
 }
-/* ---------- Einstellungen (Titel "cs-team", nur globale Admins) ---------- */
+function smbPanel(o){
+  const im=o.internal||{};
+  const internalBlock='<div class="panel"><b>'+t('Eigener SMB-Server von cs-team (Mode=internal)')+'</b>'+
+    '<div class="row">'+t('Status')+': '+(im.mode=='internal'?'<b>'+t('ein')+'</b> ('+esc(im.listen||'')+')':t('aus'))+'</div>'+
+    (im.mode=='internal'?'<div class="muted row">'+t('Vorschau: beantwortet bisher nur die Protokollaushandlung (Negotiate), noch kein Dateizugriff. Weitere Schritte (Anmeldung, Freigaben, Rechte) folgen.')+'</div>':'')+
+    (im.hostName?'<div class="row">'+t('Betriebssystem-eigener SMB-Dienst ({0})',esc(im.hostName))+': '+(im.hostRunning?t('läuft'):t('aus'))+'</div>':'')+
+    '<div class="muted row">'+t('Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).')+'</div></div>';
+  if(!o.enabled){
+    return '<div class="panel"><b>'+t('SMB (Dateifreigabe)')+'</b>'+
+      '<div class="muted row">'+t('cs-team kann Mitglieder exportierter Gruppen als Betriebssystem-Konten anlegen (gleicher Name, gleiches Passwort), damit der SMB-Server dieses Rechners (Windows-Dateifreigabe, illumos smbsrv) sie direkt bedienen kann.')+'</div>'+
+      '<div class="muted row">'+t('Ein-/Ausschalten (CS_OSACCOUNTS) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier.')+'</div>'+
+      '<div class="row">'+t('Auf diesem Rechner: aus oder nicht unterstützt ({0})',esc(o.os||''))+'</div></div>'+internalBlock;
+  }
+  const us=(o.users||[]).map(u=>'<li>'+esc(u)+(o.locked&&o.locked.includes(u)?' <span class="muted">('+t('gesperrt')+')</span>':'')+'</li>').join('');
+  return '<div class="panel"><b>'+t('SMB (Dateifreigabe)')+'</b>'+
+    '<div class="muted row">'+t('Mitglieder exportierter Gruppen werden auf diesem Rechner ({0}, {1}) als Betriebssystem-Konten angelegt; das Passwort setzt cs-team im Klartextmoment der Anmeldung.',esc(o.host||''),esc(o.os||''))+'</div>'+
+    '<div class="row">'+t('Verwaltete Gruppen')+': '+(o.groups||0)+'</div>'+
+    '<div class="row">'+t('Verwaltete Konten')+' ('+(o.users||[]).length+'):'+(us?'<ul>'+us+'</ul>':' '+t('keine'))+'</div>'+
+    '<div class="muted row">'+t('Ein-/Ausschalten und weitere Konten/Freigaben gehören zu den Startparametern des Dienstes (napp-it-Menü System > Services > cs-team), nicht hierher.')+'</div></div>'+internalBlock;
+}
+/* ---------- Einstellungen (Titel "cs-team", nur globale Admins; seit 2026-12-04 mit Reitern AI/OIDC/Mail/Basics/SMB) ---------- */
 S.set={
-  items:[{k:'cfg',label:'Einstellungen'}],cfg:{},
+  items:[{k:'cur',label:'Aktuell'},{k:'cfg',label:'Einstellungen'}],cfg:{},
   canAdd:()=>false,
-  async load(){this.items=[{k:'cur',label:t('Aktuell')},{k:'cfg',label:t('Einstellungen')}];setList(this.items);this.cfg=(await J('GET','/api/settings'))||{};this.ai=(await J('GET','/api/ai/settings'))||{};this.ais=(await J('GET','/api/ai/search-settings'))||{};this.oidc=(await J('GET','/api/settings/oidc'))||{};this.ha=(await J('GET','/api/ha'))||{};AIP=((await J('GET','/api/ai/providers'))||{}).presets||[];},
+  tab:'basics',   // Reiter im Hauptfenster (2026-12-04); links nur noch Aktuell/Einstellungen wie vor der Umstellung
+  async load(){
+    this.items=[{k:'cur',label:t('Aktuell')},{k:'cfg',label:t('Einstellungen')}];
+    setList(this.items);
+    this.cfg=(await J('GET','/api/settings'))||{};this.ai=(await J('GET','/api/ai/settings'))||{};this.ais=(await J('GET','/api/ai/search-settings'))||{};
+    this.oidc=(await J('GET','/api/settings/oidc'))||{};this.ha=(await J('GET','/api/ha'))||{};this.osa=(await J('GET','/api/osaccounts'))||{};
+    AIP=((await J('GET','/api/ai/providers'))||{}).presets||[];
+  },
   home(){this.select('cfg');},
   select(k){
     if(k=='cur'){go('today');return;}
+    if(['basics','accounts','ha','ai','oidc','mail','smb'].includes(k))this.tab=k;   // Speichern-Knöpfe rufen select(<eigener Reiter>) auf, um den Reiter aktiv zu halten
     sel='cfg';setList(this.items);upd();$('#main').className='';
     const c=this.cfg,a=this.ai||{},v=x=>esc(c[x]||'');
     const tls=[['','Standard (nach Port)'],['starttls','STARTTLS (587)'],['ssl','SSL (465)'],['none','ohne (25)']];
-    $('#main').innerHTML='<h3>'+t('Einstellungen')+' <small class="muted">cs-team v'+esc(me.version||'')+'</small></h3><div class="muted">'+t('Diese Einstellungen gelten für cs-team selbst und wirken sofort ohne Neustart. Die Startparameter des Dienstes (Port, Speicher, HTTPS, Admin) stehen nicht hier.')+'</div>'+
-     '<div class="panel"><b>'+t('Mail (SMTP)')+'</b> <small class="muted">'+t('für Nachricht und Aufgaben')+'</small>'+(c.envHost?'<div class="muted row">'+t('Der Dienst wurde mit Mail-Vorgaben gestartet; hier gespeicherte Werte haben Vorrang.')+'</div>':'')+
-     '<div class="row"><input id="sh" style="width:240px" placeholder="'+t('SMTP-Server')+'" value="'+v('host')+'"> <input id="sp" style="width:70px" placeholder="587" value="'+v('port')+'"> '+
-       modeSel('st',c.tls||'',tls,false)+'</div>'+
-     '<div class="row"><input id="su" style="width:200px" placeholder="'+t('Benutzer')+'" value="'+v('user')+'" autocomplete="off"> <input id="sw" type="password" style="width:200px" autocomplete="new-password" placeholder="'+(c.passSet?t('Passwort gesetzt – leer lassen = unverändert'):t('Passwort'))+'">'+
-       (c.passSet?' <label><input type="checkbox" id="swx"> '+t('Passwort löschen')+'</label>':'')+'</div>'+
-     '<div class="row"><input id="sf" style="width:300px" placeholder="'+t('Absender')+' (cs-team@example.org)" value="'+v('from')+'"></div>'+
-     ((al)=>'<details'+(al.host?' open':'')+'><summary><b>'+t('Zweiter Mailserver')+'</b> <small class="muted">'+t('springt ein, wenn der erste nicht arbeitet (leer = keiner)')+'</small></summary>'+
-       '<div class="row"><input id="sh2" style="width:240px" placeholder="'+t('SMTP-Server')+'" value="'+esc(al.host||'')+'"> <input id="sp2" style="width:70px" placeholder="587" value="'+esc(al.port||'')+'"> '+modeSel('st2',al.tls||'',tls,false)+'</div>'+
-       '<div class="row"><input id="su2" style="width:200px" placeholder="'+t('Benutzer')+'" value="'+esc(al.user||'')+'" autocomplete="off"> <input id="sw2" type="password" style="width:200px" autocomplete="new-password" placeholder="'+(al.passSet?t('Passwort gesetzt – leer lassen = unverändert'):t('Passwort'))+'">'+
-       (al.passSet?' <label><input type="checkbox" id="swx2"> '+t('Passwort löschen')+'</label>':'')+'</div>'+
-       '<div class="row"><input id="sf2" style="width:300px" placeholder="'+t('Absender')+' ('+t('leer = wie oben')+')" value="'+esc(al.from||'')+'"> <button id="stest2" type="button">'+t('Speichern + Testmail über Server 2')+'</button></div></details>')(c.alt||{})+'</div>'+
-     '<div class="panel"><b>'+t('KI-Assistent (für alle)')+'</b> <small class="muted">'+t('Anbieter, Schlüssel und Modell gelten zentral für alle Benutzer. Der Schlüssel bleibt auf dem Server. Fragen und die Daten der Knöpfe (Aufgaben, Termine …) gehen an diesen Anbieter.')+'</small>'+
-     '<div class="row">'+modeSel('aimo',a.mode||'off',[['off','KI aus'],['provider','KI ein']],false)+'</div>'+
-     aiProvRow('',{provider:a.provider,endpoint:a.endpoint,model:a.model,keySet:a.keySet,def:a.defaultEndpoint})+
-     '<div class="row">'+t('Bilder')+': '+modeSel('aivis',a.vision||'auto',[['auto',t('automatisch')],['yes',t('ja')],['no',t('nein')]],false)+' &nbsp; <input id="aitok" style="width:70px" value="'+(a.maxTokens||1024)+'"> '+t('Antwort-Tokens')+' &nbsp; <input id="airate" style="width:55px" value="'+(a.rate||20)+'"> '+t('Anfragen pro Minute und Benutzer')+'</div>'+
-     '<div class="row"><input id="aihis" style="width:55px" value="'+(a.history||11)+'"> '+t('Nachrichten Verlauf')+' &nbsp; <input id="aictx" style="width:75px" value="'+(a.context||12000)+'"> '+t('Zeichen je Nachricht (höchstens)')+'</div>'+
-     '<details'+(a.altModel?' open':'')+'><summary><b>'+t('Zweiter Anbieter')+'</b> <small class="muted">'+t('springt ein, wenn der erste nicht antwortet (leer = keiner)')+'</small></summary>'+aiProvRow('2',{provider:a.altProvider,endpoint:a.altEndpoint,model:a.altModel,keySet:a.altKeySet,def:''})+'</details>'+
-     '<div class="row"><label><input type="checkbox" id="aipriv"'+(a.private?' checked':'')+'> '+t('Endpunkt im lokalen Netz erlauben (z.B. Ollama)')+'</label> &nbsp; <label><input type="checkbox" id="aifi"'+(a.files!='no'?' checked':'')+'> '+t('Gewählte Dateien und Dokumente lesen und auswerten')+'</label></div>'+
-     '<div class="row"><label><input type="checkbox" id="airv"'+(a.review=='yes'?' checked':'')+'> '+t('Globale Admins dürfen Chat-Vorfälle mit KI auswerten (die Nachrichten gehen an den Anbieter; Standard: aus)')+'</label></div>'+
-     '<div class="row"><label><input type="checkbox" id="aicr"'+(a.create=='yes'?' checked':'')+'> '+t('KI darf Dokumente vorschlagen (Text, Calc); angelegt wird erst nach Bestätigung des Benutzers. Admins und Gruppen-Admins immer, Mitglieder nur in Gruppen mit "KI für Mitglieder". Standard: aus)')+'</label></div></div>'+
-     '<div class="panel"><b>'+t('Videochat (externe Server)')+'</b> <small class="muted">'+t('Die Videochat-Server laufen außerhalb von cs-team. cs-team legt nur den Raum fest und lädt im Chat mit einem Link ein. Je Option einen Anbieter wählen oder abschalten.')+'</small>'+
-     [0,1,2].map(i=>vdRow(i,(c.video||[])[i]||{})).join('')+'</div>'+
-     rtcPanel(c.rtc||{})+
-     '<div class="panel"><b>'+t('Dateien')+'</b>'+
-     '<div class="row"><input id="sq" type="number" min="0" style="width:90px" value="'+(c.quotaMB||0)+'"> '+t('Kontingent je Benutzer und Gruppenordner (MB, 0 = unbegrenzt)')+'</div>'+
-     '<div class="row"><input id="strash" type="number" min="0" max="3650" style="width:90px" value="'+(c.trashDays??30)+'"> '+t('Papierkorb: Tage bis zum endgültigen Löschen (0 = kein Papierkorb)')+'</div>'+
-     '<div class="row"><input id="spubmax" type="number" min="0" max="3650" style="width:90px" value="'+(c.pubMaxDays||0)+'"> '+t('Maximale Gültigkeit öffentlicher Links (Tage, 0 = unbegrenzt erlaubt)')+'</div>'+
-     '<div class="row"><button id="susage" type="button">'+t('Belegung anzeigen')+'</button></div><div id="usagebox"></div></div>'+
-     '<div class="panel"><b>'+t('Datenschutz und Aufbewahrung')+'</b>'+
-     '<div class="row"><input id="sclosed" type="number" min="0" max="36500" style="width:90px" value="'+(c.closedDays||0)+'"> '+t('Abgeschlossene Aufgaben: Tage bis zum automatischen Löschen (0 = nie)')+'</div>'+
-     '<div class="row">'+t('Datenschutzhinweis (zusätzlicher Text)')+'<br><textarea id="spriv" rows="3" maxlength="2000" style="width:100%;box-sizing:border-box">'+esc(c.privacy||'')+'</textarea></div>'+
-     '<div class="muted">'+t('Wird an den Hinweis vor der ersten Nutzung von KI-Assistent und externem Videochat angehängt (z.B. Ansprechperson für Datenschutz).')+'</div></div>'+
-     '<div class="panel"><b>'+t('Zwei-Faktor-Anmeldung')+'</b>'+
-     '<div class="row"><label><input type="checkbox" id="senf2fa"'+(c.enforce2fa?' checked':'')+'> '+t('Zwei-Faktor für Admin-Konten verlangen')+'</label></div>'+
-     '<div class="muted">'+t('Admins mit lokalem Konto ohne Zwei-Faktor kommen nach der Anmeldung nur auf die Konto-Seite, bis sie ihn eingerichtet haben. Verzeichniskonten (LDAP/AD) sind ausgenommen.')+'</div></div>'+
-     '<div class="panel"><b>'+t('Netzwerk')+'</b>'+
-     '<div class="row"><input id="sb" style="width:380px" placeholder="https://team.example.org:9004" value="'+v('public')+'"> '+t('Öffentliche Adresse (z.B. DynDNS) für Links in Benachrichtigungen')+'</div>'+
-     '<div class="row"><label><input type="checkbox" id="sv"'+(c.private?' checked':'')+'> '+t('Webhooks (externe Chat-Adressen) in privaten Netzen erlauben')+'</label></div></div>'+
-     '<div class="panel"><b>'+t('Websuche für die KI-Recherche')+'</b>'+
-      '<div class="row"><select id="aswp"><option value="">'+t('keine (nur Wikipedia und Fachliteratur)')+'</option><option value="brave"'+((this.ais||{}).provider=='brave'?' selected':'')+'>Brave Search</option><option value="searxng"'+((this.ais||{}).provider=='searxng'?' selected':'')+'>SearXNG</option></select> '+
-      '<input id="aswu" style="width:300px" placeholder="'+esc(t('Adresse der SearXNG-Instanz'))+' https://searx.example.org" value="'+esc((this.ais||{}).url||'')+'"> '+
-      '<input id="aswk" type="password" autocomplete="new-password" style="width:250px" placeholder="'+esc(t('Brave API-Schlüssel (leer = unverändert)'))+((this.ais||{}).keySet?' ✓':'')+'"> '+
-      '<button id="aswt" type="button">'+t('Suchdienst testen')+'</button></div>'+
-      '<div class="muted">'+t('Ergänzt die Quellensuche der KI-Recherche um das offene Web (Nachrichten, Behörden-, Firmen- und Schulseiten). Die Suchbegriffe gehen an den Dienst (Brave: api.search.brave.com; SearXNG: eure Instanz, auch im lokalen Netz; dort muss das JSON-Format erlaubt sein), Benutzerdaten nie.')+'</div></div>'+
-      idPanel(c.identity||{})+oidcPanel(this.oidc||{})+haPanel(this.ha||{})+
-     '<div class="row"><button id="ssave">'+t('Speichern')+'</button> <button id="stest">'+t('Speichern + Testmail an mich')+'</button> <button id="aitest">'+t('Speichern + KI testen')+'</button></div>';
-    aiProvBind('');aiProvBind('2');[0,1,2].forEach(vdBind);
+    const tabs=[['basics','Grundeinstellungen'],['accounts','Konten und Verzeichnis'],['ha','Hochverfügbarkeit / Failover'],['ai','KI-Assistent'],['oidc','OIDC'],['mail','Mail'],['smb','SMB (Dateifreigabe)']];
+    if(!tabs.some(x=>x[0]==this.tab))this.tab='basics';
+    const P={};
+    P.ai=
+       '<div class="panel"><b>'+t('KI-Assistent (für alle)')+'</b> <small class="muted">'+t('Anbieter, Schlüssel und Modell gelten zentral für alle Benutzer. Der Schlüssel bleibt auf dem Server. Fragen und die Daten der Knöpfe (Aufgaben, Termine …) gehen an diesen Anbieter.')+'</small>'+
+       '<div class="row">'+modeSel('aimo',a.mode||'off',[['off','KI aus'],['provider','KI ein']],false)+'</div>'+
+       aiProvRow('',{provider:a.provider,endpoint:a.endpoint,model:a.model,keySet:a.keySet,def:a.defaultEndpoint})+
+       '<div class="row">'+t('Bilder')+': '+modeSel('aivis',a.vision||'auto',[['auto',t('automatisch')],['yes',t('ja')],['no',t('nein')]],false)+' &nbsp; <input id="aitok" style="width:70px" value="'+(a.maxTokens||1024)+'"> '+t('Antwort-Tokens')+' &nbsp; <input id="airate" style="width:55px" value="'+(a.rate||20)+'"> '+t('Anfragen pro Minute und Benutzer')+'</div>'+
+       '<div class="row"><input id="aihis" style="width:55px" value="'+(a.history||11)+'"> '+t('Nachrichten Verlauf')+' &nbsp; <input id="aictx" style="width:75px" value="'+(a.context||12000)+'"> '+t('Zeichen je Nachricht (höchstens)')+'</div>'+
+       '<details'+(a.altModel?' open':'')+'><summary><b>'+t('Zweiter Anbieter')+'</b> <small class="muted">'+t('springt ein, wenn der erste nicht antwortet (leer = keiner)')+'</small></summary>'+aiProvRow('2',{provider:a.altProvider,endpoint:a.altEndpoint,model:a.altModel,keySet:a.altKeySet,def:''})+'</details>'+
+       '<div class="row"><label><input type="checkbox" id="aipriv"'+(a.private?' checked':'')+'> '+t('Endpunkt im lokalen Netz erlauben (z.B. Ollama)')+'</label> &nbsp; <label><input type="checkbox" id="aifi"'+(a.files!='no'?' checked':'')+'> '+t('Gewählte Dateien und Dokumente lesen und auswerten')+'</label></div>'+
+       '<div class="row"><label><input type="checkbox" id="airv"'+(a.review=='yes'?' checked':'')+'> '+t('Globale Admins dürfen Chat-Vorfälle mit KI auswerten (die Nachrichten gehen an den Anbieter; Standard: aus)')+'</label></div>'+
+       '<div class="row"><label><input type="checkbox" id="aicr"'+(a.create=='yes'?' checked':'')+'> '+t('KI darf Dokumente vorschlagen (Text, Calc); angelegt wird erst nach Bestätigung des Benutzers. Admins und Gruppen-Admins immer, Mitglieder nur in Gruppen mit "KI für Mitglieder". Standard: aus)')+'</label></div></div>'+
+       '<div class="panel"><b>'+t('Websuche für die KI-Recherche')+'</b>'+
+        '<div class="row"><select id="aswp"><option value="">'+t('keine (nur Wikipedia und Fachliteratur)')+'</option><option value="brave"'+((this.ais||{}).provider=='brave'?' selected':'')+'>Brave Search</option><option value="searxng"'+((this.ais||{}).provider=='searxng'?' selected':'')+'>SearXNG</option></select> '+
+        '<input id="aswu" style="width:300px" placeholder="'+esc(t('Adresse der SearXNG-Instanz'))+' https://searx.example.org" value="'+esc((this.ais||{}).url||'')+'"> '+
+        '<input id="aswk" type="password" autocomplete="new-password" style="width:250px" placeholder="'+esc(t('Brave API-Schlüssel (leer = unverändert)'))+((this.ais||{}).keySet?' ✓':'')+'"> '+
+        '<button id="aswt" type="button">'+t('Suchdienst testen')+'</button></div>'+
+        '<div class="muted">'+t('Ergänzt die Quellensuche der KI-Recherche um das offene Web (Nachrichten, Behörden-, Firmen- und Schulseiten). Die Suchbegriffe gehen an den Dienst (Brave: api.search.brave.com; SearXNG: eure Instanz, auch im lokalen Netz; dort muss das JSON-Format erlaubt sein), Benutzerdaten nie.')+'</div></div>'+
+       '<div class="row"><button id="ssaveAi">'+t('Speichern')+'</button> <button id="aitest">'+t('Speichern + KI testen')+'</button></div>';
+    P.oidc=oidcPanel(this.oidc||{});
+    P.mail=
+       '<div class="panel"><b>'+t('Mail (SMTP)')+'</b> <small class="muted">'+t('für Nachricht und Aufgaben')+'</small>'+(c.envHost?'<div class="muted row">'+t('Der Dienst wurde mit Mail-Vorgaben gestartet; hier gespeicherte Werte haben Vorrang.')+'</div>':'')+
+       '<div class="row"><input id="sh" style="width:240px" placeholder="'+t('SMTP-Server')+'" value="'+v('host')+'"> <input id="sp" style="width:70px" placeholder="587" value="'+v('port')+'"> '+
+         modeSel('st',c.tls||'',tls,false)+'</div>'+
+       '<div class="row"><input id="su" style="width:200px" placeholder="'+t('Benutzer')+'" value="'+v('user')+'" autocomplete="off"> <input id="sw" type="password" style="width:200px" autocomplete="new-password" placeholder="'+(c.passSet?t('Passwort gesetzt – leer lassen = unverändert'):t('Passwort'))+'">'+
+         (c.passSet?' <label><input type="checkbox" id="swx"> '+t('Passwort löschen')+'</label>':'')+'</div>'+
+       '<div class="row"><input id="sf" style="width:300px" placeholder="'+t('Absender')+' (cs-team@example.org)" value="'+v('from')+'"></div>'+
+       ((al)=>'<details'+(al.host?' open':'')+'><summary><b>'+t('Zweiter Mailserver')+'</b> <small class="muted">'+t('springt ein, wenn der erste nicht arbeitet (leer = keiner)')+'</small></summary>'+
+         '<div class="row"><input id="sh2" style="width:240px" placeholder="'+t('SMTP-Server')+'" value="'+esc(al.host||'')+'"> <input id="sp2" style="width:70px" placeholder="587" value="'+esc(al.port||'')+'"> '+modeSel('st2',al.tls||'',tls,false)+'</div>'+
+         '<div class="row"><input id="su2" style="width:200px" placeholder="'+t('Benutzer')+'" value="'+esc(al.user||'')+'" autocomplete="off"> <input id="sw2" type="password" style="width:200px" autocomplete="new-password" placeholder="'+(al.passSet?t('Passwort gesetzt – leer lassen = unverändert'):t('Passwort'))+'">'+
+         (al.passSet?' <label><input type="checkbox" id="swx2"> '+t('Passwort löschen')+'</label>':'')+'</div>'+
+         '<div class="row"><input id="sf2" style="width:300px" placeholder="'+t('Absender')+' ('+t('leer = wie oben')+')" value="'+esc(al.from||'')+'"> <button id="stest2" type="button">'+t('Speichern + Testmail über Server 2')+'</button></div></details>')(c.alt||{})+'</div>'+
+       '<div class="row"><button id="ssaveMail">'+t('Speichern')+'</button> <button id="stest">'+t('Speichern + Testmail an mich')+'</button></div>';
+    P.basics=
+       '<div class="panel"><b>'+t('Videochat (externe Server)')+'</b> <small class="muted">'+t('Die Videochat-Server laufen außerhalb von cs-team. cs-team legt nur den Raum fest und lädt im Chat mit einem Link ein. Je Option einen Anbieter wählen oder abschalten.')+'</small>'+
+       [0,1,2].map(i=>vdRow(i,(c.video||[])[i]||{})).join('')+'</div>'+
+       rtcPanel(c.rtc||{})+
+       '<div class="panel"><b>'+t('Dateien')+'</b>'+
+       '<div class="row"><input id="sq" type="number" min="0" style="width:90px" value="'+(c.quotaMB||0)+'"> '+t('Kontingent je Benutzer und Gruppenordner (MB, 0 = unbegrenzt)')+'</div>'+
+       '<div class="row"><input id="strash" type="number" min="0" max="3650" style="width:90px" value="'+(c.trashDays??30)+'"> '+t('Papierkorb: Tage bis zum endgültigen Löschen (0 = kein Papierkorb)')+'</div>'+
+       '<div class="row"><input id="spubmax" type="number" min="0" max="3650" style="width:90px" value="'+(c.pubMaxDays||0)+'"> '+t('Maximale Gültigkeit öffentlicher Links (Tage, 0 = unbegrenzt erlaubt)')+'</div>'+
+       '<div class="row"><button id="susage" type="button">'+t('Belegung anzeigen')+'</button></div><div id="usagebox"></div></div>'+
+       '<div class="panel"><b>'+t('Datenschutz und Aufbewahrung')+'</b>'+
+       '<div class="row"><input id="sclosed" type="number" min="0" max="36500" style="width:90px" value="'+(c.closedDays||0)+'"> '+t('Abgeschlossene Aufgaben: Tage bis zum automatischen Löschen (0 = nie)')+'</div>'+
+       '<div class="row">'+t('Datenschutzhinweis (zusätzlicher Text)')+'<br><textarea id="spriv" rows="3" maxlength="2000" style="width:100%;box-sizing:border-box">'+esc(c.privacy||'')+'</textarea></div>'+
+       '<div class="muted">'+t('Wird an den Hinweis vor der ersten Nutzung von KI-Assistent und externem Videochat angehängt (z.B. Ansprechperson für Datenschutz).')+'</div></div>'+
+       '<div class="panel"><b>'+t('Zwei-Faktor-Anmeldung')+'</b>'+
+       '<div class="row"><label><input type="checkbox" id="senf2fa"'+(c.enforce2fa?' checked':'')+'> '+t('Zwei-Faktor für Admin-Konten verlangen')+'</label></div>'+
+       '<div class="muted">'+t('Admins mit lokalem Konto ohne Zwei-Faktor kommen nach der Anmeldung nur auf die Konto-Seite, bis sie ihn eingerichtet haben. Verzeichniskonten (LDAP/AD) sind ausgenommen.')+'</div></div>'+
+       '<div class="panel"><b>'+t('Netzwerk')+'</b>'+
+       '<div class="row"><input disabled style="width:380px" value="'+esc((c.napp||{}).dir||t('(Objektspeicher/S3 oder Arbeitsspeicher, kein Ordner)'))+'"> '+t('Speicherordner')+'</div>'+
+       '<div class="row"><input disabled style="width:90px" value="'+esc((c.napp||{}).listen||'')+'"> '+t('Port')+'</div>'+
+       '<div class="muted row">'+t('Speicherordner und Port werden im napp-it-Menü eingestellt (Startparameter von cs-team); hier nur zur Anzeige.')+'</div>'+
+       '<div class="row"><input id="sb" style="width:380px" placeholder="https://team.example.org:9004" value="'+v('public')+'"> '+t('Öffentliche Adresse (z.B. DynDNS) für Links in Benachrichtigungen')+'</div>'+
+       '<div class="row"><label><input type="checkbox" id="sv"'+(c.private?' checked':'')+'> '+t('Webhooks (externe Chat-Adressen) in privaten Netzen erlauben')+'</label></div></div>'+
+       '<div class="row"><button id="ssaveBasics">'+t('Speichern')+'</button></div>';
+    P.accounts=idPanel(c.identity||{})+'<div class="row"><button id="ssaveAccounts">'+t('Speichern')+'</button></div>';
+    P.ha=haPanel(this.ha||{});
+    P.smb=smbPanel(this.osa||{})+'<div class="row"><button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div>';
+    $('#main').innerHTML='<div class="gtabs"><h3>'+t('Einstellungen')+' <small class="muted">cs-team v'+esc(me.version||'')+'</small></h3>'+
+      tabs.map(x=>'<button type="button" data-tb="'+x[0]+'">'+t(x[1])+'</button>').join('')+'</div>'+
+      '<div class="muted" style="margin:-4px 0 10px">'+t('Diese Einstellungen gelten für cs-team selbst und wirken sofort ohne Neustart. Die Startparameter des Dienstes (Port, Speicher, HTTPS, Admin) stehen nicht hier.')+'</div>'+
+      tabs.map(x=>'<div class="gtp" data-tp="'+x[0]+'">'+P[x[0]]+'</div>').join('');
+    /* ---- KI-Assistent ---- */
+    aiProvBind('');aiProvBind('2');
+    const aswSync=()=>{const p=$('#aswp').value;$('#aswu').style.display=p=='searxng'?'':'none';$('#aswk').style.display=p=='brave'?'':'none';$('#aswt').style.display=p?'':'none';};$('#aswp').onchange=aswSync;aswSync();
+    const saveAI=async()=>{
+      if($('#aimo').value=='provider'&&!$('#aimod').value.trim()){alert(t('Bitte ein Modell wählen.'));return false;}
+      const ab={mode:$('#aimo').value,provider:$('#aip_').value,model:$('#aimod').value.trim(),endpoint:$('#aiep').value,history:+$('#aihis').value||11,context:+$('#aictx').value||12000,altProvider:$('#aip_2').value,altEndpoint:$('#aiep2').value,altModel:$('#aimod2').value.trim(),vision:$('#aivis').value,maxTokens:+$('#aitok').value||1024,rate:+$('#airate').value||20,private:$('#aipriv').checked,files:$('#aifi').checked?'yes':'no',review:$('#airv').checked?'yes':'no',create:$('#aicr').checked?'yes':'no'};
+      if($('#aikx')&&$('#aikx').checked)ab.key='';else if($('#aikey').value)ab.key=$('#aikey').value;
+      if($('#aikx2')&&$('#aikx2').checked)ab.altKey='';else if($('#aikey2').value)ab.altKey=$('#aikey2').value;
+      {const sp=$('#aswp').value,sb={provider:sp,url:$('#aswu').value.trim()};if(sp=='brave'&&$('#aswk').value)sb.key=$('#aswk').value;if(!await api('POST','/api/ai/search-settings',sb))return false;}
+      if(!await api('POST','/api/ai/settings',ab))return false;this.ai=(await J('GET','/api/ai/settings'))||{};aiStart();return true;
+    };
+    $('#ssaveAi').onclick=async()=>{if(await saveAI()){this.select('ai');alert(t('Gespeichert'));}};
+    $('#aitest').onclick=async()=>{if(!await saveAI())return;const r=await J('POST','/api/ai/settings/test');this.select('ai');if(r)alert(t('KI-Test ok: {0} ({1} ms)',r.reply,r.ms));};
+    $('#aswt').onclick=async()=>{if(!await saveAI())return;const r=await J('POST','/api/ai/search-settings/test');this.select('ai');if(r)alert(t('Suchdienst ok: {0} Treffer, z. B. {1}',r.count,r.first));};
+    /* ---- OIDC ---- */
     if($('#soisave')){   // OIDC-Anbieter: eigener Speichern-Knopf
       const oidcSave=async(extra)=>{const b=Object.assign({googleId:$('#soi_gid').value.trim(),googleSecret:$('#soi_gsec').value,msTenant:$('#soi_mt').value.trim(),msId:$('#soi_mid').value.trim(),msSecret:$('#soi_msec').value},extra||{});
-        if(await api('POST','/api/settings/oidc',b)){this.oidc=(await J('GET','/api/settings/oidc'))||{};this.select();alert(t('Gespeichert'));}};
+        if(await api('POST','/api/settings/oidc',b)){this.oidc=(await J('GET','/api/settings/oidc'))||{};this.select('oidc');alert(t('Gespeichert'));}};
       $('#soisave').onclick=()=>oidcSave();$('#soigclr').onclick=()=>oidcSave({clearGoogle:true});$('#soimclr').onclick=()=>oidcSave({clearMS:true});}
+    /* ---- Mail ---- */
+    const saveMail=async()=>{
+      const b={host:$('#sh').value,port:$('#sp').value,tls:$('#st').value,user:$('#su').value,from:$('#sf').value};
+      if($('#swx')&&$('#swx').checked)b.pass='';else if($('#sw').value)b.pass=$('#sw').value;
+      b.alt={host:$('#sh2').value,port:$('#sp2').value,tls:$('#st2').value,user:$('#su2').value,from:$('#sf2').value};   // zweiter Mailserver (Server leer = keiner)
+      if($('#swx2')&&$('#swx2').checked)b.alt.pass='';else if($('#sw2').value)b.alt.pass=$('#sw2').value;
+      if(!await api('POST','/api/settings',b))return false;this.cfg=(await J('GET','/api/settings'))||{};return true;
+    };
+    $('#ssaveMail').onclick=async()=>{if(await saveMail()){this.select('mail');alert(t('Gespeichert'));}};
+    $('#stest').onclick=async()=>{if(!await saveMail())return;const r=await J('POST','/api/settings/testmail');this.select('mail');if(r)alert(t('Testmail gesendet an {0}',r.to)+'\nServer 1: '+r.server+' / '+r.user+' / '+r.from);};
+    $('#stest2').onclick=async()=>{if(!await saveMail())return;const r=await J('POST','/api/settings/testmail',{server:2});this.select('mail');if(r)alert(t('Testmail gesendet an {0}',r.to)+'\nServer 2: '+r.server+' / '+r.user+' / '+r.from);};
+    /* ---- Grundeinstellungen ---- */
+    [0,1,2].forEach(vdBind);
     if($('#hasave'))$('#hasave').onclick=async()=>{
       const ms=$('#hamem').value.split('\n').map(l=>l.split(';').map(x=>x.trim())).filter(a=>a[0]&&a[1]).map(a=>({name:a[0],addr:a[1],iface:a[2]||''}));
-      if(await api('POST','/api/ha/group',{members:ms,service:$('#hasvc').value.trim(),vip:$('#havip').value.trim()})){this.ha=(await J('GET','/api/ha'))||{};this.select();alert(t('Gespeichert'));}};
-    const aswSync=()=>{const p=$('#aswp').value;$('#aswu').style.display=p=='searxng'?'':'none';$('#aswk').style.display=p=='brave'?'':'none';$('#aswt').style.display=p?'':'none';};$('#aswp').onchange=aswSync;aswSync();
+      if(await api('POST','/api/ha/group',{members:ms,service:$('#hasvc').value.trim(),vip:$('#havip').value.trim()})){this.ha=(await J('GET','/api/ha'))||{};this.select('ha');alert(t('Gespeichert'));}};
     $('#susage').onclick=async()=>{
       const r=await J('GET','/api/filesusage'),bx=$('#usagebox');if(!r)return;
       const pc=x=>r.quota?Math.round(x*100/r.quota)+' %':'';
@@ -3995,15 +4066,15 @@ S.set={
         r.rows.map(x=>'<tr class="fr"'+(r.quota&&x.bytes>=r.quota?' style="color:#c5221f"':'')+'><td>'+esc(x.owner.startsWith('@')?t('Gruppenordner')+' '+x.owner.slice(1):x.owner)+'</td><td>'+x.files+'</td><td>'+fmtSize(x.bytes)+'</td><td>'+(x.trash?fmtSize(x.trash)+' ('+x.trashItems+')':'–')+'</td><td>'+pc(x.bytes)+'</td></tr>').join('')+
         '<tr class="fr"><td><b>'+t('Summe')+'</b></td><td>'+r.rows.reduce((a,x)=>a+x.files,0)+'</td><td><b>'+fmtSize(r.rows.reduce((a,x)=>a+x.bytes,0))+'</b></td><td>'+fmtSize(r.rows.reduce((a,x)=>a+x.trash,0))+'</td><td></td></tr></table>';
     };
-    const save=async()=>{const b={host:$('#sh').value,port:$('#sp').value,tls:$('#st').value,user:$('#su').value,from:$('#sf').value,public:$('#sb').value,private:$('#sv').checked};
-      if($('#swx')&&$('#swx').checked)b.pass='';else if($('#sw').value)b.pass=$('#sw').value;
-      b.alt={host:$('#sh2').value,port:$('#sp2').value,tls:$('#st2').value,user:$('#su2').value,from:$('#sf2').value};   // zweiter Mailserver (Server leer = keiner)
-      if($('#swx2')&&$('#swx2').checked)b.alt.pass='';else if($('#sw2').value)b.alt.pass=$('#sw2').value;
+    $('#sidconv').onclick=async()=>{   // Abschied vom Verzeichnis (0.72): Spiegelkonten werden lokale Konten, das zuletzt gueltige Passwort bleibt
+      if(!await uiAsk(t('Alle Spiegelkonten in lokale Konten umwandeln? Name, Gruppen und Rechte bleiben, das zuletzt im Verzeichnis gültige Passwort wird zum lokalen Passwort. Die Konten melden sich danach nicht mehr am Verzeichnis an.')))return;
+      const r=await J('POST','/api/users/convertdir',{names:[]});if(!r)return;
+      const np=r.nopw||[],sk=r.skipped||[];
+      await uiAlert(t('{0} Konten umgewandelt, {1} brauchen ein Startpasswort: {2}',(r.converted||[]).length+np.length,np.length,np.join(', ')||'-')+(sk.length?'\n'+t('Nicht umgewandelt (kein gültiger Kontoname): {0}',sk.join(', ')):''));
+      allUsers=[];};
+    const saveBasics=async()=>{
+      const b={public:$('#sb').value,private:$('#sv').checked};
       if(!await api('POST','/api/settings',b))return false;this.cfg=(await J('GET','/api/settings'))||{};
-      if($('#aimo').value=='provider'&&!$('#aimod').value.trim()){alert(t('Bitte ein Modell wählen.'));return false;}
-      const ab={mode:$('#aimo').value,provider:$('#aip_').value,model:$('#aimod').value.trim(),endpoint:$('#aiep').value,history:+$('#aihis').value||11,context:+$('#aictx').value||12000,altProvider:$('#aip_2').value,altEndpoint:$('#aiep2').value,altModel:$('#aimod2').value.trim(),vision:$('#aivis').value,maxTokens:+$('#aitok').value||1024,rate:+$('#airate').value||20,private:$('#aipriv').checked,files:$('#aifi').checked?'yes':'no',review:$('#airv').checked?'yes':'no',create:$('#aicr').checked?'yes':'no'};
-      if($('#aikx')&&$('#aikx').checked)ab.key='';else if($('#aikey').value)ab.key=$('#aikey').value;
-      if($('#aikx2')&&$('#aikx2').checked)ab.altKey='';else if($('#aikey2').value)ab.altKey=$('#aikey2').value;
       const vo=vdCollect();if(!vo)return false;
       if(!await api('POST','/api/settings/video',{options:vo}))return false;
       const qm=Math.round(+$('#sq').value);if(!(qm>=0)){alert(t('Kontingent: Zahl in MB (0 = unbegrenzt).'));return false;}
@@ -4020,6 +4091,11 @@ S.set={
       const sp=x=>x.split(/[\s,]+/).filter(Boolean),rb={on:$('#rtcon').checked,stun:sp($('#rtcstun').value),turn:sp($('#rtcturn').value)};
       if($('#rtcsec').value)rb.secret=$('#rtcsec').value;
       if(!await api('POST','/api/settings/rtc',rb))return false;
+      return true;
+    };
+    $('#ssaveBasics').onclick=async()=>{if(await saveBasics()){this.select('basics');alert(t('Gespeichert'));}};
+    /* ---- Konten und Verzeichnis ---- */
+    const saveAccounts=async()=>{
       const cd=Math.round(+$('#sidcache').value||0);
       if(!(cd>=0&&cd<=365)){alert(t('Zwischenspeicher: Zahl der Tage (0 = aus, höchstens 365).'));return false;}
       const idb={realm:$('#sidre').value.trim(),defaultRealm:$('#siddef').value.trim(),localGroup:$('#sidgrp').value.trim(),
@@ -4028,19 +4104,15 @@ S.set={
       // allowLocal wird nicht mehr gesendet: lokale Konten sind in jedem Modus erlaubt (0.55)
       if($('#sidbwx')&&$('#sidbwx').checked)idb.bindPw='';else if($('#sidbpw').value)idb.bindPw=$('#sidbpw').value;
       if(!await api('POST','/api/settings/auth',idb))return false;
-      {const sp=$('#aswp').value,sb={provider:sp,url:$('#aswu').value.trim()};if(sp=='brave'&&$('#aswk').value)sb.key=$('#aswk').value;if(!await api('POST','/api/ai/search-settings',sb))return false;}   // Suchdienst der KI-Recherche
-      if(!await api('POST','/api/ai/settings',ab))return false;this.ai=(await J('GET','/api/ai/settings'))||{};aiStart();return true;};
-    $('#ssave').onclick=async()=>{if(await save()){this.select();alert(t('Gespeichert'));}};
-    $('#sidconv').onclick=async()=>{   // Abschied vom Verzeichnis (0.72): Spiegelkonten werden lokale Konten, das zuletzt gueltige Passwort bleibt
-      if(!await uiAsk(t('Alle Spiegelkonten in lokale Konten umwandeln? Name, Gruppen und Rechte bleiben, das zuletzt im Verzeichnis gültige Passwort wird zum lokalen Passwort. Die Konten melden sich danach nicht mehr am Verzeichnis an.')))return;
-      const r=await J('POST','/api/users/convertdir',{names:[]});if(!r)return;
-      const np=r.nopw||[],sk=r.skipped||[];
-      await uiAlert(t('{0} Konten umgewandelt, {1} brauchen ein Startpasswort: {2}',(r.converted||[]).length+np.length,np.length,np.join(', ')||'-')+(sk.length?'\n'+t('Nicht umgewandelt (kein gültiger Kontoname): {0}',sk.join(', ')):''));
-      allUsers=[];};
-    $('#aitest').onclick=async()=>{if(!await save())return;const r=await J('POST','/api/ai/settings/test');this.select();if(r)alert(t('KI-Test ok: {0} ({1} ms)',r.reply,r.ms));};
-    $('#aswt').onclick=async()=>{if(!await save())return;const r=await J('POST','/api/ai/search-settings/test');this.select();if(r)alert(t('Suchdienst ok: {0} Treffer, z. B. {1}',r.count,r.first));};
-    $('#stest').onclick=async()=>{if(!await save())return;const r=await J('POST','/api/settings/testmail');this.select();if(r)alert(t('Testmail gesendet an {0}',r.to)+'\nServer 1: '+r.server+' / '+r.user+' / '+r.from);};
-    $('#stest2').onclick=async()=>{if(!await save())return;const r=await J('POST','/api/settings/testmail',{server:2});this.select();if(r)alert(t('Testmail gesendet an {0}',r.to)+'\nServer 2: '+r.server+' / '+r.user+' / '+r.from);};
+      this.cfg=(await J('GET','/api/settings'))||{};
+      return true;
+    };
+    $('#ssaveAccounts').onclick=async()=>{if(await saveAccounts()){this.select('accounts');alert(t('Gespeichert'));}};
+    /* ---- SMB ---- */
+    $('#osarefresh').onclick=async()=>{this.osa=(await J('GET','/api/osaccounts'))||{};this.select('smb');};
+    /* ---- Reiter umschalten (ohne Neuladen) ---- */
+    const showTab=()=>{document.querySelectorAll('#main [data-tb]').forEach(b=>b.classList.toggle('on',b.dataset.tb==this.tab));document.querySelectorAll('#main [data-tp]').forEach(d=>d.style.display=d.dataset.tp==this.tab?'':'none');};
+    document.querySelectorAll('#main [data-tb]').forEach(b=>b.onclick=()=>{this.tab=b.dataset.tb;showTab();});showTab();
   }
 };
 

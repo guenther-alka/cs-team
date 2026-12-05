@@ -75,7 +75,12 @@ func TestGuestAccounts(t *testing.T) {
 	if !IsMember("bob", "alle5") || IsMember("gast", "alle5") || !IsMember("gast", "k5") {
 		t.Fatalf("Mitgliedschaften: bob/alle5=%v gast/alle5=%v gast/k5=%v", IsMember("bob", "alle5"), IsMember("gast", "alle5"), IsMember("gast", "k5"))
 	}
-	if err := a.mutateGroups(ctx, func(m map[string]Group) error { g := m["k5"]; g.Admins = []string{"gast", "bob"}; m["k5"] = g; return nil }); err != nil {
+	if err := a.mutateGroups(ctx, func(m map[string]Group) error {
+		g := m["k5"]
+		g.Admins = []string{"gast", "bob"}
+		m["k5"] = g
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if IsGroupAdmin("gast", "k5") || !IsGroupAdmin("bob", "k5") || len(a.adminOf("gast")) != 0 {

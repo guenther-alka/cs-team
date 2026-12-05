@@ -1,0 +1,214 @@
+package smb
+
+// fileops.go: schreibende Dateioperationen fuer Explorer/Office (Interop-Schritt nach "dir" ok,
+// 05.12.): SetInfo FILE (Zeiten, Umbenennen, Loeschen per Disposition, Dateigroesse), Loeschen beim
+// Schliessen (FILE_DELETE_ON_CLOSE), Flush, Echo, Lock. Alle Zielpfade laufen durch resolvePath
+// (path.go) - Umbenennen aus der Freigabe heraus, ueber Symlinks oder auf die Freigabewurzel ist
+// ausgeschlossen. Lock wird bestaetigt, aber (noch) nicht durchgesetzt: Byte-Range-Sperren zwischen
+// mehreren Clients sind ein eigener Schritt (davlock.go-Integration, Konzept Schritt 6); ohne
+// Bestaetigung brechen Office-Anwendungen das Oeffnen ab.
+
+import (
+	"encoding/binary"
+	"os"
+	"strings"
+	"time"
+)
+
+const (
+	cmdEcho   = 0x000D
+	cmdLock   = 0x000A
+	cmdCancel = 0x000C
+
+	statusEndOfFile         uint32 = 0xC0000011
+	statusDirectoryNotEmpty uint32 = 0xC0000101
+	statusCannotDelete      uint32 = 0xC0000121
+
+	createOptDeleteOnClose = 0x00001000
+)
+
+// smallBody: Antwortrumpf mit nur StructureSize=4 (Flush, Echo, Lock - MS-SMB2 2.2.18/2.2.29/2.2.27).
+func smallBody() []byte {
+	b := make([]byte, 4)
+	binary.LittleEndian.PutUint16(b[0:2], 4)
+	return b
+}
+
+func (c *conn) handleFlush(msg []byte, h parsedHeader) []byte {
+	if _, ok := c.authed(h.sessionID); !ok {
+		return fail(cmdFlush, statusAccessDenied, h)
+	}
+	if len(msg) < 64+24 {
+		return fail(cmdFlush, statusInvalidHandle, h)
+	}
+	var id [16]byte
+	copy(id[:], msg[64+8:64+24])
+	of, ok := c.openOf(id)
+	if !ok {
+		return fail(cmdFlush, statusInvalidHandle, h)
+	}
+	if of.f != nil {
+		of.f.Sync()
+	}
+	return append(header(cmdFlush, statusSuccess, h.messageID, h.treeID, h.sessionID), smallBody()...)
+}
+
+func (c *conn) handleLock(msg []byte, h parsedHeader) []byte {
+	if _, ok := c.authed(h.sessionID); !ok {
+		return fail(cmdLock, statusAccessDenied, h)
+	}
+	if len(msg) < 64+24 {
+		return fail(cmdLock, statusInvalidHandle, h)
+	}
+	var id [16]byte
+	copy(id[:], msg[64+8:64+24])
+	if _, ok := c.openOf(id); !ok {
+		return fail(cmdLock, statusInvalidHandle, h)
+	}
+	return append(header(cmdLock, statusSuccess, h.messageID, h.treeID, h.sessionID), smallBody()...)
+}
+
+// closeBodyFI: Close-Antwort mit SMB2_CLOSE_FLAG_POSTQUERY_ATTRIB (Zeiten/Groessen/Attribute).
+func closeBodyFI(name string, fi os.FileInfo) []byte {
+	b := closeBody()
+	binary.LittleEndian.PutUint16(b[2:4], 0x0001)
+	putTimes(b[8:40], fi)
+	binary.LittleEndian.PutUint64(b[40:48], allocSize(fi))
+	binary.LittleEndian.PutUint64(b[48:56], eof(fi))
+	binary.LittleEndian.PutUint32(b[56:60], fileAttrs(name, fi))
+	return b
+}
+
+func baseName(rel string) string {
+	if i := lastIndexByte(rel, '\\'); i >= 0 {
+		return rel[i+1:]
+	}
+	return rel
+}
+
+// dirEmpty: true, wenn das Verzeichnis keine Eintraege hat.
+func dirEmpty(p string) bool {
+	f, err := os.Open(p)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	names, _ := f.Readdirnames(1)
+	return len(names) == 0
+}
+
+// setFileInfo: SetInfo mit InfoType FILE. Liefert den Status.
+func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32) uint32 {
+	if of.isPipe {
+		return statusNotSupported
+	}
+	switch class {
+	case 4: // FileBasicInformation: LastAccess/LastWrite setzen (0 = unveraendert, -1 = nicht mehr nachfuehren)
+		if len(data) < 40 {
+			return statusInvalidInfo
+		}
+		ft := func(o int) (time.Time, bool) {
+			v := int64(binary.LittleEndian.Uint64(data[o : o+8]))
+			if v <= 0 {
+				return time.Time{}, false
+			}
+			return time.Unix(0, (v-116444736000000000)*100), true
+		}
+		mt, okW := ft(16)
+		at, okA := ft(8)
+		if okW || okA {
+			fi, err := os.Stat(of.path)
+			if err != nil {
+				return statusObjectNameNotFound
+			}
+			if !okW {
+				mt = fi.ModTime()
+			}
+			if !okA {
+				at = mt
+			}
+			if os.Chtimes(of.path, at, mt) != nil {
+				return statusAccessDenied
+			}
+		}
+		return statusSuccess
+	case 10: // FileRenameInformation (SMB2-Form, MS-FSCC 2.4.37.2)
+		if len(data) < 20 {
+			return statusInvalidInfo
+		}
+		replace := data[0] != 0
+		n := int(binary.LittleEndian.Uint32(data[16:20]))
+		if n <= 0 || 20+n > len(data) {
+			return statusInvalidInfo
+		}
+		newRel := strings.TrimLeft(utf16leDecode(data[20:20+n]), `\`)
+		t, ok := c.treeOf(treeID)
+		if !ok || t.isIPC || of.relPath == "" || newRel == "" {
+			return statusAccessDenied
+		}
+		dst, ok := resolvePath(t.root, newRel)
+		if !ok {
+			return statusAccessDenied
+		}
+		if dst == of.path {
+			return statusSuccess
+		}
+		if dfi, err := os.Lstat(dst); err == nil {
+			// Ziel vorhanden: nur mit ReplaceIfExists, und nie ein Verzeichnis ueberschreiben;
+			// reine Gross-/Kleinschreibungs-Umbenennung (gleiche Datei) ist erlaubt.
+			sfi, serr := os.Lstat(of.path)
+			same := serr == nil && os.SameFile(sfi, dfi)
+			if !same && (!replace || dfi.IsDir()) {
+				return statusObjectNameCollision
+			}
+		}
+		if os.Rename(of.path, dst) != nil {
+			return statusAccessDenied
+		}
+		c.mu.Lock()
+		of.path, of.relPath = dst, newRel
+		c.mu.Unlock()
+		return statusSuccess
+	case 13, 64: // FileDispositionInformation / FileDispositionInformationEx
+		if len(data) < 1 {
+			return statusInvalidInfo
+		}
+		del := data[0]&1 != 0
+		if class == 64 {
+			if len(data) < 4 {
+				return statusInvalidInfo
+			}
+			del = binary.LittleEndian.Uint32(data[0:4])&1 != 0
+		}
+		if del && of.relPath == "" {
+			return statusCannotDelete // Freigabewurzel nie loeschen
+		}
+		if del && of.isDir && !dirEmpty(of.path) {
+			return statusDirectoryNotEmpty
+		}
+		c.mu.Lock()
+		of.deleteOnClose = del
+		c.mu.Unlock()
+		return statusSuccess
+	case 19, 20: // FileAllocationInformation / FileEndOfFileInformation
+		if len(data) < 8 || of.f == nil {
+			return statusInvalidInfo
+		}
+		size := int64(binary.LittleEndian.Uint64(data[0:8]))
+		if size < 0 {
+			return statusInvalidInfo
+		}
+		if class == 19 { // Allocation: nur kuerzen, Vergroessern ist reine Reservierung
+			if fi, err := of.f.Stat(); err != nil || size >= fi.Size() {
+				return statusSuccess
+			}
+		}
+		if of.f.Truncate(size) != nil {
+			return statusAccessDenied
+		}
+		return statusSuccess
+	case 14, 16: // FilePositionInformation / FileModeInformation: ohne Wirkung bei SMB2
+		return statusSuccess
+	}
+	return statusInvalidInfo
+}

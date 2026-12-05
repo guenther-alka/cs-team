@@ -21,6 +21,7 @@ import (
 
 	"cs-team/auth"
 	"cs-team/doc"
+	"cs-team/osacct"
 	"cs-team/store"
 )
 
@@ -1964,6 +1965,27 @@ func TestSettingsAndImportContacts(t *testing.T) {
 	_, b = req(t, srv, "anna", "GET", "/api/users/export", "")
 	if !strings.Contains(b, "lea;;alluser;lea@example.org;https://ntfy.sh/lea") {
 		t.Fatal(b)
+	}
+}
+
+// /api/osaccounts (2026-12-04): nur lesender Status fuer den Settings-Tab "SMB" - admin-only, aus, solange
+// CS_OSACCOUNTS nicht gesetzt ist (osAcctMgr bleibt nil, da main() hier nicht laeuft), und an mit gesetztem osAcctMgr.
+func TestOSAccountsStatus(t *testing.T) {
+	srv, st := setup(t) // anna = Admin, bob = normaler Benutzer
+	defer srv.Close()
+	defer func() { osAcctMgr = nil }() // package-weiter Zustand: andere Tests im selben Prozess nicht beeinflussen
+
+	if c, _ := req(t, srv, "bob", "GET", "/api/osaccounts", ""); c != 403 {
+		t.Fatal("nur fuer Admins", c)
+	}
+	if c, b := req(t, srv, "anna", "GET", "/api/osaccounts", ""); c != 200 || !strings.Contains(b, `"enabled":false`) {
+		t.Fatal("ohne CS_OSACCOUNTS: enabled=false erwartet", c, b)
+	}
+
+	osAcctMgr = &osacct.Mgr{St: st, Host: "test-host"}
+	if c, b := req(t, srv, "anna", "GET", "/api/osaccounts", ""); c != 200 ||
+		!strings.Contains(b, `"enabled":true`) || !strings.Contains(b, `"host":"test-host"`) || !strings.Contains(b, `"users":[]`) {
+		t.Fatal("mit osAcctMgr: enabled=true, Host, leere Benutzerliste erwartet", c, b)
 	}
 }
 

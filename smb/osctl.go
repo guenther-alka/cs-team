@@ -1,0 +1,165 @@
+// Package smb: cs-teams eigener SMB2/3-Server fuer die eine feste Freigabe (siehe
+// csweb-gui/data/howto.ai/cs-team-smb.info, Abschnitt Scope). Mode="internal" steht
+// gleichberechtigt neben dem bereits vorhandenen Mode="osaccounts" (CS_OSACCOUNTS,
+// osacct/), siehe dort Abschnitt "Relationship to the existing CS_OSACCOUNTS mode".
+package smb
+
+import (
+	"fmt"
+	"os/exec"
+	"runtime"
+	"strings"
+)
+
+// HostSMBStatus: Momentaufnahme des Betriebssystem-eigenen SMB-Servers. Wird von StopHostSMB
+// zurueckgegeben und unveraendert (system/smb.json, Abschnitt 25) gespeichert, damit RestoreHostSMB
+// spaeter genau den Dienst wieder startet, der vorher tatsaechlich lief - nicht pauschal "Samba"
+// oder "ksmbd" geraten.
+type HostSMBStatus struct {
+	Name    string // Dienstname, z.B. "LanmanServer", "smbd", "ksmbd", "svc:/network/smb/server:default"
+	Running bool
+	Known   bool // false: auf diesem Betriebssystem keine Erkennung implementiert
+}
+
+func run(name string, args ...string) (string, error) {
+	out, err := exec.Command(name, args...).CombinedOutput()
+	s := strings.TrimSpace(string(out))
+	if err != nil {
+		return s, fmt.Errorf("%s %s: %v: %s", name, strings.Join(args, " "), err, s)
+	}
+	return s, nil
+}
+
+// illumosSMBSvc: dasselbe SMF-Service wie osacct/illumos.go (dort unexported); hier als eigene
+// Konstante, da beide Pakete unabhaengig bleiben (kein Import-Zyklus smb<->osacct).
+const illumosSMBSvc = "svc:/network/smb/server:default"
+
+// linuxUnits: die zwei moeglichen nativen SMB-Server unter Linux - nie beide gleichzeitig aktiv.
+var linuxUnits = []string{"smbd", "nmbd", "ksmbd"}
+
+// DetectHostSMB: Status des Betriebssystem-eigenen SMB-Servers (fuer die Settings-UI, bevor
+// StopHostSMB angeboten wird). Known=false nur, wenn auf diesem GOOS keine Erkennung implementiert
+// ist (nicht: Dienst fehlt/ist aus - das ist Known=true, Running=false).
+func DetectHostSMB() (HostSMBStatus, error) {
+	switch runtime.GOOS {
+	case "illumos", "solaris":
+		out, err := run("svcs", "-H", "-o", "state", illumosSMBSvc)
+		if err != nil {
+			return HostSMBStatus{Name: illumosSMBSvc, Known: true}, nil // nicht importiert/nicht vorhanden
+		}
+		return HostSMBStatus{Name: illumosSMBSvc, Running: strings.TrimSpace(out) == "online", Known: true}, nil
+	case "windows":
+		out, err := run("sc.exe", "query", "LanmanServer")
+		if err != nil {
+			return HostSMBStatus{Name: "LanmanServer", Known: true}, nil
+		}
+		return HostSMBStatus{Name: "LanmanServer", Running: strings.Contains(out, "RUNNING"), Known: true}, nil
+	case "darwin":
+		out, err := run("launchctl", "print", "system/com.apple.smbd")
+		if err != nil {
+			return HostSMBStatus{Name: "com.apple.smbd", Known: true}, nil
+		}
+		return HostSMBStatus{Name: "com.apple.smbd", Running: strings.Contains(out, "state = running"), Known: true}, nil
+	case "linux":
+		for _, u := range linuxUnits {
+			if out, err := run("systemctl", "is-active", u); err == nil && strings.TrimSpace(out) == "active" {
+				return HostSMBStatus{Name: u, Running: true, Known: true}, nil
+			}
+		}
+		return HostSMBStatus{Name: "", Known: true}, nil // kein natives SMB aktiv (nichts zu merken)
+	default:
+		return HostSMBStatus{}, nil
+	}
+}
+
+// StopHostSMB: erkennt zuerst den aktuellen Zustand (DetectHostSMB), stoppt den Betriebssystem-
+// eigenen SMB-Server falls noetig (persist=false: nur bis zum naechsten Neustart; persist=true:
+// zusaetzlich dauerhaft deaktivieren) und gibt den VORHER erkannten Zustand zurueck - diesen speichert
+// der Aufrufer (applySMBMode) in system/smb.json, damit RestoreHostSMB spaeter genau den Dienst
+// wieder herstellt, der vorher lief. Nur ueber eine ausdruecklich bestaetigte Settings-Aktion
+// aufrufen (Abschnitt 25) - nie automatisch aus applySMBMode(), da z.B. LanmanServer unter Windows
+// auch allgemeine Datei-/Druckerfreigabe traegt.
+func StopHostSMB(persist bool) (HostSMBStatus, error) {
+	before, err := DetectHostSMB()
+	if err != nil || !before.Running {
+		return before, err // nichts zu tun (bereits aus) oder Erkennung schlug fehl
+	}
+	switch runtime.GOOS {
+	case "illumos", "solaris":
+		if _, err := run("svcadm", "disable", "-t", illumosSMBSvc); err != nil {
+			return before, err
+		}
+		if persist {
+			_, err := run("svcadm", "disable", illumosSMBSvc)
+			return before, err
+		}
+	case "windows":
+		if _, err := run("sc.exe", "stop", "LanmanServer"); err != nil && !strings.Contains(err.Error(), "1062") {
+			return before, err // 1062 = Dienst war bereits gestoppt, kein Fehler
+		}
+		if persist {
+			_, err := run("sc.exe", "config", "LanmanServer", "start=", "disabled")
+			return before, err
+		}
+	case "darwin":
+		if _, err := run("launchctl", "bootout", "system/com.apple.smbd"); err != nil {
+			return before, err
+		}
+		if persist {
+			_, err := run("launchctl", "disable", "system/com.apple.smbd")
+			return before, err
+		}
+	case "linux":
+		if _, err := run("systemctl", "stop", before.Name); err != nil {
+			return before, err
+		}
+		if persist {
+			run("systemctl", "disable", before.Name)
+		}
+	default:
+		return before, fmt.Errorf("stopping the host SMB server is not supported on %s", runtime.GOOS)
+	}
+	return before, nil
+}
+
+// RestoreHostSMB: Gegenstueck zu StopHostSMB - startet genau den Dienst wieder, den StopHostSMB
+// seinerzeit in "saved" (aus system/smb.json) gemeldet hat; bei saved.Running==false ist dies ein
+// No-Op (der native Server lief vorher nicht und soll nicht ungefragt erscheinen, Abschnitt 25).
+// Vom Admin bewusst ueber eine eigene Settings-Option aufzurufen, nicht automatisch beim
+// Verlassen von Mode="internal".
+func RestoreHostSMB(saved HostSMBStatus, persist bool) error {
+	if !saved.Running || saved.Name == "" {
+		return nil
+	}
+	switch runtime.GOOS {
+	case "illumos", "solaris":
+		_, err := run("svcadm", "enable", saved.Name)
+		return err
+	case "windows":
+		if persist {
+			if _, err := run("sc.exe", "config", saved.Name, "start=", "auto"); err != nil {
+				return err
+			}
+		}
+		_, err := run("sc.exe", "start", saved.Name)
+		return err
+	case "darwin":
+		if persist {
+			run("launchctl", "enable", "system/com.apple.smbd")
+		}
+		_, err := run("launchctl", "bootstrap", "system", "/System/Library/LaunchDaemons/com.apple.smbd.plist")
+		return err
+	case "linux":
+		if persist {
+			run("systemctl", "enable", saved.Name)
+		}
+		_, err := run("systemctl", "start", saved.Name)
+		if err == nil && saved.Name == "smbd" { // Samba: nmbd gehoert dazu, Fehler dabei nicht fatal
+			run("systemctl", "enable", "nmbd")
+			run("systemctl", "start", "nmbd")
+		}
+		return err
+	default:
+		return fmt.Errorf("starting the host SMB server is not supported on %s", runtime.GOOS)
+	}
+}

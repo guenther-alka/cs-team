@@ -16,16 +16,12 @@ import (
 )
 
 // illumos (OmniOS, OpenIndiana): Unix-Konten mit der uid/gid aus cs-team, SMB-Passwort als NT-Hash (SMBHash) in /var/smb/smbpasswd
-// (wie pam_smb_passwd), Sperren mit smbadm disable-user. Die SID eines Kontos bildet illumos aus Rechner-SID und uid,
-// deshalb reicht beim Failover die Uebernahme der Rechner-SID (idmap) und der smbpasswd-Zeilen.
+// (wie pam_smb_passwd), Sperren mit smbadm disable-user.
 
 const (
 	smbPwFile  = "/var/smb/smbpasswd"
 	smbPwOld   = "/var/smb/osmbpasswd"
 	smbPwLock  = "/var/smb/.pwd.lock"
-	idmapCfg   = "svc:/system/idmap" // config/machine_sid und machine_uuid liegen auf Dienst-Ebene, nicht auf der Instanz
-	idmapSvc   = "svc:/system/idmap:default"
-	smbSvc     = "svc:/network/smb/server:default"
 	userShell  = "/bin/false"
 	userHome   = "/tmp"
 	maxNameLen = 32
@@ -176,79 +172,4 @@ func (b *illumos) Unlock(name string) error {
 	}
 	_, err := run("smbadm", "enable-user", name)
 	return err
-}
-
-// idmapProp liest eine Eigenschaft von system/idmap (svcprop darf machine_sid nicht lesen, svccfg schon).
-func idmapProp(p string) string {
-	out, err := run("svccfg", "-s", idmapCfg, "listprop", "config/"+p)
-	if err != nil {
-		return ""
-	}
-	f := strings.Fields(out)
-	if len(f) >= 3 {
-		return f[2]
-	}
-	return ""
-}
-
-func (b *illumos) Export(users, groups []string) (Host, error) {
-	h := Host{OS: b.OS(), SID: idmapProp("machine_sid"), UUID: idmapProp("machine_uuid")}
-	cur, err := os.ReadFile(smbPwFile)
-	if err != nil && !os.IsNotExist(err) {
-		return h, err
-	}
-	h.SMB = SMBGet(string(cur), users)
-	if len(h.SMB) == 0 {
-		h.SMB = nil
-	}
-	return h, nil
-}
-
-func (b *illumos) Adopt(from, mine Host, users map[string]int, shares []string, dry bool, logf func(string, ...any)) error {
-	restart := false
-	for _, p := range []struct{ name, old, new string }{{"machine_sid", mine.SID, from.SID}, {"machine_uuid", mine.UUID, from.UUID}} {
-		if p.new == "" || p.new == p.old {
-			continue
-		}
-		logf("adopt: idmap config/%s %s -> %s", p.name, p.old, p.new)
-		if !dry {
-			if _, err := run("svccfg", "-s", idmapCfg, "setprop", "config/"+p.name, "=", "astring:", p.new); err != nil {
-				return err
-			}
-			restart = true
-		}
-	}
-	// SMB-Passwoerter: nur Zeilen verwalteter Konten, die hier mit derselben uid existieren
-	local := map[string]int{}
-	for n, uid := range users {
-		if f := getent("passwd", n); f != nil && len(f) >= 5 && managed(f[4]) && f[2] == strconv.Itoa(uid) {
-			local[n] = uid
-		}
-	}
-	var done []string
-	err := withPwLock(func() error {
-		cur, err := os.ReadFile(smbPwFile)
-		if err != nil && !os.IsNotExist(err) {
-			return err
-		}
-		var nc string
-		nc, done = SMBMerge(string(cur), from.SMB, local)
-		if dry || len(done) == 0 {
-			return nil
-		}
-		return writePw(nc)
-	})
-	if err != nil {
-		return err
-	}
-	logf("adopt: SMB passwords of %d account(s) taken over: %s", len(done), strings.Join(done, ","))
-	if restart {
-		for _, cmd := range [][]string{{"svcadm", "refresh", idmapSvc}, {"svcadm", "restart", idmapSvc}, {"svcadm", "restart", smbSvc}} {
-			if _, err := run(cmd[0], cmd[1:]...); err != nil {
-				logf("adopt: %v", err)
-			}
-		}
-		logf("adopt: idmap and smb/server restarted (new machine SID applies to all local accounts of this host)")
-	}
-	return nil
 }

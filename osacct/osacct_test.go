@@ -45,12 +45,6 @@ func TestSMBFile(t *testing.T) {
 	}
 }
 
-func TestSplitShares(t *testing.T) {
-	if s := SplitShares(" D:\\a ; ;E:\\b"); len(s) != 2 || s[1] != "E:\\b" {
-		t.Fatalf("%v", s)
-	}
-}
-
 // fake: Test-Backend im Speicher
 type fake struct {
 	mu     sync.Mutex
@@ -59,12 +53,10 @@ type fake struct {
 	groups map[string]int
 	pw     map[string]string
 	locked map[string]bool
-	sid    string
-	adopt  []string
 }
 
-func newFake(sid string) *fake {
-	return &fake{os: "test", users: map[string]User{}, groups: map[string]int{}, pw: map[string]string{}, locked: map[string]bool{}, sid: sid}
+func newFake() *fake {
+	return &fake{os: "test", users: map[string]User{}, groups: map[string]int{}, pw: map[string]string{}, locked: map[string]bool{}}
 }
 
 func (f *fake) OS() string              { return f.os }
@@ -89,37 +81,15 @@ func (f *fake) SetPassword(n, p string) error {
 }
 func (f *fake) Lock(n string) error   { f.mu.Lock(); f.locked[n] = true; f.mu.Unlock(); return nil }
 func (f *fake) Unlock(n string) error { f.mu.Lock(); delete(f.locked, n); f.mu.Unlock(); return nil }
-func (f *fake) Export(us, gs []string) (Host, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	h := Host{OS: f.os, SID: f.sid, WinSID: map[string]string{}}
-	for _, n := range us {
-		if _, ok := f.users[n]; ok {
-			h.WinSID[n] = f.sid + "-" + n
-		}
-	}
-	return h, nil
-}
-func (f *fake) Adopt(from, mine Host, users map[string]int, shares []string, dry bool, logf func(string, ...any)) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, p := range [][2]string{{from.SID, mine.SID}} {
-		f.adopt = append(f.adopt, p[0]+">"+p[1])
-	}
-	if !dry {
-		f.sid = from.SID
-	}
-	return nil
-}
 
-func TestReconcileAdopt(t *testing.T) {
+func TestReconcile(t *testing.T) {
 	ctx := context.Background()
 	st := store.NewMem()
 	users := []User{{Name: "anna", Uid: 10002, Gid: 10000, Groups: []string{"klasse5a"}}, {Name: "ben", Uid: 10003, Gid: 10000, Groups: []string{"lehrer"}}}
 	src := func(context.Context) ([]User, []Group, Group) {
 		return users, []Group{{"klasse5a", 10004}, {"lehrer", 10003}}, Group{"alluser", 10000}
 	}
-	a := newFake("S-A")
+	a := newFake()
 	ma := &Mgr{St: st, B: a, Host: "hostA", Src: src}
 	if err := ma.Reconcile(ctx); err != nil {
 		t.Fatal(err)
@@ -144,7 +114,7 @@ func TestReconcileAdopt(t *testing.T) {
 	}
 	users = users[:2]
 	s, _ := ma.LoadState(ctx)
-	if s.Last != "hostA" || s.Users["ben"] != 10003 || s.Hosts["hostA"].SID != "S-A" {
+	if s.Users["ben"] != 10003 {
 		t.Fatalf("state: %+v", s)
 	}
 	// ben faellt aus dem Export -> gesperrt, nicht geloescht
@@ -158,41 +128,5 @@ func TestReconcileAdopt(t *testing.T) {
 	s, _ = ma.LoadState(ctx)
 	if !s.Locked["ben"] || s.Users["ben"] != 10003 {
 		t.Fatalf("locked state: %+v", s)
-	}
-	// Standby schreibt nichts
-	sb := &Mgr{St: st, B: newFake("S-B"), Host: "hostB", ReadOnly: true, Src: src}
-	if err := sb.Reconcile(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if _, need := sb.NeedAdopt(ctx); !need {
-		t.Fatal("hostB should need adopt")
-	}
-	// Uebernahme auf hostB
-	b := newFake("S-B")
-	mb := &Mgr{St: st, B: b, Host: "hostB", Src: src}
-	if err := mb.Adopt(ctx, true); err != nil { // Probelauf: nichts geaendert
-		t.Fatal(err)
-	}
-	if b.sid != "S-B" || len(b.users) != 0 {
-		t.Fatalf("dry run changed something: %s %v", b.sid, b.users)
-	}
-	if err := mb.Adopt(ctx, false); err != nil {
-		t.Fatal(err)
-	}
-	if b.sid != "S-A" || len(b.users) != 1 || !b.locked["ben"] {
-		t.Fatalf("adopt: sid %s users %v locked %v", b.sid, b.users, b.locked)
-	}
-	s, _ = mb.LoadState(ctx)
-	if s.Last != "hostB" {
-		t.Fatalf("last = %s", s.Last)
-	}
-	if _, need := mb.NeedAdopt(ctx); need {
-		t.Fatal("no second adopt expected")
-	}
-	// anderes Betriebssystem: abgelehnt
-	c := newFake("S-C")
-	c.os = "other"
-	if err := (&Mgr{St: st, B: c, Host: "hostC", Src: src}).Adopt(ctx, false); err == nil {
-		t.Fatal("adopt across operating systems must fail")
 	}
 }

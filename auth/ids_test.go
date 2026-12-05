@@ -117,8 +117,8 @@ func TestIDsImportKeepsTargetIDs(t *testing.T) {
 	}
 	bert := uidOf(t, a, ctx, "bert")
 	d := BulkDump{Users: map[string]Account{
-		"bert":  {Uid: 5, Groups: []string{DefaultGroup}},
-		"dora":  {Uid: 7, Groups: []string{DefaultGroup}},
+		"bert": {Uid: 5, Groups: []string{DefaultGroup}},
+		"dora": {Uid: 7, Groups: []string{DefaultGroup}},
 	}}
 	res := a.ImportBulk(ctx, d, BulkImportOpts{Create: true, Update: true, GenPW: true})
 	if len(res.Errors) > 0 {

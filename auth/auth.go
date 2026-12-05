@@ -33,7 +33,7 @@ var ForceChange = true
 const (
 	usersKey     = "users/users.json"
 	cacheTTL     = 30 * time.Second
-	maxFailsUser = 100 // Fehlversuche je Benutzername (alle Adressen), dann lockFor gesperrt (Adresse: MaxFailsIP)
+	maxFailsUser = 100              // Fehlversuche je Benutzername (alle Adressen), dann lockFor gesperrt (Adresse: MaxFailsIP)
 	failWindow   = 15 * time.Minute // ohne neuen Fehlversuch so lange, dann beginnt der Zähler wieder bei 0
 	authTTL      = 45 * time.Second
 	maxCache     = 4096
@@ -54,7 +54,7 @@ var (
 	ErrWeakPass = errors.New("password too common (e.g. 12345678, password, one repeated character)")
 	validName   = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,31}$`)
 	// validAcct: Kontoname lokaler Konten: wie validName oder eine Adresse name@domain.tld (zugleich Kontakt-Mail).
-	validAcct = regexp.MustCompile(`^([a-z0-9][a-z0-9._-]{0,31}|[a-z0-9][a-z0-9._+-]{0,63}@[a-z0-9][a-z0-9-]{0,62}(\.[a-z0-9][a-z0-9-]{0,62})+)$`)
+	validAcct   = regexp.MustCompile(`^([a-z0-9][a-z0-9._-]{0,31}|[a-z0-9][a-z0-9._+-]{0,63}@[a-z0-9][a-z0-9-]{0,62}(\.[a-z0-9][a-z0-9-]{0,62})+)$`)
 	errLockedIP = errors.New("locked")
 )
 
@@ -65,35 +65,38 @@ type ctxWAreas struct{}
 type ctxAdminOf struct{}
 
 type Account struct {
-	Hash     string   `json:"hash"`
-	Admin    bool     `json:"admin,omitempty"`
-	Sys      bool     `json:"sys,omitempty"` // Sysadmin-Konto (0.57.1): lokal, immer Admin, nicht löschbar
-	Disabled bool     `json:"disabled,omitempty"`
-	Created  string   `json:"created,omitempty"`
-	Uid      int      `json:"uid,omitempty"`     // feste numerische Kennung (ids.go): ab 10000, nie wiederverwendet, bleibt bei Umbenennung
-	Groups   []string `json:"groups,omitempty"` // Handliste: Gruppen, die diesem Konto ausdrücklich gegeben wurden
-	Must     bool     `json:"must,omitempty"`   // Passwort muss beim nächsten Login geändert werden
-	Lang     string   `json:"lang,omitempty"`   // Oberflächensprache (leer = Browser/Serverstandard)
-	Mail     string   `json:"mail,omitempty"`   // externe E-Mail-Adresse (für Nachrichten)
-	Mail2    string   `json:"mail2,omitempty"`  // alternative E-Mail-Adresse (Redundanz): jede Mail an den Benutzer geht auch dorthin (0.71)
-	Chat     string   `json:"chat,omitempty"`   // externe Chat-Adresse (URL, z.B. Webhook/ntfy)
-	NotifyOff []string `json:"notifyOff,omitempty"` // abgewaehlte Meldungsarten (task | mention | news), Standard: alle an (notify.go)
-	Guest    bool     `json:"guest,omitempty"`   // Gast-Konto (guest.go): nur ausdruecklich genannte Gruppen, ohne Verwaltungsrechte, mit Ablauf
-	Expires  string   `json:"expires,omitempty"` // Gast: letzter gueltiger Tag (JJJJ-MM-TT)
-	Realm    string   `json:"realm,omitempty"`
-	Source   string   `json:"source,omitempty"`    // "dir" = Spiegelkonto eines Verzeichnisbenutzers
-	DirSeen  string   `json:"dirSeen,omitempty"`   // letzte erfolgreiche Verzeichnisprüfung (Zwischenspeicher, Phase 3)
-	DirGroups []string `json:"dirGroups,omitempty"` // Verzeichnisgruppen des Kontos (beim Login gelesen; 0.55)
-	Ack       map[string]string `json:"ack,omitempty"` // bestätigte Datenschutzhinweise: "ai" | "video" -> Hash der Adresse zum Zeitpunkt der Bestätigung (ack.go)
-	TOTP      string    `json:"totp,omitempty"`     // Zwei-Faktor-Anmeldung (0.60): geheimer Schlüssel (Base32), leer = aus; twofa.go
-	Recovery  []string  `json:"recovery,omitempty"`  // Hashes der noch gültigen Wiederherstellungscodes
-	AppPw     []AppPass `json:"appPw,omitempty"`     // App-Passwörter (nur Dateien und Kalender, ohne Code)
-	Link      *OIDCLink `json:"oidc,omitempty"`    // feste Verknüpfung mit der Kennung beim OIDC-Anbieter (Aussteller + sub); dann gibt es kein Passwort (oidc.go)
-	Seen      string    `json:"seen,omitempty"`    // zuletzt gesehen (RFC 3339, hoechstens stuendlich nachgetragen; seen.go)
-	Reset     string    `json:"reset,omitempty"`    // Passwort vergessen: Abdruck des Links (pwreset.go)
-	ResetExp  string    `json:"resetExp,omitempty"` // ... gueltig bis (RFC 3339)
-	InitExp   string    `json:"initExp,omitempty"` // Initialpasswort (Must + Passwort): gültig bis (RFC 3339), leer = unbegrenzt (initpw.go)
-	Member    []string `json:"-"`                   // berechnete Mitgliedschaften aus Group.Dir/Group.Sub (nur im Speicher)
+	Hash      string            `json:"hash"`
+	Admin     bool              `json:"admin,omitempty"`
+	Sys       bool              `json:"sys,omitempty"` // Sysadmin-Konto (0.57.1): lokal, immer Admin, nicht löschbar
+	Disabled  bool              `json:"disabled,omitempty"`
+	Created   string            `json:"created,omitempty"`
+	Uid       int               `json:"uid,omitempty"`       // feste numerische Kennung (ids.go): ab 10000, nie wiederverwendet, bleibt bei Umbenennung
+	Groups    []string          `json:"groups,omitempty"`    // Handliste: Gruppen, die diesem Konto ausdrücklich gegeben wurden
+	Must      bool              `json:"must,omitempty"`      // Passwort muss beim nächsten Login geändert werden
+	Lang      string            `json:"lang,omitempty"`      // Oberflächensprache (leer = Browser/Serverstandard)
+	Mail      string            `json:"mail,omitempty"`      // externe E-Mail-Adresse (für Nachrichten)
+	Mail2     string            `json:"mail2,omitempty"`     // alternative E-Mail-Adresse (Redundanz): jede Mail an den Benutzer geht auch dorthin (0.71)
+	Chat      string            `json:"chat,omitempty"`      // externe Chat-Adresse (URL, z.B. Webhook/ntfy)
+	NotifyOff []string          `json:"notifyOff,omitempty"` // abgewaehlte Meldungsarten (task | mention | news), Standard: alle an (notify.go)
+	Guest     bool              `json:"guest,omitempty"`     // Gast-Konto (guest.go): nur ausdruecklich genannte Gruppen, ohne Verwaltungsrechte, mit Ablauf
+	Expires   string            `json:"expires,omitempty"`   // Gast: letzter gueltiger Tag (JJJJ-MM-TT)
+	Realm     string            `json:"realm,omitempty"`
+	Source    string            `json:"source,omitempty"`    // "dir" = Spiegelkonto eines Verzeichnisbenutzers
+	DirSeen   string            `json:"dirSeen,omitempty"`   // letzte erfolgreiche Verzeichnisprüfung (Zwischenspeicher, Phase 3)
+	DirGroups []string          `json:"dirGroups,omitempty"` // Verzeichnisgruppen des Kontos (beim Login gelesen; 0.55)
+	Ack       map[string]string `json:"ack,omitempty"`       // bestätigte Datenschutzhinweise: "ai" | "video" -> Hash der Adresse zum Zeitpunkt der Bestätigung (ack.go)
+	TOTP      string            `json:"totp,omitempty"`      // Zwei-Faktor-Anmeldung (0.60): geheimer Schlüssel (Base32), leer = aus; twofa.go
+	Recovery  []string          `json:"recovery,omitempty"`  // Hashes der noch gültigen Wiederherstellungscodes
+	AppPw     []AppPass         `json:"appPw,omitempty"`     // App-Passwörter (nur Dateien und Kalender, ohne Code)
+	Link      *OIDCLink         `json:"oidc,omitempty"`      // feste Verknüpfung mit der Kennung beim OIDC-Anbieter (Aussteller + sub); dann gibt es kein Passwort (oidc.go)
+	Seen      string            `json:"seen,omitempty"`      // zuletzt gesehen (RFC 3339, hoechstens stuendlich nachgetragen; seen.go)
+	Reset     string            `json:"reset,omitempty"`     // Passwort vergessen: Abdruck des Links (pwreset.go)
+	ResetExp  string            `json:"resetExp,omitempty"`  // ... gueltig bis (RFC 3339)
+	InitExp   string            `json:"initExp,omitempty"`   // Initialpasswort (Must + Passwort): gültig bis (RFC 3339), leer = unbegrenzt (initpw.go)
+	NTHash    string            `json:"ntHash,omitempty"`    // SMB Mode=internal (2026-12-05, smb/ntlm.go): NT-Hash (osacct.NTHash-Format),
+	// gesetzt ueber denselben OnPlain-Haken wie bei osacct, aber repliziert statt host-lokal
+	// (siehe csweb-gui/data/howto.ai/cs-team-smb.info, Abschnitt 2) - HA-faehig ohne Wartezeit.
+	Member []string `json:"-"` // berechnete Mitgliedschaften aus Group.Dir/Group.Sub (nur im Speicher)
 }
 
 // Altformat der Version 0.1: "name": "<hash>"
@@ -126,14 +129,14 @@ type Auth struct {
 	dummy  []byte
 	cache  map[[32]byte]cacheEnt // erfolgreiche Anmeldungen (kurz), spart bcrypt je Anfrage
 	salt   [16]byte
-	id     Identity       // Anmelde-Einstellung, wenn keine Quelle (Einstellungen) gesetzt ist
-	idSrc  IdentitySource // Quelle der Anmelde-Einstellung (chat.Settings, Tests)
-	dir    DirChecker     // feste Verzeichnisprüfung (Tests); sonst aus der Einstellung
+	id     Identity             // Anmelde-Einstellung, wenn keine Quelle (Einstellungen) gesetzt ist
+	idSrc  IdentitySource       // Quelle der Anmelde-Einstellung (chat.Settings, Tests)
+	dir    DirChecker           // feste Verzeichnisprüfung (Tests); sonst aus der Einstellung
 	sess   map[[32]byte]sessEnt // 2FA-Sitzungen und App-Passwörter im Speicher (twofa.go)
 	tmu    sync.Mutex           // serialisiert die Prüfung des zweiten Faktors (Wiederholungsschutz)
 	step   map[string]int64     // zuletzt benutzter TOTP-Schritt je Benutzer, unter tmu
 	pend   map[string]pendEnt   // laufende 2FA-Einrichtung je Benutzer, unter tmu
-	warm   chan struct{}  // beendet das Warmhalten der Verzeichnisverbindung (WarmDir), nil = läuft nicht
+	warm   chan struct{}        // beendet das Warmhalten der Verzeichnisverbindung (WarmDir), nil = läuft nicht
 	web    map[[32]byte]webSess // Browser-Sitzungen des Anmeldeformulars (session.go), unter mu
 	seen   map[string]time.Time // zuletzt gesehen je Konto (seen.go), unter mu
 
@@ -477,8 +480,8 @@ func (a *Auth) setPass(ctx context.Context, name, pass string, must bool) error 
 			return err
 		}
 		u.Hash, u.Must = h, must
-		u.Link = nil     // Passwort oder OIDC, nie beides (oidc.go)
-		u.InitExp = "" // ein eigenes Passwort hat keine Frist (initpw.go setzt sie danach neu)
+		u.Link = nil                 // Passwort oder OIDC, nie beides (oidc.go)
+		u.InitExp = ""               // ein eigenes Passwort hat keine Frist (initpw.go setzt sie danach neu)
 		u.Reset, u.ResetExp = "", "" // offene Link-Mails (Passwort vergessen) verfallen
 		m[name] = u
 		return nil

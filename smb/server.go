@@ -1,0 +1,447 @@
+package smb
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/binary"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"os"
+
+	"cs-team/store"
+)
+
+// Server: cs-teams eigener SMB2-Server (Mode="internal"). Zweite Ausbaustufe (2026-12-05):
+// Negotiate, SessionSetup (NTLMv2 ueber SPNEGO), TreeConnect auf genau eine feste Freigabe
+// (ShareName/ShareRoot) sowie Create/Close/Read/Write/QueryDirectory darunter (siehe conn.go).
+// Das ACE/ACL-Modell und der Explorer-Security-Tab (siehe csweb-gui/data/howto.ai/cs-team-smb.info,
+// Abschnitte 3-4) sind noch eigene, spaetere Schritte; diese Ausbaustufe prueft nur Unix-Dateirechte
+// (os.*) ueber den Benutzer, unter dem cs-team selbst laeuft - keine Pro-Benutzer-Rechte auf dem
+// Dateisystem.
+type Server struct {
+	guid [16]byte
+
+	// ShareName/ShareRoot: genau eine feste Freigabe (kein Per-User-Mapping in dieser Ausbaustufe -
+	// siehe csweb-gui/data/howto.ai/cs-team-smb.info Abschnitt 2, bewusste Scope-Reduktion gegenueber
+	// Abschnitt 1: ein eigener, von store.Local unabhaengiger Verzeichnisbaum statt Integration in
+	// cs-teams Schluessel-basiertes files.go-Modell).
+	ShareName string
+	ShareRoot string
+
+	// NTHashOf: liefert den replizierten NT-Hash eines Kontos (auth.Account.NTHash, gesetzt ueber
+	// smb.CredMgr/a.OnPlain - siehe auth/nthash.go, smb/creds.go). Vom Aufrufer (main.go) gesetzt;
+	// nil hier waere ein Programmfehler beim Verdrahten, kein Laufzeitfall.
+	NTHashOf func(ctx context.Context, name string) (string, bool)
+
+	// Store/UserInfo/Acl (2026-12-05, Schritt 3 - QueryInfo/SetInfo SECURITY, siehe sid.go/aclstore.go):
+	// Store traegt die einmalig erzeugte Domaenen-SID (replizierter Speicher, HA-sicher per
+	// store.Update). UserInfo ist der von main.go verdrahtete Haken auf auth.Auth.SMBToken (liefert
+	// Uid/Gids eines Kontos, gleiches Einspritz-Muster wie NTHashOf). Acl ist die Persistenz fuer das
+	// ACE/ACL-Modell (acl.go) - in dieser Ausbaustufe immer ein jsonAclStore (aclstore.go), spaeter
+	// austauschbar gegen ein echtes xattr-/natives ACL-Backend, ohne conn.go anzufassen.
+	Store    store.Store
+	UserInfo func(ctx context.Context, name string) (uid int, gids []int, ok bool)
+	Acl      AclBackend
+
+	// LookupName/LookupID (2026-12-05, Schritt 4 - LSARPC-Stub, siehe lsarpc.go): die von main.go
+	// verdrahteten Haken auf auth.Auth.SMBLookupName/SMBLookupID (gleiches Einspritz-Muster wie
+	// UserInfo/NTHashOf), Grundlage fuer Explorers "Select Users or Groups"-Dialog und die
+	// Namensanzeige im Security-Tab. nil waere hier ebenfalls ein Verdrahtungsfehler, kein
+	// Laufzeitfall - IPC$/lsarpc ist ohne sie aber nutzlos, nicht etwa unsicher, deshalb kein Panic.
+	LookupName func(ctx context.Context, name string) (id int, isGroup bool, ok bool)
+	LookupID   func(ctx context.Context, id int) (name string, isGroup bool, ok bool)
+}
+
+func NewServer() *Server {
+	s := &Server{}
+	rand.Read(s.guid[:]) // Fehler hier egal: eine Null-GUID waere nur kosmetisch falsch, kein Sicherheitsproblem
+	return s
+}
+
+// ListenAndServe: blockiert, bis der Listener (oder der Aufrufer per Fehler von aussen) endet. Vom
+// main-Paket in einer eigenen Goroutine gestartet (siehe main.go, Mode="internal").
+func (s *Server) ListenAndServe(addr string) error {
+	trace = os.Getenv("CS_SMB_TRACE") == "1"
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+	for {
+		c, err := ln.Accept()
+		if err != nil {
+			return err
+		}
+		go s.handleConn(c)
+	}
+}
+
+// maxFrame: Obergrenze fuer eine einzelne SMB2-Nachricht (Direct-TCP-Laengenfeld ist 24 Bit, siehe
+// handleConn) - klein genug, um eine fehlerhafte/boeswillige Gegenstelle nicht unbegrenzt Speicher
+// allokieren zu lassen, bevor echte Reads/Writes (mit eigenen, kleineren Limits) ueberhaupt existieren.
+const maxFrame = 1 << 20
+
+// trace: CS_SMB_TRACE=1 protokolliert je Verbindung Aufbau/Abbau (mit Grund) und je Anfrage Befehl +
+// Antwortstatus - Diagnose fuer Interop-Tests mit echten Clients (Windows-Explorer), standardmaessig aus.
+var trace bool // gesetzt in ListenAndServe (team.cfg wird erst in main() in die Umgebung geladen, nach der Paket-Initialisierung)
+
+func (s *Server) handleConn(c net.Conn) {
+	defer c.Close()
+	ra := c.RemoteAddr().String()
+	if trace {
+		log.Printf("smb trace %s: connect", ra)
+	}
+	drop := func(why string) {
+		if trace {
+			log.Printf("smb trace %s: close (%s)", ra, why)
+		}
+	}
+	cn := newConn(s) // Zustand (Sitzungen/Baeume/offene Handles) lebt genau so lange wie die TCP-Verbindung
+	for {
+		var lenBuf [4]byte
+		if _, err := io.ReadFull(c, lenBuf[:]); err != nil {
+			drop("read len: " + err.Error())
+			return
+		}
+		n := binary.BigEndian.Uint32(lenBuf[:]) & 0x00FFFFFF // Direct-TCP-Rahmung: 4 Byte Laenge, oberstes Byte muss 0 sein
+		if n == 0 || n > maxFrame {
+			drop(fmt.Sprintf("bad frame len %d", n))
+			return
+		}
+		msg := make([]byte, n)
+		if _, err := io.ReadFull(c, msg); err != nil {
+			drop("read msg: " + err.Error())
+			return
+		}
+		resp, why := s.processFrame(cn, msg, ra)
+		if why != "" {
+			drop(why)
+			return
+		}
+		if len(resp) == 0 {
+			continue // z.B. reines CANCEL: bekommt keine Antwort (MS-SMB2 3.3.5.16)
+		}
+		var out [4]byte
+		binary.BigEndian.PutUint32(out[:], uint32(len(resp)))
+		if _, err := c.Write(out[:]); err != nil {
+			return
+		}
+		if _, err := c.Write(resp); err != nil {
+			return
+		}
+	}
+}
+
+const (
+	flagsRelated = 0x00000004 // SMB2_FLAGS_RELATED_OPERATIONS
+	cmdFlush     = 0x0007
+	cmdIoctl     = 0x000B
+)
+
+// fileIDOffset: Lage der FileId im Anfragerumpf (ab Byte 64) je Befehl - fuer verkettete Compound-
+// Anfragen, deren FileId 0xFF..FF "die FileId der vorigen Create-Antwort" bedeutet (MS-SMB2 3.3.5.2.7.2).
+func fileIDOffset(cmd uint16) int {
+	switch cmd {
+	case cmdClose, cmdFlush, cmdQueryDirectory, cmdIoctl:
+		return 8
+	case cmdRead, cmdWrite, cmdSetInfo:
+		return 16
+	case cmdQueryInfo:
+		return 24
+	}
+	return -1
+}
+
+// processFrame: verarbeitet eine Direct-TCP-Nachricht, die ein einzelner SMB2-Befehl oder eine
+// Compound-Kette (NextCommand != 0, MS-SMB2 3.3.5.2.7) sein kann. Je Element: eigene Signaturpruefung
+// (bei 3.1.1 signiert Windows jedes Element einzeln, ueber genau seine Laenge inkl. Fuellbytes),
+// verwandte Elemente (SMB2_FLAGS_RELATED_OPERATIONS) erben SessionId/TreeId/FileId vom vorigen Element
+// und dessen Fehlerstatus. Antworten werden ebenso verkettet: 8-Byte-ausgerichtet, NextCommand gesetzt,
+// jedes Element einzeln signiert. Rueckgabe nil + Grund = Verbindung schliessen.
+func (s *Server) processFrame(cn *conn, msg []byte, ra string) ([]byte, string) {
+	if len(msg) < 64 || msg[0] != 0xFE {
+		resp := s.dispatch(cn, msg) // SMB1-Multiprotokoll-Negotiate oder Unbekanntes
+		if resp == nil {
+			k := len(msg)
+			if k > 16 {
+				k = 16
+			}
+			return nil, fmt.Sprintf("not smb2, len %d, head % x", len(msg), msg[:k])
+		}
+		return resp, ""
+	}
+	if len(msg) >= 64 && binary.LittleEndian.Uint16(msg[12:14]) == cmdCancel && binary.LittleEndian.Uint32(msg[20:24]) == 0 {
+		return []byte{}, "" // einzelnes CANCEL: ohne Signaturpruefung verwerfen, keine Antwort
+	}
+	var (
+		resps      [][]byte
+		prevSess   uint64
+		prevTree   uint32
+		prevFile   [16]byte
+		prevStatus uint32
+		haveFile   bool
+	)
+	for off := 0; off < len(msg); {
+		if len(msg)-off < 64 || msg[off] != 0xFE || msg[off+1] != 'S' {
+			return nil, fmt.Sprintf("bad compound element at %d", off)
+		}
+		next := int(binary.LittleEndian.Uint32(msg[off+20 : off+24]))
+		end := len(msg)
+		if next != 0 {
+			if next < 64 || next%8 != 0 || off+next > len(msg) {
+				return nil, fmt.Sprintf("bad NextCommand %d at %d", next, off)
+			}
+			end = off + next
+		}
+		raw := msg[off:end]
+		flags := binary.LittleEndian.Uint32(raw[16:20])
+		related := flags&flagsRelated != 0 && len(resps) > 0
+		sess := binary.LittleEndian.Uint64(raw[40:48])
+		if related && (sess == 0 || sess == ^uint64(0)) {
+			sess = prevSess
+		}
+		// SMB 3.1.1: Anfragen einer signierten Sitzung muessen gueltig signiert sein
+		if key := cn.signKey(sess); key != nil {
+			if flags&flagsSigned == 0 || !verifyMsg(raw, key) {
+				return nil, fmt.Sprintf("bad or missing signature (cmd 0x%04x next=%d mid=%d flags 0x%08x len %d)",
+					binary.LittleEndian.Uint16(raw[12:14]), next, binary.LittleEndian.Uint64(raw[24:32]), flags, len(raw))
+			}
+		}
+		// Arbeitskopie: verwandte Werte einsetzen, NextCommand fuer die Befehlslogik loeschen
+		el := make([]byte, len(raw))
+		copy(el, raw)
+		binary.LittleEndian.PutUint32(el[20:24], 0)
+		cmd := binary.LittleEndian.Uint16(el[12:14])
+		if related {
+			binary.LittleEndian.PutUint64(el[40:48], sess)
+			if t := binary.LittleEndian.Uint32(el[36:40]); t == 0 || t == ^uint32(0) {
+				binary.LittleEndian.PutUint32(el[36:40], prevTree)
+			}
+			if fo := fileIDOffset(cmd); fo >= 0 && haveFile && len(el) >= 64+fo+16 {
+				allFF := true
+				for _, b := range el[64+fo : 64+fo+16] {
+					if b != 0xFF {
+						allFF = false
+						break
+					}
+				}
+				if allFF {
+					copy(el[64+fo:64+fo+16], prevFile[:])
+				}
+			}
+		}
+		if cmd == cmdCancel { // keine Antwort; laufende Anfragen gibt es hier nicht (alles synchron)
+			if next == 0 {
+				break
+			}
+			off = end
+			continue
+		}
+		var resp []byte
+		if related && prevStatus != statusSuccess {
+			// MS-SMB2 3.3.5.2.7.2: scheitert ein Glied, bekommen alle verwandten Folgeglieder denselben Fehler
+			resp = append(header(cmd, prevStatus, binary.LittleEndian.Uint64(el[24:32]),
+				binary.LittleEndian.Uint32(el[36:40]), sess), errorBody()...)
+		} else {
+			resp = s.dispatch(cn, el)
+			if resp == nil {
+				return nil, fmt.Sprintf("no response for cmd 0x%04x", cmd)
+			}
+		}
+		grantCredits(el, resp)
+		if related {
+			binary.LittleEndian.PutUint32(resp[16:20], binary.LittleEndian.Uint32(resp[16:20])|flagsRelated)
+		}
+		st := binary.LittleEndian.Uint32(resp[8:12])
+		if trace {
+			log.Printf("smb trace %s: cmd 0x%04x next=%d rel=%v mid=%d -> status 0x%08x len %d", ra,
+				cmd, next, related, binary.LittleEndian.Uint64(el[24:32]), st, len(resp))
+		}
+		prevSess = binary.LittleEndian.Uint64(resp[40:48])
+		if prevSess == 0 {
+			prevSess = sess
+		}
+		prevTree = binary.LittleEndian.Uint32(el[36:40])
+		if t := binary.LittleEndian.Uint32(resp[36:40]); t != 0 {
+			prevTree = t
+		}
+		prevStatus = st
+		if cmd == cmdCreate && st == statusSuccess && len(resp) >= 64+80 {
+			copy(prevFile[:], resp[64+64:64+80])
+			haveFile = true
+		}
+		resps = append(resps, resp)
+		if next == 0 {
+			break
+		}
+		off = end
+	}
+	// verketten: alle ausser dem letzten auf 8 Byte auffuellen, NextCommand setzen, dann je Element signieren
+	var out []byte
+	for i, r := range resps {
+		if i < len(resps)-1 {
+			r = append(r, make([]byte, (8-len(r)%8)%8)...)
+			binary.LittleEndian.PutUint32(r[20:24], uint32(len(r)))
+		}
+		if binary.LittleEndian.Uint16(r[12:14]) != cmdNegotiate {
+			if key := cn.signKey(binary.LittleEndian.Uint64(r[40:48])); key != nil {
+				signMsg(r, key)
+			}
+		}
+		out = append(out, r...)
+	}
+	return out, ""
+}
+
+// smb1Negotiate: Windows (und andere Clients) beginnen eine neue Verbindung oft mit einem SMB1-
+// NEGOTIATE (0xFF 'SMB', Befehl 0x72) mit einer Liste von Dialekt-Strings - der "Multi-Protocol
+// Negotiate" nach MS-SMB2 3.3.5.3.1. Enthaelt die Liste "SMB 2.???", antwortet der Server mit einer
+// SMB2-NEGOTIATE-Antwort mit DialectRevision 0x02FF (Platzhalter), der Client schickt dann einen
+// echten SMB2-NEGOTIATE (der normal ueber dispatch laeuft). SMB1 selbst wird nie gesprochen: ohne
+// "SMB 2.???" (z.B. nur "SMB 2.002" oder reine SMB1-Dialekte) bleibt es bei nil = Verbindung zu.
+func (s *Server) smb1Negotiate(msg []byte) []byte {
+	if len(msg) < 35 || msg[0] != 0xFF || msg[1] != 'S' || msg[2] != 'M' || msg[3] != 'B' || msg[4] != 0x72 {
+		return nil
+	}
+	wc := int(msg[32]) // WordCount, beim NEGOTIATE-Request 0
+	p := 33 + 2*wc
+	if p+2 > len(msg) {
+		return nil
+	}
+	bc := int(binary.LittleEndian.Uint16(msg[p : p+2]))
+	p += 2
+	end := p + bc
+	if end > len(msg) {
+		end = len(msg)
+	}
+	for p < end {
+		if msg[p] != 0x02 { // BufferFormat "Dialect"
+			return nil
+		}
+		p++
+		q := p
+		for q < end && msg[q] != 0 {
+			q++
+		}
+		if string(msg[p:q]) == "SMB 2.???" {
+			b := negotiateBody(s.guid)
+			binary.LittleEndian.PutUint16(b[4:6], 0x02FF)
+			return append(header(cmdNegotiate, statusSuccess, 0, 0, 0), b...)
+		}
+		p = q + 1
+	}
+	return nil
+}
+
+// negotiate: waehlt SMB 3.1.1, wenn der Client es anbietet (Windows 10/11, macOS, aktuelles Samba),
+// sonst 2.1 (nur noch fuer den eigenen Testclient, ohne Signing). Bei 3.1.1: Negotiate-Kontexte
+// Preauth-Integritaet (SHA-512 + 32 Byte Salt) und Signing (AES-CMAC), Preauth-Hash der Verbindung =
+// SHA-512-Kette ueber Anfrage und Antwort (sign.go).
+func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
+	want311 := false
+	if len(msg) >= 64+36 {
+		body := msg[64:]
+		n := int(binary.LittleEndian.Uint16(body[2:4]))
+		for i := 0; i < n && 36+2*i+2 <= len(body); i++ {
+			if binary.LittleEndian.Uint16(body[36+2*i:]) == dialect311 {
+				want311 = true
+			}
+		}
+	}
+	b := negotiateBody(s.guid)
+	if !want311 {
+		cn.mu.Lock()
+		cn.dialect = dialect210
+		cn.mu.Unlock()
+		return append(header(cmdNegotiate, statusSuccess, h.messageID, 0, 0), b...)
+	}
+	// SecurityMode: SIGNING_ENABLED|SIGNING_REQUIRED. Nur "enabled" reicht nicht: Windows 3.1.1 signiert
+	// dann nur TreeConnect und schickt alles Weitere unsigniert (Trace 05.12.: Create mid=4 flags 0x30) -
+	// mit "required" signiert der Client jede Anfrage, die strenge Pruefung in processFrame bleibt richtig
+	// und die Sitzung ist gegen Manipulation unterwegs geschuetzt.
+	binary.LittleEndian.PutUint16(b[2:4], 0x0003)
+	binary.LittleEndian.PutUint16(b[4:6], dialect311)
+
+	var salt [32]byte
+	rand.Read(salt[:])
+	pre := make([]byte, 6+32)
+	binary.LittleEndian.PutUint16(pre[0:2], 1)  // HashAlgorithmCount
+	binary.LittleEndian.PutUint16(pre[2:4], 32) // SaltLength
+	binary.LittleEndian.PutUint16(pre[4:6], hashSHA512)
+	copy(pre[6:], salt[:])
+	sig := []byte{1, 0, signAESCMAC, 0} // SigningAlgorithmCount=1, AES-CMAC
+
+	ctx := func(typ uint16, data []byte) []byte {
+		c := make([]byte, 8, 8+len(data))
+		binary.LittleEndian.PutUint16(c[0:2], typ)
+		binary.LittleEndian.PutUint16(c[2:4], uint16(len(data)))
+		return append(c, data...)
+	}
+	pad8 := func(n int) []byte { return make([]byte, (8-n%8)%8) }
+
+	b = append(b, pad8(64+len(b))...)
+	ctxOff := 64 + len(b)
+	c1 := ctx(ctxPreauth, pre)
+	b = append(b, c1...)
+	b = append(b, pad8(len(c1))...)
+	b = append(b, ctx(ctxSigning, sig)...)
+	binary.LittleEndian.PutUint16(b[6:8], 2) // NegotiateContextCount
+	binary.LittleEndian.PutUint32(b[60:64], uint32(ctxOff))
+
+	resp := append(header(cmdNegotiate, statusSuccess, h.messageID, 0, 0), b...)
+	grantCredits(msg, resp)
+	cn.mu.Lock()
+	cn.dialect = dialect311
+	cn.preauth = preauthUpdate(preauthUpdate([64]byte{}, msg), resp)
+	cn.mu.Unlock()
+	return resp
+}
+
+// grantCredits: so viele Kredite wie angefragt (1..64), statt immer nur 1 - sonst drosselt Windows auf
+// eine Anfrage gleichzeitig. Idempotent; muss VOR jeder Preauth-Hash-Fortschreibung einer Antwort
+// laufen (negotiate, sessionSetup311), sonst stimmt der Hash nicht mehr mit den gesendeten Bytes
+// ueberein und Windows verwirft die Signatur (0x80090006).
+func grantCredits(req, resp []byte) {
+	if len(req) < 64 || len(resp) < 64 || req[0] != 0xFE || resp[0] != 0xFE {
+		return
+	}
+	cr := binary.LittleEndian.Uint16(req[14:16])
+	if cr < 1 {
+		cr = 1
+	}
+	if cr > 64 {
+		cr = 64
+	}
+	binary.LittleEndian.PutUint16(resp[14:16], cr)
+}
+
+func (s *Server) dispatch(cn *conn, msg []byte) []byte {
+	h, ok := parseHeader(msg)
+	if !ok {
+		return s.smb1Negotiate(msg)
+	}
+	switch h.cmd {
+	case cmdNegotiate:
+		return s.negotiate(cn, msg, h)
+	case cmdSessionSetup, cmdLogoff, cmdTreeConnect, cmdTreeDisconnect,
+		cmdCreate, cmdClose, cmdRead, cmdWrite, cmdQueryDirectory,
+		cmdQueryInfo, cmdSetInfo, cmdFlush, cmdLock, cmdEcho:
+		if resp := cn.handle(msg, h); resp != nil {
+			return resp
+		}
+		fallthrough
+	default:
+		// Ioctl/Lock/ChangeNotify usw. folgen in einem spaeteren Schritt (siehe Paketkommentar) -
+		// bis dahin sauber ablehnen, statt falsch zu antworten oder die Verbindung haengen zu lassen.
+		// (QueryInfo/SetInfo werden seit 2026-12-05 bedient, siehe conn.go handleQueryInfo/handleSetInfo -
+		// das fallthrough oben greift nur noch, wenn deren eigene Pruefungen scheitern.)
+		if h.cmd == 0x000b && len(msg) >= 64+8 { // IOCTL: CtlCode steht bei Rumpf-Offset 4
+			log.Printf("smb (internal): ioctl ctl=0x%08x tree=%d not yet implemented, rejecting", binary.LittleEndian.Uint32(msg[68:72]), h.treeID)
+		} else {
+			log.Printf("smb (internal): command 0x%04x not yet implemented, rejecting", h.cmd)
+		}
+		return append(header(h.cmd, statusNotSupported, h.messageID, h.treeID, h.sessionID), errorBody()...)
+	}
+}

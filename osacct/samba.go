@@ -14,9 +14,6 @@ import (
 
 // Linux und FreeBSD mit Samba (0.72): Unix-Konten mit der uid/gid aus cs-team (Linux useradd/groupadd/usermod, FreeBSD pw),
 // ohne Home und ohne Shell; das SMB-Passwort setzt smbpasswd (Samba passdb), Sperren mit smbpasswd -d/-e.
-// Beim Failover werden keine Passwoerter uebertragen: sie gelten ab der naechsten cs-team-Anmeldung des Benutzers.
-// Die ACL auf dem Dateisystem gehen ueber die uid/gid (POSIX- bzw. NFSv4-ACL); Samba bildet die SIDs aus seiner eigenen
-// Domaenen-SID, deshalb sind NT-ACL (Samba-xattr) nach dem Hochstufen nur mit gleicher Samba-SID eindeutig.
 
 var unixName = regexp.MustCompile(`^[a-z_][a-z0-9._-]*$`)
 
@@ -166,12 +163,4 @@ func (b *samba) Unlock(name string) error {
 	}
 	_, err := urun("smbpasswd", "", "-e", name)
 	return err
-}
-
-// Export: keine Passwoerter im replizierten Zustand (sie gelten nach dem Hochstufen ab der naechsten Anmeldung).
-func (b *samba) Export(users, groups []string) (Host, error) { return Host{OS: b.OS()}, nil }
-
-func (b *samba) Adopt(from, mine Host, users map[string]int, shares []string, dry bool, logf func(string, ...any)) error {
-	logf("adopt: %s: accounts and groups with the same uid/gid exist; SMB passwords apply from each user's next cs-team sign-in", b.OS())
-	return nil
 }

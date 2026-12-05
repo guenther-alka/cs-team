@@ -91,7 +91,10 @@ func TestTwoFactor(t *testing.T) {
 		mux.ServeHTTP(w, r)
 		return w.Code, w.Body.String(), w.Header()
 	}
-	code := func(sec string, at time.Time) string { k, _ := b32.DecodeString(sec); return hotp(k, uint64(at.Unix()/30), 6) }
+	code := func(sec string, at time.Time) string {
+		k, _ := b32.DecodeString(sec)
+		return hotp(k, uint64(at.Unix()/30), 6)
+	}
 	const pw = "annaannaanna"
 	must := func(want int, got int, what string, body string) {
 		t.Helper()

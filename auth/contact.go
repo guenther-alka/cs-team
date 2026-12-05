@@ -280,14 +280,14 @@ func (a *Auth) SetGroupChatDays(ctx_ context.Context, group string, days int) er
 // ---- Abfragen für die Pakete chat/message (ohne Request-Kontext) ----
 
 type GInfo struct {
-	Name   string
-	Chat   string // member | admin | off
-	Msg    string
-	Chans  string // wer Kanäle anlegen darf: member | admin | off
-	Tasks  string // wer Aufgaben anlegen darf: member | admin | off
-	DM     string // 1:1-Nachrichten: off | admin | member
-	ChatDays int  // Aufbewahrung Chat in Tagen (0 = unbegrenzt)
-	Admins []string
+	Name     string
+	Chat     string // member | admin | off
+	Msg      string
+	Chans    string // wer Kanäle anlegen darf: member | admin | off
+	Tasks    string // wer Aufgaben anlegen darf: member | admin | off
+	DM       string // 1:1-Nachrichten: off | admin | member
+	ChatDays int    // Aufbewahrung Chat in Tagen (0 = unbegrenzt)
+	Admins   []string
 }
 
 func GroupInfoOf(name string) (GInfo, bool) {

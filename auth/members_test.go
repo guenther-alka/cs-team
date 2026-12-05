@@ -38,8 +38,8 @@ func TestEntryKind(t *testing.T) {
 		{"@Klasse5A", entSub, "klasse5a"},
 		{"klasse5a", entSub, "klasse5a"}, // vorhandene cs-team-Gruppe
 		{"anna", entAccount, "anna"},
-		{"ANNA", entDir, "ANNA"},                        // Kontoschlüssel sind kleingeschrieben
-		{`SCHULE\Lehrer`, entDir, `SCHULE\Lehrer`},      // Domäne: eindeutig Verzeichnis
+		{"ANNA", entDir, "ANNA"},                   // Kontoschlüssel sind kleingeschrieben
+		{`SCHULE\Lehrer`, entDir, `SCHULE\Lehrer`}, // Domäne: eindeutig Verzeichnis
 		{"CN=Lehrer,OU=Schule", entDir, "CN=Lehrer,OU=Schule"},
 		{"lehrer", entDir, "lehrer"}, // unbekannter Name: Verzeichnisgruppe (nachsichtig)
 	} {
@@ -169,7 +169,6 @@ func TestDirMembership(t *testing.T) {
 	}
 }
 
-
 // TestMembersDirRouteOnlyGlobalAdmin: Verzeichnis-Einträge setzt nur der globale Admin (Empfehlung (c), 0.55);
 // Untergruppen darf auch der Gruppen-Admin eintragen.
 func TestMembersDirRouteOnlyGlobalAdmin(t *testing.T) {
@@ -218,7 +217,6 @@ func TestMembersDirRouteOnlyGlobalAdmin(t *testing.T) {
 		t.Fatalf("Verzeichnisgruppe nicht gespeichert: %v", g["klasse5a"].Dir)
 	}
 }
-
 
 // TestDirAccountRoles: globale Admins und Gruppen-Admins duerfen Verzeichniskonten sein; die Rolle wird immer lokal
 // vergeben (Account.Admin bzw. Gruppe in groups.json). Den Notfallzugang haelt das Sysadmin-Konto (sysadmin_test.go).

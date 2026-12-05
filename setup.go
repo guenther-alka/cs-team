@@ -217,9 +217,6 @@ func parToCS(p map[string]string) map[string]string {
 	if p["osacct"] == "no" {
 		c["CS_OSACCOUNTS"] = "0"
 	}
-	if p["osacct_shares"] != "" {
-		c["CS_OSACCOUNTS_SHARES"] = p["osacct_shares"]
-	}
 	return c
 }
 
@@ -227,21 +224,13 @@ func parToCS(p map[string]string) map[string]string {
 // FreeBSD, macOS)?
 func osacctOK() bool { return osacct.New() != nil }
 
-// askOSAccounts: Frage "lokale Benutzer fuer SMB abgleichen" (Vorgabe ja; CS_OSACCOUNTS=1/0), unter Windows dazu die
-// Freigaben, deren ACL beim Failover umgeschrieben werden. Andere Betriebssysteme: keine Frage, Wert bleibt.
+// askOSAccounts: Frage "lokale Benutzer fuer SMB abgleichen" (Vorgabe ja; CS_OSACCOUNTS=1/0).
 func askOSAccounts(n, c map[string]string, label string) {
 	if !osacctOK() {
 		return
 	}
 	if yes(ask(label+"Sync local users for SMB: members of groups with Export get a local account, password at their next cs-team sign-in (y/n)", yn(c["CS_OSACCOUNTS"] != "0"))) {
 		n["CS_OSACCOUNTS"] = "1"
-		if runtime.GOOS == "windows" {
-			if s := ask("   SMB share folders whose ACL follow a failover, ; separated (none = no rewrite)", c["CS_OSACCOUNTS_SHARES"]); s != "" {
-				n["CS_OSACCOUNTS_SHARES"] = s
-			} else {
-				delete(n, "CS_OSACCOUNTS_SHARES")
-			}
-		}
 	} else {
 		n["CS_OSACCOUNTS"] = "0"
 	}
@@ -268,7 +257,7 @@ func saveNapp(cfg string, par, n map[string]string, pw string) error {
 	if n["CS_SNAPSHOT"] == "off" {
 		par["snap_mode"] = "off"
 	}
-	par["osacct"], par["osacct_shares"] = "yes", n["CS_OSACCOUNTS_SHARES"]
+	par["osacct"] = "yes"
 	if n["CS_OSACCOUNTS"] == "0" {
 		par["osacct"] = "no"
 	}
@@ -348,9 +337,6 @@ func napCfg(c map[string]string) string {
 	}
 	if c["osacct"] != "no" { // lokale Benutzer fuer SMB (0.72), Vorgabe ja
 		l = append(l, "CS_OSACCOUNTS=1")
-		if c["osacct_shares"] != "" {
-			l = append(l, "CS_OSACCOUNTS_SHARES="+c["osacct_shares"])
-		}
 	}
 	return strings.Join(l, "\n") + "\n"
 }

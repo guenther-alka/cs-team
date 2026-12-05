@@ -15,8 +15,9 @@ import (
 )
 
 // newOSAccounts (0.72): CS_OSACCOUNTS=1 legt fuer Mitglieder exportierter Gruppen Betriebssystem-Konten an (illumos, Windows),
-// damit der cs-team-Rechner mit denselben Namen und Passwoertern SMB-Server sein kann (osacct, HA_SPEC Abschnitt 7/12).
-// CS_OSACCOUNTS_SHARES: Freigabepfade (";"), deren ACL beim Failover unter Windows umgeschrieben werden.
+// damit der cs-team-Rechner mit denselben Namen und Passwoertern SMB-Server sein kann (osacct). Kein HA/Failover mehr
+// (zurueckgebaut 2026-12-04, siehe osacct-Paketkommentar); genutzt wird nur noch Konten-/Gruppenabgleich und der
+// Passwort-Abgleich im Klartextmoment der cs-team-Anmeldung.
 func newOSAccounts(st store.Store, a *auth.Auth, host string, readOnly bool) *osacct.Mgr {
 	if os.Getenv("CS_OSACCOUNTS") != "1" {
 		return nil
@@ -26,8 +27,7 @@ func newOSAccounts(st store.Store, a *auth.Auth, host string, readOnly bool) *os
 		log.Printf("osaccounts: not supported on %s (CS_OSACCOUNTS ignored)", runtime.GOOS)
 		return nil
 	}
-	return &osacct.Mgr{St: st, B: b, Host: host, ReadOnly: readOnly, Logf: log.Printf,
-		Shares: osacct.SplitShares(os.Getenv("CS_OSACCOUNTS_SHARES")), Src: osSrc(a)}
+	return &osacct.Mgr{St: st, B: b, Host: host, ReadOnly: readOnly, Logf: log.Printf, Src: osSrc(a)}
 }
 
 func osSrc(a *auth.Auth) func(context.Context) ([]osacct.User, []osacct.Group, osacct.Group) {
@@ -56,7 +56,7 @@ func osSrc(a *auth.Auth) func(context.Context) ([]osacct.User, []osacct.Group, o
 	}
 }
 
-// osAccountsCmd: cs-team osaccounts sync | adopt | adopt-dry | status
+// osAccountsCmd: cs-team osaccounts sync | status
 func osAccountsCmd(m *osacct.Mgr, cmd string) {
 	ctx := context.Background()
 	if m == nil {
@@ -66,20 +66,10 @@ func osAccountsCmd(m *osacct.Mgr, cmd string) {
 	switch cmd {
 	case "sync":
 		err = m.Reconcile(ctx)
-	case "adopt":
-		err = m.Adopt(ctx, false)
-	case "adopt-dry":
-		err = m.Adopt(ctx, true)
 	case "status":
 		var s osacct.State
 		s, err = m.LoadState(ctx)
 		if err == nil {
-			for n, h := range s.Hosts { // NT-Hashes nicht anzeigen
-				for k := range h.SMB {
-					h.SMB[k] = "(set)"
-				}
-				s.Hosts[n] = h
-			}
 			b, _ := json.MarshalIndent(s, "", " ")
 			fmt.Println(string(b))
 			var us []string
@@ -87,10 +77,10 @@ func osAccountsCmd(m *osacct.Mgr, cmd string) {
 				us = append(us, u)
 			}
 			sort.Strings(us)
-			fmt.Printf("this host: %s, last master: %s, managed accounts: %v\n", m.Host, s.Last, us)
+			fmt.Printf("this host: %s, managed accounts: %v\n", m.Host, us)
 		}
 	default:
-		log.Fatal("usage: cs-team osaccounts sync|adopt|adopt-dry|status")
+		log.Fatal("usage: cs-team osaccounts sync|status")
 	}
 	if err != nil {
 		log.Fatal("osaccounts: ", err)

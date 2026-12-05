@@ -112,7 +112,7 @@ func (a *Auth) purgeRoutes(mux *http.ServeMux, adm func(http.HandlerFunc) http.H
 		var in struct {
 			Password  string
 			NoSnap    bool  `json:"noSnapshot"`
-			Anonymize *bool `json:"anonymize"` // Standard: an
+			Anonymize *bool `json:"anonymize"`  // Standard: an
 			Hard      *bool `json:"hardDelete"` // Gruppen-Nachrichten des Kontos ganz loeschen statt anonymisieren (Standard: aus)
 		}
 		if !body(w, r, &in) {

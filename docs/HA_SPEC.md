@@ -57,6 +57,15 @@ Stand Umsetzung: Abschnitt 2 (uid/gid, Kurzname, Export-Schalter) ist erledigt i
   Ausfall: es gilt der letzte empfangene Snapshot.
 
 ## 7. Export und Uebernahme (privilegiert)
+
+**Status 2026-12-04: zurueckgebaut.** Der gesamte Export/Adopt/SID-Uebernahme-Mechanismus dieses Abschnitts (inkl. des
+"Stand 0.72"-Absatzes mit failover/osaccounts.json, Hosts-Tabelle je Rechner, SMB-Passwort-/SID-Uebernahme) wurde aus dem
+osacct-Paket entfernt (Entscheidung Gea 2026-12-04: kein Produktiveinsatz von HA+osacct vorhanden). Geblieben ist nur die
+Einzelhost-Funktion: Konten-/Gruppenabgleich (Reconcile) und das Setzen des Passworts im Klartextmoment der cs-team-Anmeldung
+(auth.OnPlain) - siehe den Paketkommentar von osacct/osacct.go. Der Rest dieses Abschnitts bleibt unten als historische
+Dokumentation stehen, beschreibt aber keinen aktuellen Code-Stand mehr. Weitere HA-Arbeit fuer SMB wird nur noch unter
+Mode="internal" (cs-team-smb.info) verfolgt, mit einer vom cs-team selbst berechneten, host-unabhaengigen SID statt Windows'
+lokaler SAM-SID - siehe dort Abschnitt 2 und 15.
 - Unterbefehle derselben Programmdatei, als root/Administrator vom napp-it-Menue, Cron oder Taskplaner aufgerufen; der Webdienst bekommt
   keine Administratorrechte: `cs-team failover export | adopt | vip up|down`.
 - `export` schreibt in den Datenbestand (failover/, mit repliziert): Rechnerkennung/Version/Zeit, Konfiguration (Geheimnisse nur verschluesselt
@@ -116,13 +125,23 @@ Passwoerter im laufenden cs-team (laeuft ohnehin als root/Administrator), nicht 
 
 ## 11. Offene Punkte (noch zu pruefen)
 - Ob SMB-Dienst auf illumos die Gruppen ueber nsswitch (ldap) liest (_getgroupsbymember): im Test pruefen.
-- Maschinen-SID auf illumos wirklich per SMF-Eigenschaft uebernehmbar; Neustart von idmap und smb/server noetig?
+- ~~Maschinen-SID auf illumos wirklich per SMF-Eigenschaft uebernehmbar; Neustart von idmap und smb/server noetig?~~
+  Gegenstandslos seit Rueckbau 2026-12-04 (Abschnitt 7) - die SMF-Eigenschaft wurde zwar erfolgreich uebernommen (siehe
+  Livetest unten), aber der ganze Mechanismus ist entfernt.
 - Passwort in smbpasswd ohne Terminal setzen (passwd ueber PAM aus einem Programm).
 - Ob ZFS recv inkrementell auf ein eingehaengtes, schreibgeschuetztes Dataset laeuft, waehrend cs-team liest.
 - Ob smbadm lokale Gruppen in Gruppen kann (wird nicht gebraucht, da aufgeloest wird).
 - Gruppen mit mehr als 16 gids: NFS (AUTH_SYS) und illumos ngroups_max (Standard 16) abschneiden; Schalter "Export" je Gruppe haelt die Liste klein.
 
 ## 12. Windows als SMB-Server mit HA: Name als Schluessel, SID-Uebersetzung (Konzept 2026-11-17, umgesetzt 0.72 ohne Passwort-Weitergabe)
+
+**Status 2026-12-04: zurueckgebaut.** Die hier beschriebene SID-Uebersetzungsmechanik (SubstTree, failover/osaccounts.json
+mit winsid-Tabelle) wurde aus osacct/windows.go entfernt, aus demselben Grund wie Abschnitt 7. Der ganze Abschnitt bleibt
+als historisches Konzept/Testprotokoll stehen, ist aber kein aktueller Code-Stand mehr. Echte ACL-Kontinuitaet ueber einen
+Failover hinweg, ohne AD, wird nur noch unter Mode="internal" (cs-team-smb.info, Abschnitt 2) verfolgt: dort berechnet
+cs-team die SID selbst (feste Domain-SID + Account.Uid/Group.Gid, aus dem replizierten Store, auf jedem Host identisch) -
+es gibt also nie eine host-abhaengige SID, die uebersetzt werden muesste, und damit auch kein Analogon zu SubstTree.
+
 Stand 0.72: Konten/Gruppen per netapi32, SID-Tabelle in failover/osaccounts.json (hosts.<name>.winsid), beim Hochstufen ersetzt cs-team
 Besitzer und explizite ACL-Eintraege in CS_OSACCOUNTS_SHARES ueber die Windows-API (SubstTree), nicht mit icacls: /substitute wirkt nur mit
 /save + /restore und macht dabei geerbte Eintraege explizit (Test .103). Passwoerter werden nicht an den Standby weitergereicht (Punkt 2
@@ -176,6 +195,11 @@ Offene Punkte Windows:
 
 
 ## Livetest Failover OmniOS .189 -> .44 (November 2026)
+
+**Hinweis 2026-12-04:** Der hier getestete Adopt-Mechanismus (useradd/groupadd mit gleichen ids, idmap machine_sid/machine_uuid-
+Uebernahme, smbpasswd-Zusammenfuehrung, smbadm-SMB-Gruppen) wurde seither aus osacct entfernt (siehe Abschnitt 7). Dieser
+Abschnitt dokumentiert nur noch den historischen Testverlauf - als Beleg, dass der Ansatz grundsaetzlich funktioniert haette -,
+beschreibt aber keinen aktuellen Code-Stand mehr.
 
 Aufbau: Replikation per zfs send/recv, Takeover auf .44, danach Tests mit Benutzern, Passwoertern, SMB-Passwoertern, Unix-Gruppen, SMB-Gruppen und SMB-Datei-ACL.
 
