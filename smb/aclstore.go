@@ -14,8 +14,10 @@ package smb
 
 import (
 	"encoding/json"
+	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 )
@@ -46,6 +48,52 @@ type jsonAclStore struct {
 	mu     sync.Mutex
 	m      map[string]Acl
 	loaded bool
+	fold   bool // 0.77.7: Freigabe liegt auf einem Dateisystem ohne Gross-/Kleinschreibung (setFold)
+}
+
+// setFold (0.77.7): auf einem Dateisystem ohne Gross-/Kleinschreibung (NTFS, APFS, ZFS
+// casesensitivity=insensitive) oeffnen "Secret.txt" und "SECRET.TXT" dieselbe Datei - der
+// Schluessel muss dann ebenso unabhaengig davon sein, sonst umgeht eine andere Schreibweise einen
+// gespeicherten Deny-Eintrag (Befund 05.12.: Deny Lesen auf CaseSec.txt, CASESEC.TXT lesbar).
+// Vorhandene Schluessel werden umgerechnet. Aufgerufen von Server.ListenAndServe (caseInsensitiveFS).
+func (s *jsonAclStore) setFold(on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.fold = on
+	if s.loaded {
+		s.refoldLocked()
+	}
+}
+
+func (s *jsonAclStore) key(relPath string) string {
+	k := normACLKey(relPath)
+	if s.fold {
+		k = strings.ToLower(k)
+	}
+	return k
+}
+
+// refoldLocked: Schluessel nach s.fold umrechnen; bei Kollision (zwei Schreibweisen desselben
+// Objekts, nur aus Zeiten vor 0.77.7 moeglich) gewinnt die alphabetisch kleinere alte Schreibweise.
+func (s *jsonAclStore) refoldLocked() {
+	if !s.fold {
+		return
+	}
+	src := make([]string, 0, len(s.m))
+	for k := range s.m {
+		src = append(src, k)
+	}
+	sort.Strings(src)
+	out := make(map[string]Acl, len(s.m))
+	for _, k := range src {
+		f := strings.ToLower(k)
+		if _, dup := out[f]; dup {
+			log.Printf("smb: acl store: %q collides with an existing entry when ignoring case - kept the other one", k)
+			continue
+		}
+		out[f] = s.m[k]
+	}
+	s.m = out
 }
 
 func newJSONAclStore(path string) *jsonAclStore {
@@ -72,13 +120,14 @@ func (s *jsonAclStore) ensureLoaded() {
 		return // noch keine Datei: leere Map, jede Datei faellt auf defaultACLFromMode zurueck
 	}
 	_ = json.Unmarshal(b, &s.m)
+	s.refoldLocked()
 }
 
 func (s *jsonAclStore) Get(relPath string, fi os.FileInfo, ownerSID, groupSID string) (Acl, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ensureLoaded()
-	if a, ok := s.m[normACLKey(relPath)]; ok {
+	if a, ok := s.m[s.key(relPath)]; ok {
 		return a, nil
 	}
 	return defaultACLFromMode(fi, ownerSID, groupSID), nil
@@ -88,7 +137,7 @@ func (s *jsonAclStore) Lookup(relPath string) (Acl, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ensureLoaded()
-	a, ok := s.m[normACLKey(relPath)]
+	a, ok := s.m[s.key(relPath)]
 	return a, ok
 }
 
@@ -96,7 +145,7 @@ func (s *jsonAclStore) Set(relPath string, acl Acl) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ensureLoaded()
-	s.m[normACLKey(relPath)] = acl
+	s.m[s.key(relPath)] = acl
 	return s.saveLocked()
 }
 
@@ -106,7 +155,7 @@ func under(k, key string) bool {
 }
 
 func (s *jsonAclStore) Delete(relPath string) error {
-	key := normACLKey(relPath)
+	key := s.key(relPath)
 	if key == "" {
 		return nil // Freigabewurzel wird nie geloescht
 	}
@@ -128,7 +177,7 @@ func (s *jsonAclStore) Delete(relPath string) error {
 // Rename: Eintraege unter oldRel wandern nach newRel; was vorher unter newRel stand (ueberschriebenes
 // Ziel bei ReplaceIfExists), gilt nicht mehr.
 func (s *jsonAclStore) Rename(oldRel, newRel string) error {
-	from, to := normACLKey(oldRel), normACLKey(newRel)
+	from, to := s.key(oldRel), s.key(newRel)
 	if from == "" || to == "" || from == to {
 		return nil
 	}

@@ -80,6 +80,11 @@ func NewServer() *Server {
 // main-Paket in einer eigenen Goroutine gestartet (siehe main.go, Mode="internal").
 func (s *Server) ListenAndServe(addr string) error {
 	trace = os.Getenv("CS_SMB_TRACE") == "1"
+	if f, ok := s.Acl.(interface{ setFold(bool) }); ok && s.ShareRoot != "" {
+		ci := caseInsensitiveFS(s.ShareRoot)
+		f.setFold(ci)
+		log.Printf("smb: share %q case-insensitive=%v (acl keys follow it)", s.ShareRoot, ci)
+	}
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
