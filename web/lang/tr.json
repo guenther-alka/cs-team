@@ -1,4 +1,11 @@
 {
+ "Betriebssystem-SMB starten": "İşletim sistemi SMB'sini başlat",
+ "Zum Starten des Betriebssystem-SMB zuerst den eigenen SMB-Server ausschalten (beide brauchen Port 445).": "İşletim sistemi SMB'sini başlatmak için önce yerleşik SMB sunucusunu kapatın (ikisi de 445 numaralı bağlantı noktasına ihtiyaç duyar).",
+ "NetBIOS-Name (leer = Rechnername)": "NetBIOS adı (boş = bilgisayar adı)",
+ "wirksam: {0}": "geçerli: {0}",
+ "Im Windows-Netzwerk sichtbar (WS-Discovery)": "Windows ağında görünür (WS-Discovery)",
+ "Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 3702) und HTTP (TCP 5357) mit Rechnername und Arbeitsgruppe. Läuft nur, solange der eigene SMB-Server läuft. Den Rechner öffnet der Explorer über den NetBIOS-Namen, der dazu im Netz auflösbar sein muss (DNS).": "Yalnızca güvenilir bir LAN'da açın: çok noktaya yayın (UDP 3702) ve HTTP (TCP 5357) üzerinden bilgisayar adı ve çalışma grubuyla yanıt verir. Yalnızca yerleşik SMB sunucusu çalışırken çalışır. Gezgin bilgisayarı NetBIOS adıyla açar; bu adın ağda çözümlenebilmesi gerekir (DNS).",
+ "WS-Discovery": "WS-Discovery",
  "Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.": "Yerleşik SMB sunucusu hemen başlar ve durur. İşletim sistemi hesaplarına geçiş veya bunlardan çıkış ancak cs-team yeniden başlatıldıktan sonra etkili olur.",
  "Neustart von cs-team nötig, damit die Betriebsart wirksam wird.": "Modun etkili olması için cs-team'in yeniden başlatılması gerekir.",
  "SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)": "SMB3 şifrelemesini zorunlu kıl (yalnızca güvenilir bir LAN'da kapatın; o zaman eski istemciler de çalışır)",

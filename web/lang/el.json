@@ -1,4 +1,11 @@
 {
+ "Betriebssystem-SMB starten": "Εκκίνηση SMB του λειτουργικού",
+ "Zum Starten des Betriebssystem-SMB zuerst den eigenen SMB-Server ausschalten (beide brauchen Port 445).": "Για να ξεκινήσει το SMB του λειτουργικού, απενεργοποιήστε πρώτα τον ενσωματωμένο διακομιστή SMB (και οι δύο χρειάζονται τη θύρα 445).",
+ "NetBIOS-Name (leer = Rechnername)": "Όνομα NetBIOS (κενό = όνομα υπολογιστή)",
+ "wirksam: {0}": "σε ισχύ: {0}",
+ "Im Windows-Netzwerk sichtbar (WS-Discovery)": "Ορατό στο δίκτυο Windows (WS-Discovery)",
+ "Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 3702) und HTTP (TCP 5357) mit Rechnername und Arbeitsgruppe. Läuft nur, solange der eigene SMB-Server läuft. Den Rechner öffnet der Explorer über den NetBIOS-Namen, der dazu im Netz auflösbar sein muss (DNS).": "Ενεργοποιήστε μόνο σε έμπιστο LAN: απαντά μέσω multicast (UDP 3702) και HTTP (TCP 5357) με όνομα υπολογιστή και ομάδα εργασίας. Λειτουργεί μόνο όσο τρέχει ο ενσωματωμένος διακομιστής SMB. Η Εξερεύνηση ανοίγει τον υπολογιστή με το όνομα NetBIOS, που πρέπει να επιλύεται στο δίκτυο (DNS).",
+ "WS-Discovery": "WS-Discovery",
  "Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.": "Ο ενσωματωμένος διακομιστής SMB ξεκινά και σταματά αμέσως. Η αλλαγή από ή προς λογαριασμούς λειτουργικού ισχύει μόνο μετά από επανεκκίνηση του cs-team.",
  "Neustart von cs-team nötig, damit die Betriebsart wirksam wird.": "Απαιτείται επανεκκίνηση του cs-team για να ισχύσει η λειτουργία.",
  "SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)": "Υποχρεωτική κρυπτογράφηση SMB3 (απενεργοποίηση μόνο σε έμπιστο LAN· τότε λειτουργούν και παλαιότεροι πελάτες)",

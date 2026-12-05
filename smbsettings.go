@@ -22,6 +22,7 @@ import (
 	"cs-team/auth"
 	"cs-team/smb"
 	"cs-team/store"
+	"cs-team/wsd"
 )
 
 const smbSettingsKey = "system/smb.json"
@@ -39,6 +40,7 @@ type smbSettings struct {
 	Workgroup string                  `json:"workgroup,omitempty"` // "" = CS-TEAM
 	ShowDot   bool                    `json:"showDot,omitempty"`
 	Trace     bool                    `json:"trace,omitempty"`
+	Discovery string                  `json:"discovery,omitempty"` // "" | "wsd" (0.78.0; mdns/both folgen)
 	Host      map[string]smbHostSaved `json:"host,omitempty"`
 }
 
@@ -63,7 +65,11 @@ type smbCtl struct {
 	srv       *smb.Server
 	srvEnc    bool
 	lastErr   string
-	on        atomic.Bool // eigener Server laeuft (NT-Hash bei Anmeldung mitschreiben)
+	on        atomic.Bool    // eigener Server laeuft (NT-Hash bei Anmeldung mitschreiben)
+	wsd       *wsd.Responder // WS-Discovery (0.78.0), nur solange der eigene Server laeuft
+	wsdKey    string         // Name/Arbeitsgruppe der laufenden Bekanntmachung
+	wsdErr    string
+	wsdCfg    wsd.Config // Ports (Tests)
 }
 
 var smbC *smbCtl
@@ -129,6 +135,7 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 		if err != nil {
 			k.lastErr = err.Error()
 			smb.SetOptions(k.cfg.options()) // bisherige Namen/Optionen behalten
+			k.syncWSD(k.cfg)
 			log.Println("smb (internal):", err, "- host SMB or something else already on", k.addr+"?")
 			return err
 		}
@@ -138,10 +145,48 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 		log.Printf("smb (internal): listening on %s, share \\\\<host>\\%s -> %s", k.addr, srv.ShareName, srv.ShareRoot)
 	}
 	k.cfg = c
+	k.syncWSD(c)
 	if persist && !k.standby {
 		return saveSMBSettings(ctx, k.st, c)
 	}
 	return nil
+}
+
+// syncWSD: WS-Discovery an, wenn eingeschaltet und der eigene Server laeuft; bei geaendertem Namen
+// neu (Bye/Hello). Ein Fehler (z.B. Port belegt) erscheint im Status, blockiert aber nichts.
+func (k *smbCtl) syncWSD(c smbSettings) {
+	want := k.srv != nil && (c.Discovery == "wsd" || c.Discovery == "both")
+	comp, wg := smb.Names()
+	key := comp + "/" + wg
+	if k.wsd != nil && (!want || key != k.wsdKey) {
+		k.wsd.Close()
+		k.wsd = nil
+	}
+	k.wsdErr = ""
+	if want && k.wsd == nil {
+		cfg := k.wsdCfg
+		cfg.Computer, cfg.Workgroup = comp, wg
+		r, err := wsd.Start(cfg)
+		if err != nil {
+			k.wsdErr = err.Error()
+			log.Println(err)
+			return
+		}
+		k.wsd, k.wsdKey = r, key
+	}
+}
+
+// shutdown: beim Beenden des Prozesses (Bye senden)
+func (k *smbCtl) shutdown() {
+	if k == nil {
+		return
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.wsd != nil {
+		k.wsd.Close()
+		k.wsd = nil
+	}
 }
 
 // startup: beim Programmstart (Fehler wie belegter Port nur ins Log und in die Statusanzeige)
@@ -165,7 +210,9 @@ func (k *smbCtl) status() map[string]any {
 		"showDot": c.ShowDot, "trace": c.Trace, "os": runtime.GOOS, "standby": k.standby,
 		"listen": k.addr, "running": k.srv != nil, "error": k.lastErr,
 		"restartNeeded": (c.Mode == smb.ModeOSAccounts) != (k.startMode == smb.ModeOSAccounts),
+		"wsd":           c.Discovery == "wsd" || c.Discovery == "both", "wsdRunning": k.wsd != nil, "wsdError": k.wsdErr,
 	}
+	m["netbios"], _ = smb.Names()
 	if k.srv != nil {
 		m["conns"] = k.srv.Conns()
 	}
@@ -206,13 +253,19 @@ func (k *smbCtl) hostAction(ctx context.Context, action string, persist bool) er
 			return err
 		}
 		return k.applyLocked(ctx, c, false) // Port 445 jetzt frei: eigenen Server starten (falls eingeschaltet)
-	case "restore":
+	case "restore", "start":
 		if k.srv != nil {
 			return errors.New("internal SMB server is running - switch it off first")
 		}
 		s, ok := c.Host[key]
-		if !ok {
-			return errors.New("no saved host SMB state on this host")
+		if !ok { // nie ueber cs-team gestoppt (0.78.0): den ueblichen Dienst dieses Systems starten
+			s = smbHostSaved{Status: smb.DefaultHostSMB()}
+			if h, err := smb.DetectHostSMB(); err == nil && h.Name != "" {
+				s.Status.Name = h.Name
+			}
+			if s.Status.Name == "" {
+				return errors.New("starting the host SMB server is not supported on " + runtime.GOOS)
+			}
 		}
 		// dauerhaft gestoppt -> dauerhaft wieder an
 		if err := smb.RestoreHostSMB(s.Status, persist || s.Persist); err != nil {
@@ -257,6 +310,7 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 			Workgroup string `json:"workgroup"`
 			ShowDot   bool   `json:"showDot"`
 			Trace     bool   `json:"trace"`
+			WSD       bool   `json:"wsd"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -279,6 +333,10 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 		c := smbC.cfg
 		smbC.mu.Unlock()
 		c.Mode, c.NoEncrypt, c.Name, c.Workgroup, c.ShowDot, c.Trace = m, !in.Encrypt, in.Name, in.Workgroup, in.ShowDot, in.Trace
+		c.Discovery = ""
+		if in.WSD {
+			c.Discovery = "wsd"
+		}
 		if err := smbC.apply(r.Context(), c); err != nil {
 			http.Error(w, err.Error(), http.StatusConflict)
 			return

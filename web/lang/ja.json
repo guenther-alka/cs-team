@@ -1,4 +1,11 @@
 {
+ "Betriebssystem-SMB starten": "OS の SMB を起動",
+ "Zum Starten des Betriebssystem-SMB zuerst den eigenen SMB-Server ausschalten (beide brauchen Port 445).": "OS の SMB を起動するには、先に内蔵 SMB サーバーをオフにしてください（どちらもポート 445 が必要です）。",
+ "NetBIOS-Name (leer = Rechnername)": "NetBIOS 名（空欄 = ホスト名）",
+ "wirksam: {0}": "有効: {0}",
+ "Im Windows-Netzwerk sichtbar (WS-Discovery)": "Windows ネットワークに表示（WS-Discovery）",
+ "Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 3702) und HTTP (TCP 5357) mit Rechnername und Arbeitsgruppe. Läuft nur, solange der eigene SMB-Server läuft. Den Rechner öffnet der Explorer über den NetBIOS-Namen, der dazu im Netz auflösbar sein muss (DNS).": "信頼できる LAN でのみ有効にしてください：マルチキャスト（UDP 3702）と HTTP（TCP 5357）でホスト名とワークグループを応答します。内蔵 SMB サーバーの動作中のみ機能します。エクスプローラーは NetBIOS 名でホストを開くため、その名前がネットワークで解決できる必要があります（DNS）。",
+ "WS-Discovery": "WS-Discovery",
  "Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.": "内蔵 SMB サーバーはすぐに起動・停止します。OS アカウントとの切り替えは cs-team の再起動後に有効になります。",
  "Neustart von cs-team nötig, damit die Betriebsart wirksam wird.": "動作モードを有効にするには cs-team の再起動が必要です。",
  "SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)": "SMB3 暗号化を必須にする（信頼できる LAN でのみ無効化。無効時は古いクライアントも接続可）",

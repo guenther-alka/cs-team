@@ -1,4 +1,11 @@
 {
+ "Betriebssystem-SMB starten": "Démarrer le SMB du système",
+ "Zum Starten des Betriebssystem-SMB zuerst den eigenen SMB-Server ausschalten (beide brauchen Port 445).": "Pour démarrer le SMB du système, désactivez d'abord le serveur SMB intégré (les deux ont besoin du port 445).",
+ "NetBIOS-Name (leer = Rechnername)": "Nom NetBIOS (vide = nom de la machine)",
+ "wirksam: {0}": "en vigueur : {0}",
+ "Im Windows-Netzwerk sichtbar (WS-Discovery)": "Visible dans le réseau Windows (WS-Discovery)",
+ "Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 3702) und HTTP (TCP 5357) mit Rechnername und Arbeitsgruppe. Läuft nur, solange der eigene SMB-Server läuft. Den Rechner öffnet der Explorer über den NetBIOS-Namen, der dazu im Netz auflösbar sein muss (DNS).": "À activer uniquement sur un LAN de confiance : répond en multicast (UDP 3702) et HTTP (TCP 5357) avec le nom de la machine et le groupe de travail. Fonctionne uniquement tant que le serveur SMB intégré tourne. L'Explorateur ouvre la machine par son nom NetBIOS, qui doit être résolu sur le réseau (DNS).",
+ "WS-Discovery": "WS-Discovery",
  "Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.": "Le serveur SMB intégré démarre et s'arrête immédiatement. Le passage vers ou depuis les comptes du système ne prend effet qu'après un redémarrage de cs-team.",
  "Neustart von cs-team nötig, damit die Betriebsart wirksam wird.": "Un redémarrage de cs-team est nécessaire pour que le mode prenne effet.",
  "SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)": "Exiger le chiffrement SMB3 (à désactiver uniquement sur un LAN de confiance ; les anciens clients fonctionnent alors aussi)",

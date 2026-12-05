@@ -4,13 +4,14 @@ package smb
 // einen SMB-Server, deshalb paketweit (wie trace). SetOptions wirkt sofort fuer neue Anfragen.
 
 import (
+	"os"
 	"strings"
 	"sync"
 )
 
 type Options struct {
 	Workgroup string // Arbeitsgruppe/Domaene in NTLM-Challenge und LSARPC ("" = CS-TEAM)
-	Computer  string // NetBIOS-Computername in der NTLM-Challenge ("" = Arbeitsgruppe, wie bisher)
+	Computer  string // NetBIOS-Computername in der NTLM-Challenge ("" = Rechnername, seit 0.78.0)
 	ShowDot   bool   // Punktdateien nicht als versteckt melden (Vorgabe: versteckt, wie Samba "hide dot files")
 	Trace     bool   // je Verbindung/Anfrage protokollieren (frueher nur CS_SMB_TRACE=1)
 }
@@ -45,10 +46,31 @@ func computerName() string {
 	c := opt.o.Computer
 	opt.RUnlock()
 	if c == "" {
-		return workgroup()
+		return HostNetBIOS()
 	}
 	return c
 }
+
+// HostNetBIOS (0.78.0): Rechnername ohne Domaene in Grossbuchstaben (hoechstens 15 Zeichen) als
+// Vorgabe fuer den NetBIOS-Namen - der Explorer oeffnet einen per WS-Discovery gefundenen Rechner
+// ueber diesen Namen (DNS/LLMNR), deshalb nicht mehr die Arbeitsgruppe. Ersatz: Arbeitsgruppe.
+func HostNetBIOS() string {
+	h, _ := os.Hostname()
+	if i := strings.IndexByte(h, '.'); i >= 0 {
+		h = h[:i]
+	}
+	h = strings.ToUpper(h)
+	if len(h) > 15 {
+		h = h[:15]
+	}
+	if !ValidNetBIOS(h) {
+		return workgroup()
+	}
+	return h
+}
+
+// Names (0.78.0): wirksamer NetBIOS-Name und Arbeitsgruppe (fuer WS-Discovery und die Anzeige)
+func Names() (computer, wg string) { return computerName(), workgroup() }
 
 func hideDot() bool {
 	opt.RLock()

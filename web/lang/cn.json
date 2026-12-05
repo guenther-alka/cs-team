@@ -1,4 +1,11 @@
 {
+ "Betriebssystem-SMB starten": "启动操作系统 SMB",
+ "Zum Starten des Betriebssystem-SMB zuerst den eigenen SMB-Server ausschalten (beide brauchen Port 445).": "要启动操作系统 SMB，请先关闭内置 SMB 服务器（两者都需要端口 445）。",
+ "NetBIOS-Name (leer = Rechnername)": "NetBIOS 名称（留空 = 主机名）",
+ "wirksam: {0}": "当前生效：{0}",
+ "Im Windows-Netzwerk sichtbar (WS-Discovery)": "在 Windows 网络中可见（WS-Discovery）",
+ "Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 3702) und HTTP (TCP 5357) mit Rechnername und Arbeitsgruppe. Läuft nur, solange der eigene SMB-Server läuft. Den Rechner öffnet der Explorer über den NetBIOS-Namen, der dazu im Netz auflösbar sein muss (DNS).": "仅在可信局域网中开启：通过组播（UDP 3702）和 HTTP（TCP 5357）回复主机名和工作组。仅在内置 SMB 服务器运行时工作。资源管理器通过 NetBIOS 名称打开主机，该名称必须能在网络中解析（DNS）。",
+ "WS-Discovery": "WS-Discovery",
  "Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.": "内置 SMB 服务器会立即启动和停止。切换到或离开操作系统账户模式需重启 cs-team 后生效。",
  "Neustart von cs-team nötig, damit die Betriebsart wirksam wird.": "需要重启 cs-team 才能使运行模式生效。",
  "SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)": "强制 SMB3 加密（仅在可信局域网中关闭；关闭后旧客户端也可使用）",

@@ -3938,15 +3938,16 @@ function smbPanel(o,s){
       :(s.standby?t('Bereitschaftsknoten: der Server läuft nur auf dem aktiven Knoten.'):'<b>'+t('nicht gestartet')+'</b>'+(s.error?': '+esc(s.error):''));
     st='<div class="row">'+t('Status')+': '+st+'</div>';
   }
+  // OS-SMB direkt unter der Betriebsart (0.78.0): stoppen, wenn er laeuft; starten, wenn er aus ist und der eigene Server nicht laeuft
   let host='';
   if(s.hostKnown){
-    host='<div class="panel"><b>'+t('Betriebssystem-eigener SMB-Dienst ({0})',esc(s.hostName||'-'))+'</b>'+
-      '<div class="row">'+t('Status')+': '+(s.hostRunning?t('läuft'):t('aus'))+'</div>';
+    host='<div class="row">'+t('Betriebssystem-eigener SMB-Dienst ({0})',esc(s.hostName||'-'))+': '+(s.hostRunning?'<b>'+t('läuft')+'</b>':t('aus'))+'</div>';
     if(s.hostRunning&&s.mode!='osaccounts')host+='<div class="muted row">'+t('Der eigene SMB-Server braucht Port 445. Der Zustand vor dem Stoppen wird je Rechner gemerkt und kann wiederhergestellt werden.')+'</div>'+
       cb('smbhpers',false,'dauerhaft (auch nach einem Neustart des Rechners)')+
       '<div class="row"><button id="smbhstop" type="button">'+t('Betriebssystem-SMB stoppen')+'</button></div>';
-    if(s.hostSaved&&!s.hostRunning&&!s.running)host+='<div class="row"><button id="smbhrest" type="button">'+t('Betriebssystem-SMB wiederherstellen ({0})',esc(s.hostSaved))+'</button></div>';
-    host+='</div>';
+    else if(!s.hostRunning&&!s.running)host+=cb('smbhpers',false,'dauerhaft (auch nach einem Neustart des Rechners)')+
+      '<div class="row"><button id="smbhstart" type="button">'+t('Betriebssystem-SMB starten')+'</button></div>';
+    else if(!s.hostRunning&&s.running)host+='<div class="muted row">'+t('Zum Starten des Betriebssystem-SMB zuerst den eigenen SMB-Server ausschalten (beide brauchen Port 445).')+'</div>';
   }
   let osa='';
   if(s.mode=='osaccounts'&&o.enabled){
@@ -3959,15 +3960,18 @@ function smbPanel(o,s){
   return '<div class="panel"><b>'+t('SMB (Dateifreigabe)')+'</b>'+
     '<div class="row">'+t('Betriebsart')+': <select id="smbmode"><option value=""'+sel('')+'>'+t('aus')+'</option>'+
       '<option value="internal"'+sel('internal')+'>'+t('Eigener SMB-Server von cs-team')+'</option>'+
-      '<option value="osaccounts"'+sel('osaccounts')+'>'+t('Betriebssystem-Konten für den SMB-Server dieses Rechners')+'</option></select></div>'+
+      '<option value="osaccounts"'+sel('osaccounts')+'>'+t('Betriebssystem-Konten für den SMB-Server dieses Rechners')+'</option></select></div>'+host+
     '<div class="muted row">'+t('Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.')+'</div>'+
     (s.restartNeeded?'<div class="row"><b>'+t('Neustart von cs-team nötig, damit die Betriebsart wirksam wird.')+'</b></div>':'')+st+
     cb('smbenc',s.encrypt,'SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)')+
-    '<div class="row">'+t('NetBIOS-Name (leer = Arbeitsgruppe)')+': <input id="smbname" maxlength="15" value="'+esc(s.name||'')+'"></div>'+
+    '<div class="row">'+t('NetBIOS-Name (leer = Rechnername)')+': <input id="smbname" maxlength="15" value="'+esc(s.name||'')+'"> <span class="muted">'+t('wirksam: {0}',esc(s.netbios||''))+'</span></div>'+
     '<div class="row">'+t('Arbeitsgruppe')+': <input id="smbwg" maxlength="15" value="'+esc(s.workgroup||'')+'"></div>'+
     cb('smbdot',s.showDot,'Punkt-Dateien anzeigen (sonst versteckt)')+
     cb('smbtrace',s.trace,'SMB-Protokoll (Trace) ins Log schreiben')+
-    '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+host+osa;
+    cb('smbwsd',s.wsd,'Im Windows-Netzwerk sichtbar (WS-Discovery)')+
+    '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 3702) und HTTP (TCP 5357) mit Rechnername und Arbeitsgruppe. Läuft nur, solange der eigene SMB-Server läuft. Den Rechner öffnet der Explorer über den NetBIOS-Namen, der dazu im Netz auflösbar sein muss (DNS).')+'</div>'+
+    (s.wsd&&s.running?'<div class="row">'+t('WS-Discovery')+': '+(s.wsdRunning?'<b>'+t('läuft')+'</b>':'<b>'+t('nicht gestartet')+'</b>'+(s.wsdError?': '+esc(s.wsdError):''))+'</div>':'')+
+    '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+osa;
 }
 /* ---------- Einstellungen (Titel "cs-team", nur globale Admins; seit 2026-12-04 mit Reitern AI/OIDC/Mail/Basics/SMB) ---------- */
 S.set={
@@ -4140,7 +4144,7 @@ S.set={
     const smbReload=async()=>{this.osa=(await J('GET','/api/osaccounts'))||{};this.smbs=(await J('GET','/api/settings/smb'))||{};this.select('smb');};
     $('#osarefresh').onclick=smbReload;
     $('#ssaveSmb').onclick=async()=>{
-      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked};
+      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked,wsd:$('#smbwsd').checked};
       if(s.conns>0&&(b.mode!='internal'||b.encrypt!=s.encrypt)&&!confirm(t('Es sind {0} SMB-Verbindungen offen; sie werden dabei getrennt. Fortfahren?',s.conns)))return;
       if(await api('POST','/api/settings/smb',b)){await smbReload();alert(t('Gespeichert'));}else smbReload();
     };
@@ -4148,9 +4152,9 @@ S.set={
       if(!confirm(t('Den SMB-Dienst des Betriebssystems ({0}) jetzt stoppen? Andere Freigaben dieses Rechners sind dann nicht mehr erreichbar.',(this.smbs||{}).hostName||'')))return;
       await api('POST','/api/settings/smb/host',{action:'stop',persist:$('#smbhpers').checked});smbReload();
     };
-    if($('#smbhrest'))$('#smbhrest').onclick=async()=>{
-      if(!confirm(t('Den SMB-Dienst des Betriebssystems ({0}) wieder starten?',(this.smbs||{}).hostSaved||'')))return;
-      await api('POST','/api/settings/smb/host',{action:'restore',persist:false});smbReload();
+    if($('#smbhstart'))$('#smbhstart').onclick=async()=>{
+      if(!confirm(t('Den SMB-Dienst des Betriebssystems ({0}) wieder starten?',(this.smbs||{}).hostSaved||(this.smbs||{}).hostName||'')))return;
+      await api('POST','/api/settings/smb/host',{action:'start',persist:$('#smbhpers').checked});smbReload();
     };
     /* ---- Reiter umschalten (ohne Neuladen) ---- */
     const showTab=()=>{document.querySelectorAll('#main [data-tb]').forEach(b=>b.classList.toggle('on',b.dataset.tb==this.tab));document.querySelectorAll('#main [data-tp]').forEach(d=>d.style.display=d.dataset.tp==this.tab?'':'none');};

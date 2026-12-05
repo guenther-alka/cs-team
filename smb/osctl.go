@@ -122,6 +122,13 @@ func StopHostSMB(persist bool) (HostSMBStatus, error) {
 	return before, nil
 }
 
+// DefaultHostSMB (0.78.0): der uebliche native SMB-Dienst dieses Systems - zum Starten aus den
+// Einstellungen, wenn kein vorher gemerkter Zustand existiert (Running=true, damit RestoreHostSMB startet)
+func DefaultHostSMB() HostSMBStatus {
+	n := map[string]string{"illumos": illumosSMBSvc, "solaris": illumosSMBSvc, "windows": "LanmanServer", "darwin": "com.apple.smbd", "linux": "smbd"}[runtime.GOOS]
+	return HostSMBStatus{Name: n, Running: n != "", Known: n != ""}
+}
+
 // RestoreHostSMB: Gegenstueck zu StopHostSMB - startet genau den Dienst wieder, den StopHostSMB
 // seinerzeit in "saved" (aus system/smb.json) gemeldet hat; bei saved.Running==false ist dies ein
 // No-Op (der native Server lief vorher nicht und soll nicht ungefragt erscheinen, Abschnitt 25).

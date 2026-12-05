@@ -8,6 +8,7 @@ import (
 
 	"cs-team/smb"
 	"cs-team/store"
+	"cs-team/wsd"
 )
 
 // TestSMBSettings (0.77.9): Vorgabe aus der Umgebung beim ersten Start, sofortiger Start/Stopp,
@@ -43,10 +44,25 @@ func TestSMBSettings(t *testing.T) {
 	if s := k.status(); s["running"] != true || s["workgroup"] != "LAB" {
 		t.Fatalf("status %v", s)
 	}
+	// WS-Discovery (0.78.0): nur mit laufendem Server, Namenswechsel startet neu
+	k.wsdCfg = wsd.Config{UDPPort: 37022, HTTPPort: 53572}
+	c.Discovery = "wsd"
+	if err := k.apply(ctx, c); err != nil || (k.wsd == nil && k.wsdErr == "") {
+		t.Fatalf("wsd on: %v %q", err, k.wsdErr)
+	}
+	if k.wsd != nil {
+		old := k.wsd
+		c.Name = "OTHER"
+		k.apply(ctx, c)
+		if k.wsd == nil || k.wsd == old || k.wsdKey != "OTHER/LAB" {
+			t.Fatalf("wsd rename: %q", k.wsdKey)
+		}
+	}
 	c.Mode = smb.ModeOff
-	if err := k.apply(ctx, c); err != nil || k.srv != nil || k.on.Load() {
+	if err := k.apply(ctx, c); err != nil || k.srv != nil || k.on.Load() || k.wsd != nil {
 		t.Fatalf("stop: %v", err)
 	}
+	c.Discovery, c.Name = "", ""
 
 	// belegter Port: Fehler zurueck, Einstellung bleibt "aus"
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

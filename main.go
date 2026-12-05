@@ -131,7 +131,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.77.9" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.78.0" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -309,16 +309,19 @@ func main() {
 		} else if haSvc.VIPActive() {
 			log.Println("failover:", haSvc.Status().VIP)
 		}
-		if haSvc.VIPActive() {
-			go func() {
-				c := make(chan os.Signal, 1)
-				signal.Notify(c, os.Interrupt, syscall.SIGTERM)
-				<-c
-				haSvc.VIPDown()
-				os.Exit(0)
-			}()
-		}
 	}
+	// Beenden (0.78.0): WS-Discovery meldet sich ab (Bye), damit der Rechner aus dem Explorer verschwindet;
+	// danach wie bisher die Dienst-IP wegnehmen
+	go func() {
+		c := make(chan os.Signal, 1)
+		signal.Notify(c, os.Interrupt, syscall.SIGTERM)
+		<-c
+		smbC.shutdown()
+		if haSvc.VIPActive() {
+			haSvc.VIPDown()
+		}
+		os.Exit(0)
+	}()
 	log.Println("cs-team listening on", addr)
 	// Timeouts gegen Slowloris; kein Read-/WriteTimeout, weil WebSocket, Datei-Up-/Downloads und WebDAV lange laufen dÃƒÂ¼rfen.
 	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second, MaxHeaderBytes: 64 << 10}

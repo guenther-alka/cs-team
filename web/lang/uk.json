@@ -1,4 +1,11 @@
 {
+ "Betriebssystem-SMB starten": "Запустити SMB ОС",
+ "Zum Starten des Betriebssystem-SMB zuerst den eigenen SMB-Server ausschalten (beide brauchen Port 445).": "Щоб запустити SMB ОС, спершу вимкніть вбудований SMB-сервер (обом потрібен порт 445).",
+ "NetBIOS-Name (leer = Rechnername)": "Ім'я NetBIOS (порожньо = ім'я хоста)",
+ "wirksam: {0}": "діє: {0}",
+ "Im Windows-Netzwerk sichtbar (WS-Discovery)": "Видимий у мережі Windows (WS-Discovery)",
+ "Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 3702) und HTTP (TCP 5357) mit Rechnername und Arbeitsgruppe. Läuft nur, solange der eigene SMB-Server läuft. Den Rechner öffnet der Explorer über den NetBIOS-Namen, der dazu im Netz auflösbar sein muss (DNS).": "Вмикайте лише в довіреній ЛМ: відповідає через multicast (UDP 3702) і HTTP (TCP 5357) ім'ям хоста й робочою групою. Працює лише поки працює вбудований SMB-сервер. Провідник відкриває хост за ім'ям NetBIOS, яке має розпізнаватися в мережі (DNS).",
+ "WS-Discovery": "WS-Discovery",
  "Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.": "Вбудований SMB-сервер запускається й зупиняється одразу. Перехід на облікові записи ОС або з них діє лише після перезапуску cs-team.",
  "Neustart von cs-team nötig, damit die Betriebsart wirksam wird.": "Щоб режим набув чинності, потрібен перезапуск cs-team.",
  "SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)": "Вимагати шифрування SMB3 (вимикати лише в довіреній ЛМ; тоді працюють і старші клієнти)",

@@ -227,7 +227,7 @@ SMB-SETTINGS-PLAN (Gea 2026-12-05, in Schritten, je getestet/deployt auf .203):
  1. [erledigt 0.77.7] ACL-Schluessel ohne Gross-/Kleinschreibung auf case-insensitiven Dateisystemen (Sicherheitsluecke). Offen: Unicode NFC/NFD.
  2. [erledigt 0.77.8] Benutzerverwaltung: "gesperrt" -> "deaktiviert" (= Disabled; Fehlversuch-Sperre ist etwas anderes); Kennwort durch Admin mit Haken "muss beim ersten Login aendern" (Vorgabe an);
     Gruppe "teamguests" immer vorhanden (ersetzt "guests", Gid bleibt); SMB-Konto "guest" immer vorhanden: nur SMB, Kennwort immer "guest" (nicht aenderbar), Vorgabe deaktiviert, nicht loesch-/umbenennbar.
- 3. [3a erledigt 0.77.9: Seite Einstellungen > SMB, system/smb.json massgeblich, sofort wirksam; offen 3b Bekanntmachung, 3c macOS]
+ 3. [3a erledigt 0.77.9: Seite Einstellungen > SMB, system/smb.json massgeblich, sofort wirksam; 3b WS-Discovery erledigt 0.78.0; offen 3c mDNS/Bonjour + macOS]
     SMB-Einstellungen (Admin, gespeichert in CS_DIR): interner SMB an/aus; OS-SMB deaktivieren/aktivieren (vorher laufender Dienst je Rechner gemerkt, Schluessel Hostname+GOOS);
     Verschluesselung Pflicht/aus (nur bestaetigtes LAN); Servername; Arbeitsgruppe/Domaene; Punktdateien versteckt; Trace. Port fest 445 (CS_SMB_LISTEN nur fuer Tests).
     Teilschritt: Bekanntmachung im Netz WS-Discovery (Windows) und mDNS/Bonjour _smb._tcp (macOS/Linux), je an/aus;
