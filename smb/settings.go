@@ -19,7 +19,7 @@ const (
 	ModeInternal   Mode = "internal"
 )
 
-var errModeConflict = errors.New("CS_SMB_INTERNAL=1 and CS_OSACCOUNTS=1 are mutually exclusive (both want port 445) - choose one in the napp-it menu")
+var errModeConflict = errors.New("CS_SMB_INTERNAL=1 and CS_OSACCOUNTS=1 are mutually exclusive (both want port 445) - set only one (start parameters are only the default for the first start; afterwards cs-team settings > SMB)")
 
 // FromEnv: liest die Betriebsart aus den Startparametern (napp-it-Menue, cstlib.pl). CS_SMB_INTERNAL=1
 // schaltet den neuen, eigenen Server ein; CS_OSACCOUNTS=1 bleibt der bestehende, unabhaengige Weg.

@@ -1,0 +1,102 @@
+package main
+
+import (
+	"context"
+	"net"
+	"strings"
+	"testing"
+
+	"cs-team/smb"
+	"cs-team/store"
+)
+
+// TestSMBSettings (0.77.9): Vorgabe aus der Umgebung beim ersten Start, sofortiger Start/Stopp,
+// belegter Port wird gemeldet und nicht gespeichert, Wechsel zu osaccounts verlangt Neustart.
+func TestSMBSettings(t *testing.T) {
+	ctx := context.Background()
+	st := store.NewMem()
+	t.Setenv("CS_SMB_INTERNAL", "")
+	t.Setenv("CS_OSACCOUNTS", "")
+	t.Setenv("CS_SMB_ENCRYPT", "0")
+	c, err := loadSMBSettings(ctx, st, false)
+	if err != nil || c.Mode != smb.ModeOff || !c.NoEncrypt {
+		t.Fatalf("env default: %+v %v", c, err)
+	}
+	if _, _, err := st.Get(ctx, smbSettingsKey); err != nil {
+		t.Fatal("not persisted:", err)
+	}
+	t.Setenv("CS_SMB_ENCRYPT", "1") // Datei ist jetzt massgeblich
+	if c2, _ := loadSMBSettings(ctx, st, false); !c2.NoEncrypt {
+		t.Fatal("env overrides smb.json")
+	}
+
+	k := &smbCtl{st: st, addr: "127.0.0.1:0", startMode: smb.ModeOff}
+	k.build = func() (*smb.Server, error) { return smb.NewServer(), nil }
+	k.startup(c)
+	if k.srv != nil {
+		t.Fatal("server running while off")
+	}
+	c.Mode, c.Workgroup = smb.ModeInternal, "LAB"
+	if err := k.apply(ctx, c); err != nil || k.srv == nil || !k.on.Load() {
+		t.Fatalf("start: %v", err)
+	}
+	if s := k.status(); s["running"] != true || s["workgroup"] != "LAB" {
+		t.Fatalf("status %v", s)
+	}
+	c.Mode = smb.ModeOff
+	if err := k.apply(ctx, c); err != nil || k.srv != nil || k.on.Load() {
+		t.Fatalf("stop: %v", err)
+	}
+
+	// belegter Port: Fehler zurueck, Einstellung bleibt "aus"
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	k.addr = ln.Addr().String()
+	c.Mode = smb.ModeInternal
+	if err := k.apply(ctx, c); err == nil {
+		t.Fatal("port in use not reported")
+	}
+	if c3, _ := loadSMBSettings(ctx, st, false); c3.Mode != smb.ModeOff {
+		t.Fatal("failed mode persisted")
+	}
+
+	c.Mode = smb.ModeOSAccounts
+	if err := k.apply(ctx, c); err != nil || k.status()["restartNeeded"] != true {
+		t.Fatalf("osaccounts: %v", err)
+	}
+	smb.SetOptions(smb.Options{})
+}
+
+// TestSMBSettingsAPI: nur Admins, Namenspruefung, Ein/Aus ueber die API
+func TestSMBSettingsAPI(t *testing.T) {
+	srv, st := setup(t)
+	smbC = &smbCtl{st: st, addr: "127.0.0.1:0"}
+	smbC.build = func() (*smb.Server, error) { return smb.NewServer(), nil }
+	defer func() {
+		if smbC.srv != nil {
+			smbC.srv.Close()
+		}
+		smbC = nil
+		smb.SetOptions(smb.Options{})
+	}()
+	if c, _ := req(t, srv, "bob", "GET", "/api/settings/smb", ""); c != 403 {
+		t.Fatalf("non-admin: %d", c)
+	}
+	if c, b := req(t, srv, "anna", "POST", "/api/settings/smb", `{"mode":"internal","encrypt":true,"name":"toolongname1234567"}`); c != 400 {
+		t.Fatalf("bad name: %d %s", c, b)
+	}
+	c, b := req(t, srv, "anna", "POST", "/api/settings/smb", `{"mode":"internal","encrypt":true,"name":"labsrv","workgroup":"lab"}`)
+	if c != 200 || !strings.Contains(b, `"running":true`) || !strings.Contains(b, `"name":"LABSRV"`) || !strings.Contains(b, `"workgroup":"LAB"`) {
+		t.Fatalf("on: %d %s", c, b)
+	}
+	c, b = req(t, srv, "anna", "POST", "/api/settings/smb", `{"mode":"","encrypt":true}`)
+	if c != 200 || !strings.Contains(b, `"running":false`) {
+		t.Fatalf("off: %d %s", c, b)
+	}
+	if c, _ := req(t, srv, "anna", "POST", "/api/settings/smb/host", `{"action":"restore"}`); c != 409 {
+		t.Fatalf("restore without saved state: %d", c)
+	}
+}

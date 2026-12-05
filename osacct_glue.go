@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"os"
 	"runtime"
 	"sort"
 
@@ -18,8 +17,8 @@ import (
 // damit der cs-team-Rechner mit denselben Namen und Passwoertern SMB-Server sein kann (osacct). Kein HA/Failover mehr
 // (zurueckgebaut 2026-12-04, siehe osacct-Paketkommentar); genutzt wird nur noch Konten-/Gruppenabgleich und der
 // Passwort-Abgleich im Klartextmoment der cs-team-Anmeldung.
-func newOSAccounts(st store.Store, a *auth.Auth, host string, readOnly bool) *osacct.Mgr {
-	if os.Getenv("CS_OSACCOUNTS") != "1" {
+func newOSAccounts(st store.Store, a *auth.Auth, host string, readOnly, on bool) *osacct.Mgr {
+	if !on { // Betriebsart "osaccounts" aus system/smb.json (smbsettings.go)
 		return nil
 	}
 	b := osacct.New()

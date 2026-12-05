@@ -81,12 +81,13 @@ func avPair(id uint16, value []byte) []byte {
 // buildChallenge: baut die NTLMSSP-CHALLENGE-Nachricht (MS-NLMP 2.2.1.2). serverChallenge ist die
 // 8-Byte-Zufallszahl, die dieser SessionSetup-Versuch festlegt (vom Aufrufer erzeugt und fuer die
 // spaetere AUTHENTICATE-Pruefung aufgehoben, siehe session.go). targetName ist der "Serialname"
-// (hier schlicht "CS-TEAM"), den Explorer in der Anmeldemaske als Domaene/Server anzeigen kann.
+// (Arbeitsgruppe aus den SMB-Einstellungen, Vorgabe "CS-TEAM"), den Explorer in der Anmeldemaske als
+// Domaene anzeigen kann; NbComputer ist der eingestellte Computername (Vorgabe = Arbeitsgruppe, wie bis 0.77.8).
 func buildChallenge(serverChallenge [8]byte, targetName string) []byte {
 	target := utf16le(targetName)
 	targetInfo := append(append(
 		avPair(avNbDomain, utf16le(targetName)),
-		avPair(avNbComputer, utf16le(targetName))...),
+		avPair(avNbComputer, utf16le(computerName()))...),
 		avPair(avEOL, nil)...)
 
 	const fixedLen = 48 // Signature(8) MessageType(4) TargetNameFields(8) NegotiateFlags(4) ServerChallenge(8) Reserved(8) TargetInfoFields(8)
@@ -218,7 +219,7 @@ func verifyNTLMv2Key(ntHashHex string, serverChallenge [8]byte, am authMsg) (boo
 	// Domaenen-Varianten wie Samba (ntlm_password_check): Windows rechnet NTOWFv2 je nach Weg mit der
 	// gesendeten Domaene, deren Grossschreibung, leer oder dem Zielnamen aus der CHALLENGE (z.B. leeres
 	// Domaenenfeld, aber Hash ueber "CS-TEAM"). Jede Variante braucht weiterhin den richtigen NT-Hash.
-	for _, dom := range []string{am.domain, strings.ToUpper(am.domain), "", ntlmTargetName} {
+	for _, dom := range []string{am.domain, strings.ToUpper(am.domain), "", workgroup()} {
 		h2 := ntlmv2Hash(ntHash, am.user, dom)
 		mac := hmac.New(md5.New, h2)
 		mac.Write(serverChallenge[:])
@@ -231,9 +232,6 @@ func verifyNTLMv2Key(ntHashHex string, serverChallenge [8]byte, am authMsg) (boo
 	}
 	return false, nil
 }
-
-// ntlmTargetName: Ziel-/Domaenenname in der CHALLENGE (buildChallenge-Aufrufe in conn.go).
-const ntlmTargetName = "CS-TEAM"
 
 // isRawNTLM: Sicherheitspuffer ist ein roher NTLMSSP-Block ohne SPNEGO-Umschlag - Windows schickt das
 // z.B. bei einer erneuten Anmeldung auf derselben Verbindung (nach Logoff).

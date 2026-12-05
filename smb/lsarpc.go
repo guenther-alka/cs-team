@@ -155,7 +155,7 @@ func (c *conn) domainTrustInfo(ctx context.Context) (name, sid string, ok bool) 
 	if err != nil {
 		return "", "", false
 	}
-	return "CS-TEAM", sid, true // derselbe feste Name wie in buildChallenge (ntlm.go) - eine Instanz, eine "Domaene"
+	return workgroup(), sid, true // derselbe Name wie in buildChallenge (ntlm.go) - eine Instanz, eine "Domaene"
 }
 
 // encodeReferencedDomainList: LSAPR_REFERENCED_DOMAIN_LIST mit genau einem Eintrag (siehe
@@ -355,7 +355,7 @@ func lsarLookupSids(c *conn, pipe *pipeState, stub []byte) ([]byte, bool) {
 	if err != nil {
 		return nil, false
 	}
-	domainName := "CS-TEAM"
+	domainName := workgroup()
 
 	type resolved struct {
 		name    string

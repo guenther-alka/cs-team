@@ -68,6 +68,13 @@ type Server struct {
 	hub     *notifyHub
 	locks   *lockTable
 	shares  *shareTable // Freigabemodi (share.go)
+
+	// Start/Close (0.77.9): Listener und offene Verbindungen, damit die SMB-Einstellungen den Server
+	// sofort stoppen/neu starten koennen
+	lmu    sync.Mutex
+	ln     net.Listener
+	conns  map[net.Conn]struct{}
+	closed bool
 }
 
 func NewServer() *Server {
@@ -79,7 +86,18 @@ func NewServer() *Server {
 // ListenAndServe: blockiert, bis der Listener (oder der Aufrufer per Fehler von aussen) endet. Vom
 // main-Paket in einer eigenen Goroutine gestartet (siehe main.go, Mode="internal").
 func (s *Server) ListenAndServe(addr string) error {
-	trace = os.Getenv("CS_SMB_TRACE") == "1"
+	if err := s.Start(addr); err != nil {
+		return err
+	}
+	return s.serve()
+}
+
+// Start bindet addr sofort (ein belegter Port kommt als Fehler zurueck, z.B. fuer die Einstellungsseite)
+// und bedient danach im Hintergrund. Close beendet Listener und alle Verbindungen.
+func (s *Server) Start(addr string) error {
+	if os.Getenv("CS_SMB_TRACE") == "1" {
+		trace = true // Startparameter wie bisher; sonst SetOptions (Einstellungen)
+	}
 	if f, ok := s.Acl.(interface{ setFold(bool) }); ok && s.ShareRoot != "" {
 		ci := caseInsensitiveFS(s.ShareRoot)
 		f.setFold(ci)
@@ -89,14 +107,70 @@ func (s *Server) ListenAndServe(addr string) error {
 	if err != nil {
 		return err
 	}
-	defer ln.Close()
+	s.lmu.Lock()
+	if s.closed {
+		s.lmu.Unlock()
+		ln.Close()
+		return net.ErrClosed
+	}
+	s.ln = ln
+	s.lmu.Unlock()
+	return nil
+}
+
+// Serve: bedient den mit Start gebundenen Listener (blockiert bis Close).
+func (s *Server) Serve() error { return s.serve() }
+
+func (s *Server) serve() error {
+	s.lmu.Lock()
+	ln := s.ln
+	s.lmu.Unlock()
+	if ln == nil {
+		return net.ErrClosed
+	}
 	for {
 		c, err := ln.Accept()
 		if err != nil {
 			return err
 		}
-		go s.handleConn(c)
+		s.lmu.Lock()
+		if s.closed {
+			s.lmu.Unlock()
+			c.Close()
+			return net.ErrClosed
+		}
+		if s.conns == nil {
+			s.conns = map[net.Conn]struct{}{}
+		}
+		s.conns[c] = struct{}{}
+		s.lmu.Unlock()
+		go func() {
+			s.handleConn(c)
+			s.lmu.Lock()
+			delete(s.conns, c)
+			s.lmu.Unlock()
+		}()
 	}
+}
+
+// Close: Listener zu, alle Verbindungen sofort getrennt (offene Dateien/Sperren der Clients verfallen).
+func (s *Server) Close() {
+	s.lmu.Lock()
+	defer s.lmu.Unlock()
+	s.closed = true
+	if s.ln != nil {
+		s.ln.Close()
+	}
+	for c := range s.conns {
+		c.Close()
+	}
+}
+
+// Conns: Zahl der offenen SMB-Verbindungen (Warnung vor dem Abschalten).
+func (s *Server) Conns() int {
+	s.lmu.Lock()
+	defer s.lmu.Unlock()
+	return len(s.conns)
 }
 
 // maxFrame: Obergrenze fuer eine einzelne SMB2-Nachricht (Direct-TCP-Laengenfeld ist 24 Bit, siehe

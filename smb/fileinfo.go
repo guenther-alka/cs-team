@@ -38,8 +38,8 @@ func fileAttrs(name string, fi os.FileInfo) uint32 {
 	if fi.IsDir() {
 		a = attrDirectory
 	}
-	if len(name) > 1 && name[0] == '.' && name != ".." {
-		a |= attrHidden // Unix-Punktdateien wie Samba "hide dot files"
+	if len(name) > 1 && name[0] == '.' && name != ".." && hideDot() {
+		a |= attrHidden // Unix-Punktdateien wie Samba "hide dot files" (abschaltbar in den SMB-Einstellungen)
 	}
 	return a
 }

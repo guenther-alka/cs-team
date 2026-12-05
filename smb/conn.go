@@ -233,7 +233,7 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 		sess = &session{challenge: newServerChallenge(), raw: true}
 		c.sessions[sessID] = sess
 		c.mu.Unlock()
-		return append(header(cmdSessionSetup, statusMoreProcessingReq, h.messageID, h.treeID, sessID), sessionSetupBody(buildChallenge(sess.challenge, ntlmTargetName))...)
+		return append(header(cmdSessionSetup, statusMoreProcessingReq, h.messageID, h.treeID, sessID), sessionSetupBody(buildChallenge(sess.challenge, workgroup()))...)
 	}
 
 	if sessID == 0 || !exists {
@@ -264,7 +264,7 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 			return append(header(cmdSessionSetup, statusMoreProcessingReq, h.messageID, h.treeID, sessID), sessionSetupBody(resp)...)
 		}
 
-		challengeMsg := buildChallenge(sess.challenge, "CS-TEAM")
+		challengeMsg := buildChallenge(sess.challenge, workgroup())
 		resp := buildNegTokenResp(spnegoAcceptIncomplete, true, challengeMsg)
 		return append(header(cmdSessionSetup, statusMoreProcessingReq, h.messageID, h.treeID, sessID), sessionSetupBody(resp)...)
 	}
@@ -287,7 +287,7 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 		c.mu.Lock()
 		sess.wantNegotiate = false
 		c.mu.Unlock()
-		resp := buildNegTokenResp(spnegoAcceptIncomplete, false, buildChallenge(sess.challenge, "CS-TEAM"))
+		resp := buildNegTokenResp(spnegoAcceptIncomplete, false, buildChallenge(sess.challenge, workgroup()))
 		return append(header(cmdSessionSetup, statusMoreProcessingReq, h.messageID, h.treeID, sessID), sessionSetupBody(resp)...)
 	}
 	am, ok := parseAuthenticate(tok)

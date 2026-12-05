@@ -3927,25 +3927,47 @@ function aiProvBind(p){
   const q=AIP.find(x=>x.endpoint==g('aiep').value);if(q&&q.local)g('aiip').value=hostOf(q.endpoint);
   if(g('aimod').value&&(g('aikx')||(q&&q.local)))aiLoad(p);   // gespeicherte Konfiguration: Liste still nachladen
 }
-function smbPanel(o){
-  const im=o.internal||{};
-  const internalBlock='<div class="panel"><b>'+t('Eigener SMB-Server von cs-team (Mode=internal)')+'</b>'+
-    '<div class="row">'+t('Status')+': '+(im.mode=='internal'?'<b>'+t('ein')+'</b> ('+esc(im.listen||'')+')':t('aus'))+'</div>'+
-    (im.mode=='internal'?'<div class="muted row">'+t('Vorschau: beantwortet bisher nur die Protokollaushandlung (Negotiate), noch kein Dateizugriff. Weitere Schritte (Anmeldung, Freigaben, Rechte) folgen.')+'</div>':'')+
-    (im.hostName?'<div class="row">'+t('Betriebssystem-eigener SMB-Dienst ({0})',esc(im.hostName))+': '+(im.hostRunning?t('läuft'):t('aus'))+'</div>':'')+
-    '<div class="muted row">'+t('Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).')+'</div></div>';
-  if(!o.enabled){
-    return '<div class="panel"><b>'+t('SMB (Dateifreigabe)')+'</b>'+
-      '<div class="muted row">'+t('cs-team kann Mitglieder exportierter Gruppen als Betriebssystem-Konten anlegen (gleicher Name, gleiches Passwort), damit der SMB-Server dieses Rechners (Windows-Dateifreigabe, illumos smbsrv) sie direkt bedienen kann.')+'</div>'+
-      '<div class="muted row">'+t('Ein-/Ausschalten (CS_OSACCOUNTS) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier.')+'</div>'+
-      '<div class="row">'+t('Auf diesem Rechner: aus oder nicht unterstützt ({0})',esc(o.os||''))+'</div></div>'+internalBlock;
+// SMB-Reiter (0.77.9): Einstellungen aus system/smb.json (s = GET /api/settings/smb), wirken sofort;
+// o = /api/osaccounts (Kontenliste bei Betriebsart "osaccounts")
+function smbPanel(o,s){
+  const cb=(id,on,l)=>'<div class="row"><label><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'> '+t(l)+'</label></div>';
+  const sel=v=>s.mode==v?' selected':'';
+  let st='';
+  if(s.mode=='internal'){
+    st=s.running?'<b>'+t('läuft')+'</b> ('+esc(s.listen||'')+'), '+t('{0} Verbindungen',s.conns||0)
+      :(s.standby?t('Bereitschaftsknoten: der Server läuft nur auf dem aktiven Knoten.'):'<b>'+t('nicht gestartet')+'</b>'+(s.error?': '+esc(s.error):''));
+    st='<div class="row">'+t('Status')+': '+st+'</div>';
   }
-  const us=(o.users||[]).map(u=>'<li>'+esc(u)+(o.locked&&o.locked.includes(u)?' <span class="muted">('+t('gesperrt')+')</span>':'')+'</li>').join('');
+  let host='';
+  if(s.hostKnown){
+    host='<div class="panel"><b>'+t('Betriebssystem-eigener SMB-Dienst ({0})',esc(s.hostName||'-'))+'</b>'+
+      '<div class="row">'+t('Status')+': '+(s.hostRunning?t('läuft'):t('aus'))+'</div>';
+    if(s.hostRunning&&s.mode!='osaccounts')host+='<div class="muted row">'+t('Der eigene SMB-Server braucht Port 445. Der Zustand vor dem Stoppen wird je Rechner gemerkt und kann wiederhergestellt werden.')+'</div>'+
+      cb('smbhpers',false,'dauerhaft (auch nach einem Neustart des Rechners)')+
+      '<div class="row"><button id="smbhstop" type="button">'+t('Betriebssystem-SMB stoppen')+'</button></div>';
+    if(s.hostSaved&&!s.hostRunning&&!s.running)host+='<div class="row"><button id="smbhrest" type="button">'+t('Betriebssystem-SMB wiederherstellen ({0})',esc(s.hostSaved))+'</button></div>';
+    host+='</div>';
+  }
+  let osa='';
+  if(s.mode=='osaccounts'&&o.enabled){
+    const us=(o.users||[]).map(u=>'<li>'+esc(u)+(o.locked&&o.locked.includes(u)?' <span class="muted">('+t('deaktiviert')+')</span>':'')+'</li>').join('');
+    osa='<div class="panel"><b>'+t('Betriebssystem-Konten')+'</b>'+
+      '<div class="muted row">'+t('Mitglieder exportierter Gruppen werden auf diesem Rechner ({0}, {1}) als Betriebssystem-Konten angelegt; das Passwort setzt cs-team im Klartextmoment der Anmeldung.',esc(o.host||''),esc(o.os||''))+'</div>'+
+      '<div class="row">'+t('Verwaltete Gruppen')+': '+(o.groups||0)+'</div>'+
+      '<div class="row">'+t('Verwaltete Konten')+' ('+(o.users||[]).length+'):'+(us?'<ul>'+us+'</ul>':' '+t('keine'))+'</div></div>';
+  }
   return '<div class="panel"><b>'+t('SMB (Dateifreigabe)')+'</b>'+
-    '<div class="muted row">'+t('Mitglieder exportierter Gruppen werden auf diesem Rechner ({0}, {1}) als Betriebssystem-Konten angelegt; das Passwort setzt cs-team im Klartextmoment der Anmeldung.',esc(o.host||''),esc(o.os||''))+'</div>'+
-    '<div class="row">'+t('Verwaltete Gruppen')+': '+(o.groups||0)+'</div>'+
-    '<div class="row">'+t('Verwaltete Konten')+' ('+(o.users||[]).length+'):'+(us?'<ul>'+us+'</ul>':' '+t('keine'))+'</div>'+
-    '<div class="muted row">'+t('Ein-/Ausschalten und weitere Konten/Freigaben gehören zu den Startparametern des Dienstes (napp-it-Menü System > Services > cs-team), nicht hierher.')+'</div></div>'+internalBlock;
+    '<div class="row">'+t('Betriebsart')+': <select id="smbmode"><option value=""'+sel('')+'>'+t('aus')+'</option>'+
+      '<option value="internal"'+sel('internal')+'>'+t('Eigener SMB-Server von cs-team')+'</option>'+
+      '<option value="osaccounts"'+sel('osaccounts')+'>'+t('Betriebssystem-Konten für den SMB-Server dieses Rechners')+'</option></select></div>'+
+    '<div class="muted row">'+t('Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.')+'</div>'+
+    (s.restartNeeded?'<div class="row"><b>'+t('Neustart von cs-team nötig, damit die Betriebsart wirksam wird.')+'</b></div>':'')+st+
+    cb('smbenc',s.encrypt,'SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)')+
+    '<div class="row">'+t('NetBIOS-Name (leer = Arbeitsgruppe)')+': <input id="smbname" maxlength="15" value="'+esc(s.name||'')+'"></div>'+
+    '<div class="row">'+t('Arbeitsgruppe')+': <input id="smbwg" maxlength="15" value="'+esc(s.workgroup||'')+'"></div>'+
+    cb('smbdot',s.showDot,'Punkt-Dateien anzeigen (sonst versteckt)')+
+    cb('smbtrace',s.trace,'SMB-Protokoll (Trace) ins Log schreiben')+
+    '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+host+osa;
 }
 /* ---------- Einstellungen (Titel "cs-team", nur globale Admins; seit 2026-12-04 mit Reitern AI/OIDC/Mail/Basics/SMB) ---------- */
 S.set={
@@ -3956,7 +3978,7 @@ S.set={
     this.items=[{k:'cur',label:t('Aktuell')},{k:'cfg',label:t('Einstellungen')}];
     setList(this.items);
     this.cfg=(await J('GET','/api/settings'))||{};this.ai=(await J('GET','/api/ai/settings'))||{};this.ais=(await J('GET','/api/ai/search-settings'))||{};
-    this.oidc=(await J('GET','/api/settings/oidc'))||{};this.ha=(await J('GET','/api/ha'))||{};this.osa=(await J('GET','/api/osaccounts'))||{};
+    this.oidc=(await J('GET','/api/settings/oidc'))||{};this.ha=(await J('GET','/api/ha'))||{};this.osa=(await J('GET','/api/osaccounts'))||{};this.smbs=(await J('GET','/api/settings/smb'))||{};
     AIP=((await J('GET','/api/ai/providers'))||{}).presets||[];
   },
   home(){this.select('cfg');},
@@ -4025,7 +4047,7 @@ S.set={
        '<div class="row"><button id="ssaveBasics">'+t('Speichern')+'</button></div>';
     P.accounts=idPanel(c.identity||{})+'<div class="row"><button id="ssaveAccounts">'+t('Speichern')+'</button></div>';
     P.ha=haPanel(this.ha||{});
-    P.smb=smbPanel(this.osa||{})+'<div class="row"><button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div>';
+    P.smb=smbPanel(this.osa||{},this.smbs||{});
     $('#main').innerHTML='<div class="gtabs"><h3>'+t('Einstellungen')+' <small class="muted">cs-team v'+esc(me.version||'')+'</small></h3>'+
       tabs.map(x=>'<button type="button" data-tb="'+x[0]+'">'+t(x[1])+'</button>').join('')+'</div>'+
       '<div class="muted" style="margin:-4px 0 10px">'+t('Diese Einstellungen gelten für cs-team selbst und wirken sofort ohne Neustart. Die Startparameter des Dienstes (Port, Speicher, HTTPS, Admin) stehen nicht hier.')+'</div>'+
@@ -4115,7 +4137,21 @@ S.set={
     };
     $('#ssaveAccounts').onclick=async()=>{if(await saveAccounts()){this.select('accounts');alert(t('Gespeichert'));}};
     /* ---- SMB ---- */
-    $('#osarefresh').onclick=async()=>{this.osa=(await J('GET','/api/osaccounts'))||{};this.select('smb');};
+    const smbReload=async()=>{this.osa=(await J('GET','/api/osaccounts'))||{};this.smbs=(await J('GET','/api/settings/smb'))||{};this.select('smb');};
+    $('#osarefresh').onclick=smbReload;
+    $('#ssaveSmb').onclick=async()=>{
+      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked};
+      if(s.conns>0&&(b.mode!='internal'||b.encrypt!=s.encrypt)&&!confirm(t('Es sind {0} SMB-Verbindungen offen; sie werden dabei getrennt. Fortfahren?',s.conns)))return;
+      if(await api('POST','/api/settings/smb',b)){await smbReload();alert(t('Gespeichert'));}else smbReload();
+    };
+    if($('#smbhstop'))$('#smbhstop').onclick=async()=>{
+      if(!confirm(t('Den SMB-Dienst des Betriebssystems ({0}) jetzt stoppen? Andere Freigaben dieses Rechners sind dann nicht mehr erreichbar.',(this.smbs||{}).hostName||'')))return;
+      await api('POST','/api/settings/smb/host',{action:'stop',persist:$('#smbhpers').checked});smbReload();
+    };
+    if($('#smbhrest'))$('#smbhrest').onclick=async()=>{
+      if(!confirm(t('Den SMB-Dienst des Betriebssystems ({0}) wieder starten?',(this.smbs||{}).hostSaved||'')))return;
+      await api('POST','/api/settings/smb/host',{action:'restore',persist:false});smbReload();
+    };
     /* ---- Reiter umschalten (ohne Neuladen) ---- */
     const showTab=()=>{document.querySelectorAll('#main [data-tb]').forEach(b=>b.classList.toggle('on',b.dataset.tb==this.tab));document.querySelectorAll('#main [data-tp]').forEach(d=>d.style.display=d.dataset.tp==this.tab?'':'none');};
     document.querySelectorAll('#main [data-tb]').forEach(b=>b.onclick=()=>{this.tab=b.dataset.tb;showTab();});showTab();

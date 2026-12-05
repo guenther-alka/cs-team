@@ -131,7 +131,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.77.8" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.77.9" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -252,7 +252,13 @@ func main() {
 	}
 
 	// Betriebssystem-Konten fuer den SMB-Server auf diesem Rechner (CS_OSACCOUNTS=1, osacct_glue.go)
-	osm := newOSAccounts(st, a, haName, haStandby)
+	// SMB-Einstellungen (system/smb.json, 0.77.9); beim ersten Start aus den Startparametern uebernommen
+	smbCfg, err := loadSMBSettings(ctx, st, haStandby)
+	if err != nil {
+		log.Fatal("smb settings: ", err)
+	}
+	smbMode = smbCfg.Mode
+	osm := newOSAccounts(st, a, haName, haStandby, smbCfg.Mode == smb.ModeOSAccounts)
 	osAcctMgr = osm // 2026-12-04: fuer den read-only Status in /api/osaccounts (routes(), Settings-Tab "SMB")
 	if len(os.Args) == 3 && os.Args[1] == "osaccounts" {
 		osAccountsCmd(osm, os.Args[2])
@@ -266,66 +272,24 @@ func main() {
 		log.Printf("osaccounts: on (%s), host %s, standby %v", runtime.GOOS, haName, haStandby)
 	}
 
-	// Mode="internal" (2026-12-05, zweiter Baustein - SessionSetup/TreeConnect/Create/Read/Write/
-	// QueryDirectory, siehe csweb-gui/data/howto.ai/cs-team-smb.info Abschnitt 2 und smb/conn.go):
-	// cs-teams eigener SMB2-Server, Startparameter CS_SMB_INTERNAL=1 (napp-it-Menue, wie CS_OSACCOUNTS
-	// gleichrangig neben diesem Modus, nie gleichzeitig - FromEnv lehnt beide zusammen ab). Faengt den
-	// Betriebssystem-eigenen SMB-Dienst NICHT automatisch ab (das bleibt eine eigene, ausdruecklich
-	// bestaetigte Settings-Aktion, siehe smb/osctl.go) - belegt Port 445 schon der native Dienst, schlaegt
-	// das Listen schlicht fehl und wird geloggt, statt den Dienst des Admins ungefragt zu stoppen.
-	var err2 error
-	smbMode, err2 = smb.FromEnv()
-	if err2 != nil {
-		log.Fatal(err2)
-	}
-	if smbMode == smb.ModeInternal && !haStandby {
-		// a.OnPlain ist an dieser Stelle garantiert noch frei: osm (oben) ist nil, da CS_OSACCOUNTS und
-		// CS_SMB_INTERNAL sich gegenseitig ausschliessen (smb.FromEnv). Die NT-Hashes landen repliziert
-		// in auth.Account.NTHash statt host-lokal (osacct-Muster) - kein "erst beim naechsten Login auf
-		// diesem Host" nach einem HA-Failover.
-		a.OnPlain = (&smb.CredMgr{SetNTHash: a.SetNTHash}).Plain
-
-		shareRoot := env("CS_SMB_SHARE_ROOT", filepath.Join(".", "smb-share"))
-		if err := os.MkdirAll(shareRoot, 0o755); err != nil {
-			log.Fatal("smb (internal): share root: ", err)
-		}
-		shareRootAbs, err := filepath.Abs(shareRoot)
-		if err != nil {
-			shareRootAbs = shareRoot
-		}
-		srv := smb.NewServer()
-		srv.ShareName = env("CS_SMB_SHARE_NAME", "share")
-		srv.ShareRoot = shareRootAbs
-		srv.NTHashOf = a.NTHashOf
-		// SMB 3.1.1-Verschluesselung AES-128-GCM (smb/crypt.go, 0.77.6): Vorgabe an, CS_SMB_ENCRYPT=0
-		// nur in einem bestaetigten LAN (dann auch aeltere Clients ohne Verschluesselung)
-		srv.Encrypt = env("CS_SMB_ENCRYPT", "1") != "0"
-
-		// Store/UserInfo/Acl (2026-12-05, Schritt 3 - QueryInfo/SetInfo SECURITY, siehe smb/sid.go,
-		// smb/aclstore.go): Store traegt die einmalig erzeugte, replizierte Domaenen-SID. UserInfo
-		// liefert Uid/Gids eines Kontos (auth.Auth.SMBToken, siehe auth/smbtoken.go). Acl ist die
-		// Zwischenstufen-Persistenz (jsonAclStore) - bewusst eine einzelne JSON-Datei ausserhalb des
-		// Freigabe-Baums (Geschwister-Pfad zu ShareRoot), damit sie nie in QueryDirectory auftaucht;
-		// host-lokal wie osacct's Dateien, nicht Teil der HA-Replikation (siehe CHANGELOG).
-		srv.Store = st
-		srv.UserInfo = a.SMBToken
-		srv.Acl = smb.NewJSONAclStore(filepath.Join(filepath.Dir(shareRootAbs), ".smb-acl.json"))
-
-		// LookupName/LookupID (2026-12-05, Schritt 4 - LSARPC-Stub, siehe smb/lsarpc.go): dieselben
-		// Haken-Einspritz-Muster wie oben, diesmal fuer Explorers "Select Users or Groups"-Dialog und
-		// die Namensanzeige im Security-Tab (auth.Auth.SMBLookupName/SMBLookupID, siehe auth/smbtoken.go).
-		srv.LookupName = a.SMBLookupName
-		srv.LookupID = a.SMBLookupID
-		srv.IsAdmin = auth.IsAdminUser // globaladmins: Besitz uebernehmen/zuweisen (smb/access.go, 0.77.3)
-
-		smbAddr := env("CS_SMB_LISTEN", ":445")
-		go func() {
-			if err := srv.ListenAndServe(smbAddr); err != nil {
-				log.Println("smb (internal):", err, "- host SMB or something else already on", smbAddr+"?")
+	// Mode="internal": cs-teams eigener SMB2/3-Server (smb/, csweb-gui/data/howto.ai/cs-team-smb.info).
+	// Ein/Aus, Verschluesselung, Namen usw. stehen seit 0.77.9 in system/smb.json (smbsettings.go,
+	// Einstellungen > SMB) und wirken sofort. Faengt den Betriebssystem-eigenen SMB-Dienst NICHT
+	// automatisch ab - das bleibt eine ausdruecklich bestaetigte Aktion (smb/osctl.go); belegt der native
+	// Dienst Port 445, schlaegt der Start fehl und erscheint in der Oberflaeche.
+	smbC = &smbCtl{st: st, addr: env("CS_SMB_LISTEN", ":445"), standby: haStandby, startMode: smbCfg.Mode}
+	smbC.build = func() (*smb.Server, error) { return newInternalSMB(st, a) }
+	if osm == nil {
+		// NT-Hash bei der Anmeldung repliziert in auth.Account.NTHash (kein "erst beim naechsten Login
+		// auf diesem Host" nach einem HA-Failover) - nur solange der eigene Server laeuft
+		cm := &smb.CredMgr{SetNTHash: a.SetNTHash}
+		a.OnPlain = func(name, pass string) {
+			if smbC.on.Load() {
+				cm.Plain(name, pass)
 			}
-		}()
-		log.Printf("smb (internal): listening on %s, share \\\\<host>\\%s -> %s (NTLMv2, Explorer-Security-Tab+Namensaufloesung seit 0.76.0, kein napp-it-ACL-UI)", smbAddr, srv.ShareName, srv.ShareRoot)
+		}
 	}
+	smbC.startup(smbCfg)
 
 	handler := routes(st, a)
 	if !haStandby { // alte Spiegelkonten "name@realm" auf "name" umstellen (0.72), bevor Anfragen bedient werden
@@ -493,6 +457,7 @@ func routes(st store.Store, a *auth.Auth) http.Handler {
 		ts.Start(context.Background())
 	}
 	haSvc.Routes(mux, a.Wrap, func(r *http.Request) bool { return auth.IsAdmin(r.Context()) })
+	smbRoutes(mux, a.Wrap) // Einstellungen > SMB (smbsettings.go, 0.77.9)
 	// /api/osaccounts (2026-12-04): nur lesender Status fuer den Settings-Tab "SMB" (CS_OSACCOUNTS wird per
 	// Startparameter im napp-it-Menue gesetzt, siehe cstlib.pl osacct/osacct_shares - hier nur Anzeige, analog haPanel).
 	mux.Handle("GET /api/osaccounts", a.Wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
