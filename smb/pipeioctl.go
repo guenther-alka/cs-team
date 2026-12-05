@@ -11,7 +11,8 @@ import "encoding/binary"
 
 const fsctlPipeTransceive uint32 = 0x0011C017
 
-// handleIoctl: nil fuer alles ausser PIPE_TRANSCEIVE auf einer offenen Pipe - dispatch lehnt das
+// handleIoctl: PIPE_TRANSCEIVE auf einer offenen Pipe und die Objekt-ID-FSCTLs (objectid.go, 0.77.4);
+// nil fuer alles andere - dispatch lehnt das
 // dann wie bisher mit STATUS_NOT_SUPPORTED ab (Log-Zeile mit CtlCode bleibt erhalten).
 func (c *conn) handleIoctl(msg []byte, h parsedHeader) []byte {
 	b := msg[64:]
@@ -20,7 +21,9 @@ func (c *conn) handleIoctl(msg []byte, h parsedHeader) []byte {
 	}
 	ctl := binary.LittleEndian.Uint32(b[4:8])
 	if ctl != fsctlPipeTransceive {
-		return nil
+		var oid [16]byte
+		copy(oid[:], b[8:24])
+		return c.handleObjectIDIoctl(ctl, oid, int(binary.LittleEndian.Uint32(b[44:48])), h) // objectid.go, sonst nil
 	}
 	var fid [16]byte
 	copy(fid[:], b[8:24])
