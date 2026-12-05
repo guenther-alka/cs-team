@@ -8,6 +8,7 @@ package smb
 
 import (
 	"crypto/aes"
+	"crypto/cipher"
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -97,12 +98,22 @@ func cmac(key, msg []byte) [16]byte {
 			last[i] ^= k2[i]
 		}
 	}
+	// Alle Bloecke ausser dem letzten: CBC-MAC = letzter Chiffreblock einer CBC-Verschluesselung mit
+	// IV 0. crypto/cipher's CBC nutzt AES-NI in einer Assemblerschleife - deutlich schneller als
+	// blk.Encrypt je 16 Byte (Durchsatz bei 1-MB-Reads/Writes, die jede Nachricht voll signieren).
 	var x [16]byte
-	for i := 0; i < n-1; i++ {
-		for j := 0; j < 16; j++ {
-			x[j] ^= msg[i*16+j]
+	if full := msg[:(n-1)*16]; len(full) > 0 {
+		cbc := cipher.NewCBCEncrypter(blk, x[:])
+		var scratch [16 << 10]byte
+		for len(full) > 0 {
+			c := len(full)
+			if c > len(scratch) {
+				c = len(scratch)
+			}
+			cbc.CryptBlocks(scratch[:c], full[:c])
+			copy(x[:], scratch[c-16:c])
+			full = full[c:]
 		}
-		blk.Encrypt(x[:], x[:])
 	}
 	for j := 0; j < 16; j++ {
 		x[j] ^= last[j]

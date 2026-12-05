@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"sync"
 
 	"cs-team/store"
 )
@@ -52,6 +53,12 @@ type Server struct {
 	// Laufzeitfall - IPC$/lsarpc ist ohne sie aber nutzlos, nicht etwa unsicher, deshalb kein Panic.
 	LookupName func(ctx context.Context, name string) (id int, isGroup bool, ok bool)
 	LookupID   func(ctx context.Context, id int) (name string, isGroup bool, ok bool)
+
+	// serverweiter Zustand ueber alle Verbindungen (notify.go initExt): wartende ChangeNotify-Anfragen
+	// und Byte-Range-Sperren
+	extOnce sync.Once
+	hub     *notifyHub
+	locks   *lockTable
 }
 
 func NewServer() *Server {
@@ -80,8 +87,13 @@ func (s *Server) ListenAndServe(addr string) error {
 
 // maxFrame: Obergrenze fuer eine einzelne SMB2-Nachricht (Direct-TCP-Laengenfeld ist 24 Bit, siehe
 // handleConn) - klein genug, um eine fehlerhafte/boeswillige Gegenstelle nicht unbegrenzt Speicher
-// allokieren zu lassen, bevor echte Reads/Writes (mit eigenen, kleineren Limits) ueberhaupt existieren.
-const maxFrame = 1 << 20
+// allokieren zu lassen. Angemeldet: maxIO (ein grosses Write) plus Platz fuer Kopf/Compound-Rest;
+// vor der Anmeldung nur preAuthFrame - Negotiate und SessionSetup passen immer hinein, ein anonymer
+// Client kann so je Verbindung keine 8-MB-Puffer erzwingen.
+const (
+	maxFrame     = maxIO + 1<<16
+	preAuthFrame = 1 << 16
+)
 
 // trace: CS_SMB_TRACE=1 protokolliert je Verbindung Aufbau/Abbau (mit Grund) und je Anfrage Befehl +
 // Antwortstatus - Diagnose fuer Interop-Tests mit echten Clients (Windows-Explorer), standardmaessig aus.
@@ -99,6 +111,49 @@ func (s *Server) handleConn(c net.Conn) {
 		}
 	}
 	cn := newConn(s) // Zustand (Sitzungen/Baeume/offene Handles) lebt genau so lange wie die TCP-Verbindung
+	// Sender in eigener Goroutine: das Schreiben einer 1-MB-Antwort ueberlappt mit dem Lesen und
+	// Bearbeiten der naechsten Anfrage (Windows hat dank Krediten mehrere Anfragen gleichzeitig
+	// unterwegs). Reihenfolge bleibt erhalten; Schreibfehler schliesst die Verbindung, der Leser
+	// endet dann am naechsten ReadFull.
+	// out wird nie geschlossen (ChangeNotify-Antworten kommen auch aus anderen Verbindungen, notify.go);
+	// done beendet den Sender, danach verwirft send still.
+	out := make(chan []byte, 16)
+	done := make(chan struct{})
+	wdone := make(chan struct{})
+	go func() {
+		defer close(wdone)
+		for {
+			select {
+			case resp := <-out:
+				if _, err := c.Write(resp); err != nil {
+					c.Close()
+					return
+				}
+			case <-done:
+				return
+			}
+		}
+	}()
+	// Einzelne Read-/Write-Anfragen (kein Compound) laufen parallel, hoechstens parallelIO je
+	// Verbindung: sie haengen nicht voneinander ab (ReadAt/WriteAt mit eigenem Offset), Windows ordnet
+	// Antworten ueber die MessageId zu und wartet vor Close/Flush auf seine Write-Antworten. Alles andere
+	// (Negotiate/SessionSetup mit Preauth-Hashkette, Create, Rename, Compound ...) bleibt streng
+	// nacheinander - eine solche Anfrage wartet, bis alle laufenden Read/Write fertig sind.
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, parallelIO)
+	var fail sync.Once
+	send := func(resp []byte) {
+		frame := make([]byte, 4+len(resp)) // Laenge + Nachricht in einem Write (ein Syscall statt zwei)
+		binary.BigEndian.PutUint32(frame[:4], uint32(len(resp)))
+		copy(frame[4:], resp)
+		select {
+		case out <- frame:
+		case <-done:
+		case <-wdone: // Sender nach Schreibfehler beendet
+		}
+	}
+	cn.send = send
+	defer func() { wg.Wait(); cn.closeAll(); close(done); <-wdone }()
 	for {
 		var lenBuf [4]byte
 		if _, err := io.ReadFull(c, lenBuf[:]); err != nil {
@@ -106,7 +161,7 @@ func (s *Server) handleConn(c net.Conn) {
 			return
 		}
 		n := binary.BigEndian.Uint32(lenBuf[:]) & 0x00FFFFFF // Direct-TCP-Rahmung: 4 Byte Laenge, oberstes Byte muss 0 sein
-		if n == 0 || n > maxFrame {
+		if n == 0 || n > maxFrame || (n > preAuthFrame && !cn.anyAuthed()) {
 			drop(fmt.Sprintf("bad frame len %d", n))
 			return
 		}
@@ -115,6 +170,23 @@ func (s *Server) handleConn(c net.Conn) {
 			drop("read msg: " + err.Error())
 			return
 		}
+		if parallelOK(msg) && cn.anyAuthed() && cn.diskTree(binary.LittleEndian.Uint32(msg[36:40])) {
+			sem <- struct{}{}
+			wg.Add(1)
+			go func(msg []byte) {
+				defer func() { <-sem; wg.Done() }()
+				resp, why := s.processFrame(cn, msg, ra)
+				if why != "" {
+					fail.Do(func() { drop(why); c.Close() }) // Leser endet am naechsten ReadFull
+					return
+				}
+				if len(resp) > 0 {
+					send(resp)
+				}
+			}(msg)
+			continue
+		}
+		wg.Wait() // alles Uebrige erst nach den laufenden Read/Write, in Ankunftsreihenfolge
 		resp, why := s.processFrame(cn, msg, ra)
 		if why != "" {
 			drop(why)
@@ -123,15 +195,19 @@ func (s *Server) handleConn(c net.Conn) {
 		if len(resp) == 0 {
 			continue // z.B. reines CANCEL: bekommt keine Antwort (MS-SMB2 3.3.5.16)
 		}
-		var out [4]byte
-		binary.BigEndian.PutUint32(out[:], uint32(len(resp)))
-		if _, err := c.Write(out[:]); err != nil {
-			return
-		}
-		if _, err := c.Write(resp); err != nil {
-			return
-		}
+		send(resp)
 	}
+}
+
+const parallelIO = 8
+
+// parallelOK: einzelne SMB2-Read- oder -Write-Anfrage (kein Compound, kein SMB1) - darf parallel laufen.
+func parallelOK(msg []byte) bool {
+	if len(msg) < 64 || msg[0] != 0xFE || msg[1] != 'S' {
+		return false
+	}
+	cmd := binary.LittleEndian.Uint16(msg[12:14])
+	return (cmd == cmdRead || cmd == cmdWrite) && binary.LittleEndian.Uint32(msg[20:24]) == 0
 }
 
 const (
@@ -144,7 +220,7 @@ const (
 // Anfragen, deren FileId 0xFF..FF "die FileId der vorigen Create-Antwort" bedeutet (MS-SMB2 3.3.5.2.7.2).
 func fileIDOffset(cmd uint16) int {
 	switch cmd {
-	case cmdClose, cmdFlush, cmdQueryDirectory, cmdIoctl:
+	case cmdClose, cmdFlush, cmdQueryDirectory, cmdIoctl, cmdChangeNotify, cmdLock:
 		return 8
 	case cmdRead, cmdWrite, cmdSetInfo:
 		return 16
@@ -173,7 +249,8 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string) ([]byte, string) 
 		return resp, ""
 	}
 	if len(msg) >= 64 && binary.LittleEndian.Uint16(msg[12:14]) == cmdCancel && binary.LittleEndian.Uint32(msg[20:24]) == 0 {
-		return []byte{}, "" // einzelnes CANCEL: ohne Signaturpruefung verwerfen, keine Antwort
+		cn.cancel(msg) // einzelnes CANCEL: wartende ChangeNotify beenden, selbst keine Antwort
+		return []byte{}, ""
 	}
 	var (
 		resps      [][]byte
@@ -232,7 +309,8 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string) ([]byte, string) 
 				}
 			}
 		}
-		if cmd == cmdCancel { // keine Antwort; laufende Anfragen gibt es hier nicht (alles synchron)
+		if cmd == cmdCancel { // keine Antwort; beendet ggf. eine wartende ChangeNotify-Anfrage
+			cn.cancel(el)
 			if next == 0 {
 				break
 			}
@@ -285,7 +363,8 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string) ([]byte, string) 
 			r = append(r, make([]byte, (8-len(r)%8)%8)...)
 			binary.LittleEndian.PutUint32(r[20:24], uint32(len(r)))
 		}
-		if binary.LittleEndian.Uint16(r[12:14]) != cmdNegotiate {
+		// Negotiate und Zwischenantworten (STATUS_PENDING, MS-SMB2 3.3.4.1.1) bleiben unsigniert
+		if binary.LittleEndian.Uint16(r[12:14]) != cmdNegotiate && binary.LittleEndian.Uint32(r[8:12]) != statusPending {
 			if key := cn.signKey(binary.LittleEndian.Uint64(r[40:48])); key != nil {
 				signMsg(r, key)
 			}
@@ -399,20 +478,26 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 	return resp
 }
 
-// grantCredits: so viele Kredite wie angefragt (1..64), statt immer nur 1 - sonst drosselt Windows auf
-// eine Anfrage gleichzeitig. Idempotent; muss VOR jeder Preauth-Hash-Fortschreibung einer Antwort
+// grantCredits: so viele Kredite wie angefragt (1..creditMax), statt immer nur 1 - sonst drosselt
+// Windows auf eine Anfrage gleichzeitig. Mindestens die CreditCharge der Anfrage, damit der Client nach
+// einem grossen Read/Write (8 MB = 128 Kredite) nicht verhungert. Idempotent; muss VOR jeder Preauth-Hash-Fortschreibung einer Antwort
 // laufen (negotiate, sessionSetup311), sonst stimmt der Hash nicht mehr mit den gesendeten Bytes
 // ueberein und Windows verwirft die Signatur (0x80090006).
+const creditMax = 256 // 2 volle 8-MB-Anfragen gleichzeitig unterwegs
+
 func grantCredits(req, resp []byte) {
 	if len(req) < 64 || len(resp) < 64 || req[0] != 0xFE || resp[0] != 0xFE {
 		return
 	}
 	cr := binary.LittleEndian.Uint16(req[14:16])
+	if charge := binary.LittleEndian.Uint16(req[6:8]); cr < charge {
+		cr = charge
+	}
 	if cr < 1 {
 		cr = 1
 	}
-	if cr > 64 {
-		cr = 64
+	if cr > creditMax {
+		cr = creditMax
 	}
 	binary.LittleEndian.PutUint16(resp[14:16], cr)
 }
@@ -427,7 +512,7 @@ func (s *Server) dispatch(cn *conn, msg []byte) []byte {
 		return s.negotiate(cn, msg, h)
 	case cmdSessionSetup, cmdLogoff, cmdTreeConnect, cmdTreeDisconnect,
 		cmdCreate, cmdClose, cmdRead, cmdWrite, cmdQueryDirectory,
-		cmdQueryInfo, cmdSetInfo, cmdFlush, cmdLock, cmdEcho:
+		cmdQueryInfo, cmdSetInfo, cmdFlush, cmdLock, cmdEcho, cmdChangeNotify:
 		if resp := cn.handle(msg, h); resp != nil {
 			return resp
 		}

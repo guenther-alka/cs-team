@@ -14,6 +14,7 @@ import (
 	"os"
 	"sort"
 	"sync"
+	"sync/atomic"
 )
 
 type session struct {
@@ -46,7 +47,8 @@ type openFile struct {
 	dirSeen  bool   // Aufzaehlung begonnen; dirHit: mindestens ein Treffer geliefert
 	dirHit   bool
 
-	deleteOnClose bool // FILE_DELETE_ON_CLOSE bzw. SetInfo Disposition (fileops.go): beim Close loeschen
+	deleteOnClose bool        // FILE_DELETE_ON_CLOSE bzw. SetInfo Disposition (fileops.go): beim Close loeschen
+	written       atomic.Bool // mindestens ein Write: beim Close ChangeNotify ausloesen (notify.go)
 
 	isPipe bool       // \PIPE\lsarpc (2026-12-05, Schritt 4 - IPC$-Baum, siehe handleCreate/handleRead/handleWrite)
 	pipe   *pipeState // nil ausser bei isPipe (lsarpc.go)
@@ -65,6 +67,8 @@ type conn struct {
 
 	dialect uint16   // ausgehandelter Dialekt (0x0210 oder 0x0311), 0 vor dem Negotiate
 	preauth [64]byte // Preauth-Hash der Verbindung nach Negotiate (nur 0x0311)
+
+	send func(resp []byte) // asynchrone Antworten (ChangeNotify, notify.go), gesetzt in handleConn
 }
 
 // signKey: Signierschluessel der Sitzung oder nil.
@@ -173,6 +177,8 @@ func (c *conn) handle(msg []byte, h parsedHeader) []byte {
 		return c.handleLock(msg, h)
 	case cmdEcho:
 		return append(header(cmdEcho, statusSuccess, h.messageID, h.treeID, h.sessionID), smallBody()...)
+	case cmdChangeNotify:
+		return c.handleChangeNotify(msg, h)
 	}
 	return nil // Aufrufer (dispatch) behandelt alles Unbekannte weiterhin generisch
 }
@@ -298,6 +304,27 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 		resp = buildNegTokenResp(spnegoAcceptCompleted, false, nil)
 	}
 	return append(header(cmdSessionSetup, statusSuccess, h.messageID, h.treeID, sessID), sessionSetupBody(resp)...)
+}
+
+// diskTree: ist treeID ein Datei-Baum (nicht IPC$)? Pipe-Read/Write (lsarpc, gepufferte Antwort in
+// pipe.out) bleiben in handleConn strikt nacheinander.
+func (c *conn) diskTree(treeID uint32) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	t, ok := c.trees[treeID]
+	return ok && !t.isIPC
+}
+
+// anyAuthed: hat diese Verbindung schon eine angemeldete Sitzung? (Rahmengroesse, handleConn)
+func (c *conn) anyAuthed() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, s := range c.sessions {
+		if s.authenticated {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *conn) authed(sessID uint64) (*session, bool) {
@@ -438,6 +465,12 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 		} else if !of.isDir && (req.disposition == 0 || req.disposition == 4 || req.disposition == 5) {
 			action = 3 // FILE_OVERWRITTEN
 		}
+		switch action {
+		case 2:
+			c.s.notifyAdded(p, of.isDir)
+		case 3:
+			c.s.notifyModified(p, false)
+		}
 		name := req.name
 		if i := lastIndexByte(name, '\\'); i >= 0 {
 			name = name[i+1:]
@@ -500,8 +533,18 @@ func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
 	if of.f != nil {
 		of.f.Close()
 	}
+	c.s.notifier() // initialisiert locks
+	c.s.locks.releaseOwner(of)
+	if of.isDir {
+		c.notifyCleanup(id)
+	}
+	if of.written.Load() {
+		c.s.notifyModified(of.path, false)
+	}
 	if of.deleteOnClose && of.path != "" && of.relPath != "" {
-		os.Remove(of.path) // Verzeichnis nur, wenn leer (os.Remove schlaegt sonst fehl)
+		if os.Remove(of.path) == nil { // Verzeichnis nur, wenn leer (os.Remove schlaegt sonst fehl)
+			c.s.notifyRemoved(of.path, of.isDir)
+		}
 		return append(header(cmdClose, statusSuccess, h.messageID, h.treeID, h.sessionID), closeBody()...)
 	}
 	if len(msg) >= 64+4 && binary.LittleEndian.Uint16(msg[64+2:64+4])&0x0001 != 0 && !of.isPipe {
@@ -544,6 +587,14 @@ func (c *conn) handleRead(msg []byte, h parsedHeader) []byte {
 	if of.f == nil {
 		return fail(cmdRead, statusInvalidHandle, h)
 	}
+	// Laenge begrenzen, bevor Speicher reserviert wird: sonst koennte ein angemeldeter Client mit
+	// Length=4 GB den Prozess in einen Speicherengpass treiben.
+	if req.length > maxIO {
+		return fail(cmdRead, statusInvalidParameter, h)
+	}
+	if c.ioConflict(of, req.offset, req.length, false) {
+		return fail(cmdRead, statusFileLockConflict, h)
+	}
 	buf := make([]byte, req.length)
 	n, err := of.f.ReadAt(buf, int64(req.offset))
 	if n == 0 && err != nil && err != io.EOF {
@@ -580,10 +631,14 @@ func (c *conn) handleWrite(msg []byte, h parsedHeader) []byte {
 	if of.f == nil {
 		return fail(cmdWrite, statusInvalidHandle, h)
 	}
+	if c.ioConflict(of, req.offset, uint32(len(req.data)), true) {
+		return fail(cmdWrite, statusFileLockConflict, h)
+	}
 	n, err := of.f.WriteAt(req.data, int64(req.offset))
 	if err != nil {
 		return fail(cmdWrite, statusAccessDenied, h)
 	}
+	of.written.Store(true)
 	return append(header(cmdWrite, statusSuccess, h.messageID, h.treeID, h.sessionID), writeBody(uint32(n))...)
 }
 
@@ -744,7 +799,16 @@ func (c *conn) handleSetInfo(msg []byte, h parsedHeader) []byte {
 		return fail(cmdSetInfo, statusInvalidHandle, h)
 	}
 	if req.infoType == infoTypeFile {
+		old := of.path
 		st := c.setFileInfo(req.class, req.data, of, h.treeID)
+		if st == statusSuccess {
+			switch {
+			case old != of.path:
+				c.s.notifyRenamed(old, of.path, of.isDir)
+			case req.class != 13 && req.class != 64: // Disposition: gemeldet wird erst das Loeschen beim Close
+				c.s.notifyModified(of.path, of.isDir)
+			}
+		}
 		if trace && st != statusSuccess {
 			log.Printf("smb trace: setinfo FILE class %d -> 0x%08x", req.class, st)
 		}

@@ -104,19 +104,26 @@ func filetimeNow() uint64 {
 	return uint64(time.Now().UnixNano()/100) + epochDiff
 }
 
+// maxIO: groesste Read-/Write-/Transact-Laenge je Anfrage (8 MiB, wie Windows Server 2022+). Mit
+// LARGE_MTU verlangt der Client dafuer CreditCharge = ceil(Laenge/64 KB) Kredite (grantCredits).
+// Vorher 64 KB: eine 200-MB-Datei brauchte 3200 Einzelanfragen.
+const maxIO = 8 << 20
+
+const capLargeMTU = 0x00000004 // SMB2_GLOBAL_CAP_LARGE_MTU
+
 // negotiateBody: feste 64 Byte der Negotiate-Antwort (MS-SMB2 2.2.4), StructureSize deklariert 65
 // (die ueblichen "Groesse+1" fuer den - hier leeren - Security-Puffer). Dialect 0x0210 = SMB 2.1,
-// Capabilities=0 (keine Verschluesselung/Kompression/Multichannel in dieser Ausbaustufe).
+// Capabilities nur LARGE_MTU (keine Verschluesselung/Kompression/Multichannel in dieser Ausbaustufe).
 func negotiateBody(serverGUID [16]byte) []byte {
 	b := make([]byte, 64)
 	binary.LittleEndian.PutUint16(b[0:2], 65) // StructureSize
 	binary.LittleEndian.PutUint16(b[2:4], 0)  // SecurityMode: Signing nicht verlangt
 	binary.LittleEndian.PutUint16(b[4:6], 0x0210)
 	copy(b[8:24], serverGUID[:])
-	binary.LittleEndian.PutUint32(b[24:28], 0)     // Capabilities
-	binary.LittleEndian.PutUint32(b[28:32], 65536) // MaxTransactSize
-	binary.LittleEndian.PutUint32(b[32:36], 65536) // MaxReadSize
-	binary.LittleEndian.PutUint32(b[36:40], 65536) // MaxWriteSize
+	binary.LittleEndian.PutUint32(b[24:28], capLargeMTU) // Capabilities: nur LARGE_MTU (Read/Write > 64 KB mit CreditCharge)
+	binary.LittleEndian.PutUint32(b[28:32], maxIO)       // MaxTransactSize
+	binary.LittleEndian.PutUint32(b[32:36], maxIO)       // MaxReadSize
+	binary.LittleEndian.PutUint32(b[36:40], maxIO)       // MaxWriteSize
 	ft := filetimeNow()
 	binary.LittleEndian.PutUint64(b[40:48], ft) // SystemTime
 	binary.LittleEndian.PutUint64(b[48:56], ft) // ServerStartTime (hier gleich, genuegt fuer diese Ausbaustufe)

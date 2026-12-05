@@ -4,13 +4,12 @@ package smb
 // 05.12.): SetInfo FILE (Zeiten, Umbenennen, Loeschen per Disposition, Dateigroesse), Loeschen beim
 // Schliessen (FILE_DELETE_ON_CLOSE), Flush, Echo, Lock. Alle Zielpfade laufen durch resolvePath
 // (path.go) - Umbenennen aus der Freigabe heraus, ueber Symlinks oder auf die Freigabewurzel ist
-// ausgeschlossen. Lock wird bestaetigt, aber (noch) nicht durchgesetzt: Byte-Range-Sperren zwischen
-// mehreren Clients sind ein eigener Schritt (davlock.go-Integration, Konzept Schritt 6); ohne
-// Bestaetigung brechen Office-Anwendungen das Oeffnen ab.
+// ausgeschlossen. Lock: siehe locks.go (Byte-Range-Sperren, seit 0.76.2 durchgesetzt).
 
 import (
 	"encoding/binary"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -21,6 +20,7 @@ const (
 	cmdCancel = 0x000C
 
 	statusEndOfFile         uint32 = 0xC0000011
+	statusInvalidParameter  uint32 = 0xC000000D
 	statusDirectoryNotEmpty uint32 = 0xC0000101
 	statusCannotDelete      uint32 = 0xC0000121
 
@@ -51,21 +51,6 @@ func (c *conn) handleFlush(msg []byte, h parsedHeader) []byte {
 		of.f.Sync()
 	}
 	return append(header(cmdFlush, statusSuccess, h.messageID, h.treeID, h.sessionID), smallBody()...)
-}
-
-func (c *conn) handleLock(msg []byte, h parsedHeader) []byte {
-	if _, ok := c.authed(h.sessionID); !ok {
-		return fail(cmdLock, statusAccessDenied, h)
-	}
-	if len(msg) < 64+24 {
-		return fail(cmdLock, statusInvalidHandle, h)
-	}
-	var id [16]byte
-	copy(id[:], msg[64+8:64+24])
-	if _, ok := c.openOf(id); !ok {
-		return fail(cmdLock, statusInvalidHandle, h)
-	}
-	return append(header(cmdLock, statusSuccess, h.messageID, h.treeID, h.sessionID), smallBody()...)
 }
 
 // closeBodyFI: Close-Antwort mit SMB2_CLOSE_FLAG_POSTQUERY_ATTRIB (Zeiten/Groessen/Attribute).
@@ -162,8 +147,29 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 				return statusObjectNameCollision
 			}
 		}
-		if os.Rename(of.path, dst) != nil {
-			return statusAccessDenied
+		if err := os.Rename(of.path, dst); err != nil {
+			// Windows-Host: Go oeffnet Dateien ohne FILE_SHARE_DELETE, eine vom Server selbst offen
+			// gehaltene Datei laesst sich deshalb nicht umbenennen. Eigenes Handle kurz schliessen,
+			// umbenennen, unter dem neuen Namen wieder oeffnen (illumos/Linux/BSD brauchen das nicht).
+			if runtime.GOOS != "windows" || of.f == nil {
+				return statusAccessDenied
+			}
+			of.f.Close()
+			err = os.Rename(of.path, dst)
+			reopen := of.path
+			if err == nil {
+				reopen = dst
+			}
+			f, oerr := os.OpenFile(reopen, os.O_RDWR, 0)
+			if oerr != nil {
+				f, oerr = os.Open(reopen)
+			}
+			if oerr == nil {
+				of.f = f
+			}
+			if err != nil {
+				return statusAccessDenied
+			}
 		}
 		c.mu.Lock()
 		of.path, of.relPath = dst, newRel
