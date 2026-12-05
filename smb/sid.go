@@ -74,9 +74,24 @@ func genDomainSID() string {
 	return fmt.Sprintf("S-1-5-21-%d-%d-%d", r1, r2, r3)
 }
 
-// UserSID/GroupSID: reine Formel, kein idmap, kein winbind (Konzept Abschnitt 2).
-func UserSID(domainSID string, uid int) string  { return domainSID + "-" + strconv.Itoa(uid) }
-func GroupSID(domainSID string, gid int) string { return domainSID + "-" + strconv.Itoa(gid) }
+// UserSID/GroupSID: reine Formel, kein idmap, kein winbind (Konzept Abschnitt 2). Uid und Gid kommen
+// aus getrennten, beide bei 10000 beginnenden Zaehlern (auth/ids.go); damit eine Gruppen-SID nie wie
+// eine Benutzer-SID aussieht, liegen Gruppen-RIDs ab groupRIDBase (0.76.5, nach Explorer-Test: Gruppe
+// alluser = Gid 10000 erschien als Benutzer root = Uid 10000). Benutzer-SIDs bleiben unveraendert.
+const groupRIDBase = 1000000000
+
+func UserSID(domainSID string, uid int) string { return domainSID + "-" + strconv.Itoa(uid) }
+func GroupSID(domainSID string, gid int) string {
+	return domainSID + "-" + strconv.Itoa(groupRIDBase+gid)
+}
+
+// ridToID: RID -> (Uid oder Gid, ist Gruppe).
+func ridToID(rid int) (id int, group bool) {
+	if rid >= groupRIDBase {
+		return rid - groupRIDBase, true
+	}
+	return rid, false
+}
 
 // userToken: SID des angemeldeten Kontos + SIDs aller seiner aufgeloesten Gruppen (Grundlage fuer
 // Acl.Allowed, siehe acl.go). c.s.UserInfo ist der von main.go verdrahtete Haken auf

@@ -207,11 +207,11 @@ func TestLSARPCRoundTrip(t *testing.T) {
 		}
 		return uid, false, true
 	}
-	srv.LookupID = func(_ context.Context, id int) (string, bool, bool) {
-		if id != uid {
-			return "", false, false
+	srv.LookupID = func(_ context.Context, id int, group bool) (string, bool) {
+		if id != uid || group {
+			return "", false
 		}
-		return user, false, true
+		return user, true
 	}
 
 	domainSID, err := DomainSID(context.Background(), st)

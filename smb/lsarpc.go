@@ -256,8 +256,12 @@ func lsarLookupNames(c *conn, pipe *pipeState, stub []byte) ([]byte, bool) {
 				if r.isGroup {
 					use = sidTypeGroup
 				}
+				rid := r.id
+				if r.isGroup {
+					rid += groupRIDBase // eigener RID-Bereich fuer Gruppen (sid.go GroupSID)
+				}
 				e.u32(use)
-				e.u32(uint32(r.id))
+				e.u32(uint32(rid))
 				e.u32(0) // DomainIndex: unsere einzige Domaene, siehe domainTrustInfo
 			} else {
 				e.u32(sidTypeUnknown)
@@ -361,11 +365,12 @@ func lsarLookupSids(c *conn, pipe *pipeState, stub []byte) ([]byte, bool) {
 	res := make([]resolved, entries)
 	mapped := uint32(0)
 	for i, sid := range sids {
-		id, ok := domainRelativeID(sid, domainSID)
+		rid, ok := domainRelativeID(sid, domainSID)
 		if !ok {
 			continue
 		}
-		name, isGroup, found := c.s.LookupID(ctx, id)
+		id, isGroup := ridToID(rid)
+		name, found := c.s.LookupID(ctx, id, isGroup)
 		res[i] = resolved{name, isGroup, found}
 		if found {
 			mapped++

@@ -52,7 +52,7 @@ type Server struct {
 	// Namensanzeige im Security-Tab. nil waere hier ebenfalls ein Verdrahtungsfehler, kein
 	// Laufzeitfall - IPC$/lsarpc ist ohne sie aber nutzlos, nicht etwa unsicher, deshalb kein Panic.
 	LookupName func(ctx context.Context, name string) (id int, isGroup bool, ok bool)
-	LookupID   func(ctx context.Context, id int) (name string, isGroup bool, ok bool)
+	LookupID   func(ctx context.Context, id int, group bool) (name string, ok bool) // id = Uid bzw. Gid (sid.go ridToID)
 
 	// serverweiter Zustand ueber alle Verbindungen (notify.go initExt): wartende ChangeNotify-Anfragen
 	// und Byte-Range-Sperren

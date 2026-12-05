@@ -45,24 +45,25 @@ func (a *Auth) SMBLookupName(ctx context.Context, name string) (id int, isGroup 
 	return 0, false, false
 }
 
-// SMBLookupID: Umkehrung von SMBLookupName - numerische Kennung -> Name. Uid und Gid kommen aus
-// getrennten, aber beide bei 10000 beginnenden Zaehlern (ids.go) und koennen deshalb denselben Wert
-// tragen; ein Konto wird hier bevorzugt gemeldet (siehe SMBLookupName-Kommentar zum gleichen
-// Namensgleichstand-Fall). Bekannte Einschraenkung (CHANGELOG 2026-12-05): bei einer echten Uid/Gid-
-// Kollision kann LsarLookupSids daher in seltenen Faellen die Gruppe statt des Kontos melden.
-func (a *Auth) SMBLookupID(ctx context.Context, id int) (name string, isGroup bool, ok bool) {
+// SMBLookupID: Umkehrung von SMBLookupName - Uid (group=false) bzw. Gid (group=true) -> Name. Uid und
+// Gid kommen aus getrennten, beide bei 10000 beginnenden Zaehlern (ids.go); welche gemeint ist, sagt
+// der Aufrufer (smb/sid.go: Gruppen-RIDs liegen in einem eigenen Bereich, seit 0.76.5).
+func (a *Auth) SMBLookupID(ctx context.Context, id int, group bool) (name string, ok bool) {
 	a.refresh(ctx)
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if group {
+		for gname, g := range a.groups {
+			if g.Gid == id {
+				return gname, true
+			}
+		}
+		return "", false
+	}
 	for uname, u := range a.users {
 		if u.Uid == id && !u.Disabled {
-			return uname, false, true
+			return uname, true
 		}
 	}
-	for gname, g := range a.groups {
-		if g.Gid == id {
-			return gname, true, true
-		}
-	}
-	return "", false, false
+	return "", false
 }
