@@ -127,6 +127,23 @@ func (c *conn) recordCreator(sess *session, p, rel string) {
 	}
 }
 
+// isGlobalAdmin (0.77.3): ist der Benutzer der Sitzung aktiver globaler Admin (globaladmins)? Er
+// hat damit die Windows-Sonderrechte "Besitz uebernehmen" und "Besitzer beliebig setzen"
+// (SeTakeOwnership/SeRestore), aber kein Lese-/Schreibrecht an fremden Dateien.
+func (c *conn) isGlobalAdmin(sess *session) bool {
+	return sess != nil && c.s.IsAdmin != nil && c.s.IsAdmin(sess.user)
+}
+
+// ownerChangeAllowed (0.77.3): darf user den Besitzer von cur auf newOwner setzen? Wie NTFS: ohne
+// Sonderrecht nur mit WRITE_OWNER und nur sich selbst als neuen Besitzer (Besitz uebernehmen, nicht
+// verschenken). Ein globaler Admin darf jeden Besitzer setzen, auch ohne Eintrag in der ACL.
+func ownerChangeAllowed(cur Acl, newOwner, user string, groups []string, admin bool) bool {
+	if newOwner == "" || newOwner == cur.Owner || admin {
+		return true
+	}
+	return newOwner == user && cur.Allowed(user, groups, RightTakeOwnership)
+}
+
 // deniesAny: verbietet ein wirksamer Deny-Eintrag diesem Benutzer eines der Rechte?
 func deniesAny(acl Acl, user string, groups []string, r Rights) bool {
 	for _, a := range acl.Aces {
@@ -163,10 +180,11 @@ func (c *conn) createAccess(sess *session, req createReq, p string, fi os.FileIn
 		return 0, true, statusAccessDenied
 	}
 	eff := effectiveRights(acl, user, groups)
-	if user == acl.Owner {
+	if user == acl.Owner || c.isGlobalAdmin(sess) {
 		// .NET Set-Acl oeffnet auch fuer eine reine DACL-Aenderung mit WRITE_OWNER (0x010E0080). Ein
 		// echter Besitzerwechsel wird in handleSetInfo gegen die ACL geprueft - beim Oeffnen darf der
-		// Besitzer WRITE_OWNER daher anfordern, sonst sperrt er sich bei "nur Lesen" aus.
+		// Besitzer WRITE_OWNER daher anfordern, sonst sperrt er sich bei "nur Lesen" aus. Der globale
+		// Admin darf WRITE_OWNER immer anfordern (Besitz uebernehmen, 0.77.3).
 		eff |= RightTakeOwnership
 	}
 	want := maskToRights(req.access) &^ RightDeleteChild // DELETE_CHILD gilt am Ordner nur fuer dessen Inhalt

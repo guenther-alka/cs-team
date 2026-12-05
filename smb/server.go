@@ -54,6 +54,10 @@ type Server struct {
 	LookupName func(ctx context.Context, name string) (id int, isGroup bool, ok bool)
 	LookupID   func(ctx context.Context, id int, group bool) (name string, ok bool) // id = Uid bzw. Gid (sid.go ridToID)
 
+	// IsAdmin (0.77.3): ist name aktiver globaler Admin (auth.IsAdminUser, Gruppe globaladmins)? Gibt
+	// das Sonderrecht, Besitz zu uebernehmen und jeden Besitzer zu setzen (access.go). nil = niemand.
+	IsAdmin func(name string) bool
+
 	// serverweiter Zustand ueber alle Verbindungen (notify.go initExt): wartende ChangeNotify-Anfragen
 	// und Byte-Range-Sperren
 	extOnce sync.Once

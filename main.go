@@ -131,7 +131,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.77.2" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.77.3" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -313,6 +313,7 @@ func main() {
 		// die Namensanzeige im Security-Tab (auth.Auth.SMBLookupName/SMBLookupID, siehe auth/smbtoken.go).
 		srv.LookupName = a.SMBLookupName
 		srv.LookupID = a.SMBLookupID
+		srv.IsAdmin = auth.IsAdminUser // globaladmins: Besitz uebernehmen/zuweisen (smb/access.go, 0.77.3)
 
 		smbAddr := env("CS_SMB_LISTEN", ":445")
 		go func() {
