@@ -38,7 +38,7 @@ func fileAttrs(name string, fi os.FileInfo) uint32 {
 	if fi.IsDir() {
 		a = attrDirectory
 	}
-	if len(name) > 1 && name[0] == '.' && name != ".." && hideDot() {
+	if len(name) > 1 && name[0] == '.' && name != ".." && name != ".zfs" && hideDot() { // .zfs nur mit ZFS-Snaps sichtbar, dann nicht versteckt
 		a |= attrHidden // Unix-Punktdateien wie Samba "hide dot files" (abschaltbar in den SMB-Einstellungen)
 	}
 	return a

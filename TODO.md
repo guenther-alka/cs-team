@@ -234,7 +234,8 @@ SMB-SETTINGS-PLAN (Gea 2026-12-05, in Schritten, je getestet/deployt auf .203):
     Bonjour zusaetzlich _device-info._tcp TXT model=Xserve (Finder-Symbol, Vorgabe Xserve, waehlbar z.B. RackMac).
     Schalter "macOS-Unterstuetzung": AAPL-Create-Context (Server-/Volume-Caps, Full-Fsync), ReadDirAttr (schnelle Finder-Listen),
     Server-Side Copy (copyfile), Case-Sensitivity melden, Unix-Mode/UID (NFS-ACE), optional .DS_Store/._* ausblenden.
- 4. Mehrere Freigaben (Pfad relativ zum Pool), Modi: nur lesen, nur root (globaladmins), dateibasiert (ACL), Gast (Konto guest). Gast-Sitzung ohne Verschluesselung nicht (guest hat Kennwort).
+ 4. [erledigt 0.79.0] Mehrere Freigaben, Modi Dateien/nur Lesen/nur globaladmins/Gast/aus; ZFS sharesmb=on automatisch, acltype/aclmode/aclinherit, ZFS-Snaps (.zfs). Offen: .$EXTEND ausblenden?, Schalter "SMB 2.1 erlauben" (nur auf Wunsch).
+    Audit 0.79.0: P0 und "hoch" umgesetzt (siehe CHANGELOG); offen aus dem Bericht: die Punkte "mittel"/"niedrig".
  5. Startpruefungen nach Pool-Umzug (Linux/macOS/Windows): Pfade, Port 445 belegt, Dateibesitzer/Schreibrecht, case-Probe.
  6. Oplocks/Leases (SMB 2.1/3 Lease-Kontext, Breaks mit Ack und Timeout, Break bei Aenderung ausserhalb SMB), Einstellung je Freigabe "Client-Caching (Leases)", Vorgabe an. Bis dahin immer OplockLevel NONE.
  7. Named Streams (:AFP_AfpInfo, :AFP_Resource, Windows-ADS; Ablage z.B. xattr bzw. Begleitdateien) und Durable Handles v2 (Reconnect nach WLAN/Ruhezustand).

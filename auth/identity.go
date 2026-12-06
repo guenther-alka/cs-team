@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"cs-team/safe"
 )
 
 // RealmLocal: Namensraum der lokalen Konten. "anna" und "anna@local" bezeichnen dasselbe Konto.
@@ -471,6 +473,7 @@ func (a *Auth) verifyDirOffline(ctx context.Context, id loginID, pass string) (A
 // dropDirCache: Zwischenspeicher entfernen, der nicht mehr zur Einstellung passt (Zwischenspeicher abgeschaltet oder
 // anderer Namensraum). Läuft im Hintergrund beim Start; ein Fehler ist unkritisch, der Abdruck wird dann nicht benutzt.
 func (a *Auth) dropDirCache(ctx context.Context, idc Identity) {
+	defer safe.Recover("auth.dropDirCache")
 	realm, days := idc.DirRealm(), idc.CacheDays
 	a.refresh(ctx)
 	a.mu.Lock()

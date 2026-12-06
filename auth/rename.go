@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"cs-team/safe"
 )
 
 // Jahrgangswechsel im Modus "rename": die Gruppe (mit Mitgliedern, Gruppenordner, Freigaben und - wählbar - Kalender, Chat, Aufgaben)
@@ -69,7 +71,7 @@ func runSnapshot(id string) error {
 	}
 	done := make(chan error, 1)
 	var out []byte
-	go func() { var err error; out, err = cmd.CombinedOutput(); done <- err }()
+	go func() { defer safe.Recover("auth/rename.go:72"); var err error; out, err = cmd.CombinedOutput(); done <- err }()
 	select {
 	case err := <-done:
 		if err != nil {

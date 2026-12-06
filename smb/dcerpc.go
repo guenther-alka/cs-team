@@ -109,7 +109,7 @@ func handleDCERPC(c *conn, sess *session, pipe *pipeState, data []byte) {
 		var respStub []byte
 		var ok bool
 		if pipe.srvsvc {
-			respStub, ok = srvsvcCall(c.shareList(), computerName(), opnum, stub)
+			respStub, ok = srvsvcCall(c.shareList(sess.user), computerName(), opnum, stub)
 		} else {
 			respStub, ok = lsarpcCall(c, sess, pipe, opnum, stub)
 		}

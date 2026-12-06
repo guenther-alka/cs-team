@@ -14,6 +14,7 @@ import (
 	"log"
 	"os"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -39,6 +40,7 @@ type session struct {
 type tree struct {
 	root  string // echter Dateisystempfad der Freigabe
 	isIPC bool   // IPC$ (2026-12-05, Schritt 4): kein Dateisystem, nur \PIPE\lsarpc (lsarpc.go) darunter
+	sh    *Share // Freigabe (shares.go), nil bei IPC$
 }
 
 type openFile struct {
@@ -58,6 +60,7 @@ type openFile struct {
 	granted    Rights // beim Create gewaehrte Rechte (access.go), nur wirksam mit aclChecked
 	aclChecked bool
 	sess       *session // Sitzung, die das Handle geoeffnet hat (Zielordner-Pruefung beim Umbenennen)
+	sh         *Share   // Freigabe des Handles (shares.go): ACL-Backend nur bei Modus files
 
 	isPipe bool       // \PIPE\lsarpc (2026-12-05, Schritt 4 - IPC$-Baum, siehe handleCreate/handleRead/handleWrite)
 	pipe   *pipeState // nil ausser bei isPipe (lsarpc.go)
@@ -79,6 +82,8 @@ type conn struct {
 	cipher  uint16   // ausgehandelte Verschluesselung (crypt.go), 0 = keine gemeinsame
 
 	firstEnc atomic.Bool // nur fuer Trace: erste verschluesselte Anfrage gemeldet
+
+	ip string // Gegenstelle ohne Port (Anmeldedrossel, limits.go)
 
 	send func(resp []byte) // asynchrone Antworten (ChangeNotify, notify.go), gesetzt in handleConn
 }
@@ -228,6 +233,10 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 			return fail(cmdSessionSetup, statusLogonFailure, h)
 		}
 		c.mu.Lock()
+		if len(c.sessions) >= maxSessionsPerConn { // H2
+			c.mu.Unlock()
+			return fail(cmdSessionSetup, statusInsufficientResources, h)
+		}
 		c.nextSessionID++
 		sessID = c.nextSessionID
 		sess = &session{challenge: newServerChallenge(), raw: true}
@@ -250,6 +259,10 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 			return fail(cmdSessionSetup, statusLogonFailure, h)
 		}
 		c.mu.Lock()
+		if len(c.sessions) >= maxSessionsPerConn { // H2
+			c.mu.Unlock()
+			return fail(cmdSessionSetup, statusInsufficientResources, h)
+		}
 		c.nextSessionID++
 		sessID = c.nextSessionID
 		sess = &session{challenge: newServerChallenge()}
@@ -294,13 +307,20 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 	if !ok || am.user == "" {
 		return fail(cmdSessionSetup, statusLogonFailure, h)
 	}
+	uk := c.ip + "|" + strings.ToLower(am.user)
+	locked := c.s.fails.locked(uk, c.ip) // H1: gesperrt -> wie falsches Passwort, ohne Pruefung
 	ntHash, known := c.s.NTHashOf(context.Background(), am.user)
 	var baseKey []byte
 	valid := false
-	if known && ntHash != "" {
+	if known && ntHash != "" && !locked {
 		valid, baseKey = verifyNTLMv2Key(ntHash, sess.challenge, am)
 	}
 	if !valid {
+		if locked {
+			log.Printf("smb: logon user=%q from %s refused: too many failed logons (locked %v)", am.user, c.ip, failLock)
+		} else if c.s.fails.fail(uk, failLimitUser) || c.s.fails.fail(c.ip, failLimitIP) {
+			log.Printf("smb: logon from %s locked for %v after repeated failures (user %q)", c.ip, failLock, am.user)
+		}
 		if trace {
 			log.Printf("smb trace: logon failed user=%q domain=%q known=%v hash=%v ntresp=%d", am.user, am.domain, known, ntHash != "", len(am.ntResponse))
 		}
@@ -313,6 +333,7 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 		resp := buildNegTokenResp(spnegoRejected, false, nil)
 		return append(fail(cmdSessionSetup, statusLogonFailure, h), resp...)
 	}
+	c.s.fails.ok(uk)
 	if trace {
 		log.Printf("smb trace: logon ok user=%q domain=%q", am.user, am.domain)
 	}
@@ -369,10 +390,11 @@ func (c *conn) authed(sessID uint64) (*session, bool) {
 	return s, true
 }
 
-// --- TreeConnect: genau eine feste Freigabe (siehe Server.ShareName/ShareRoot) ---
+// --- TreeConnect: Freigaben siehe shares.go ---
 
 func (c *conn) handleTreeConnect(msg []byte, h parsedHeader) []byte {
-	if _, ok := c.authed(h.sessionID); !ok {
+	sess, ok := c.authed(h.sessionID)
+	if !ok {
 		return fail(cmdTreeConnect, statusAccessDenied, h)
 	}
 	path, ok := parseTreeConnectReq(msg)
@@ -387,10 +409,14 @@ func (c *conn) handleTreeConnect(msg []byte, h parsedHeader) []byte {
 		name = path[i+1:]
 	}
 	shareType := shareTypeDisk
-	t := &tree{root: c.s.ShareRoot}
-	switch {
-	case equalFold(name, c.s.ShareName):
-		// Normalfall, siehe oben
+	var t *tree
+	switch sh := c.s.lookupShare(name); {
+	case sh != nil:
+		// Freigabe (shares.go): Modus entscheidet, wer verbinden darf
+		if !c.s.shareAllowed(sh, sess.user) {
+			return fail(cmdTreeConnect, statusAccessDenied, h)
+		}
+		t = &tree{root: sh.Root, sh: sh}
 	case equalFold(name, "IPC$"):
 		// IPC$ (2026-12-05, Schritt 4 - Konzept Abschnitt 4b): nur fuer \PIPE\lsarpc gedacht, siehe
 		// handleCreate. Anonyme/Gast-Sitzungen kommen hier ohnehin nicht an - c.authed() oben verlangt
@@ -437,6 +463,12 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	if !ok {
 		return fail(cmdCreate, statusAccessDenied, h)
 	}
+	if isZFSDir(req.name) { // Snapshots nur, wenn fuer die Freigabe eingeschaltet; .zfs zeigt direkt auf .zfs/snapshot
+		if t.sh == nil || !t.sh.Snaps {
+			return fail(cmdCreate, statusObjectNameNotFound, h)
+		}
+		p = snapPath(t.root, req.name)
+	}
 
 	fi, statErr := os.Stat(p)
 	exists := statErr == nil
@@ -459,7 +491,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	if req.delOnClose && req.name == "" {
 		return fail(cmdCreate, statusCannotDelete, h) // Freigabewurzel nie loeschen
 	}
-	granted, checked, st := c.createAccess(sess, req, p, fi, exists)
+	granted, checked, st := c.createAccess(t.sh, sess, req, p, fi, exists)
 	if st != statusSuccess {
 		if trace {
 			log.Printf("smb trace: create %q access 0x%08x disp %d -> ACL verweigert", req.name, req.access, req.disposition)
@@ -467,7 +499,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 		return fail(cmdCreate, st, h)
 	}
 	of := &openFile{path: p, relPath: req.name, isDir: req.wantDir || (exists && fi.IsDir()), deleteOnClose: req.delOnClose,
-		granted: granted, aclChecked: checked, sess: sess}
+		granted: granted, aclChecked: checked, sess: sess, sh: t.sh}
 	var size int64
 	if of.isDir {
 		if !exists {
@@ -475,7 +507,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 				return fail(cmdCreate, statusAccessDenied, h)
 			}
 		}
-		names, err := readDirNames(p)
+		names, err := shareDirNames(t.sh, p)
 		if err != nil {
 			return fail(cmdCreate, statusAccessDenied, h)
 		}
@@ -488,7 +520,9 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 			return fail(cmdCreate, statusSharingViolation, h)
 		}
 		flag := os.O_RDWR
-		if !exists || req.disposition == 4 || req.disposition == 5 || req.disposition == 0 {
+		if t.sh != nil && t.sh.Mode == ShareRead {
+			flag = os.O_RDONLY // auch auf schreibgeschuetzten Dateisystemen (Snapshots)
+		} else if !exists || req.disposition == 4 || req.disposition == 5 || req.disposition == 0 {
 			flag |= os.O_CREATE | os.O_TRUNC
 		}
 		f, err := os.OpenFile(p, flag, 0o644)
@@ -516,7 +550,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 		switch action {
 		case 2:
 			if checked {
-				c.recordCreator(sess, p, req.name) // Anleger wird Besitzer (0.77.2)
+				c.recordCreator(t.sh, sess, p, req.name) // Anleger wird Besitzer (0.77.2)
 			}
 			c.s.notifyAdded(p, of.isDir)
 		case 3:
@@ -602,8 +636,8 @@ func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
 	if of.deleteOnClose && of.path != "" && of.relPath != "" {
 		if os.Remove(of.path) == nil { // Verzeichnis nur, wenn leer (os.Remove schlaegt sonst fehl)
 			c.s.notifyRemoved(of.path, of.isDir)
-			if c.s.Acl != nil {
-				_ = c.s.Acl.Delete(of.relPath) // sonst erbt eine neue Datei gleichen Namens die alte ACL
+			if b := of.sh.acl(); b != nil {
+				_ = b.Delete(of.relPath) // sonst erbt eine neue Datei gleichen Namens die alte ACL
 			}
 		}
 		return append(header(cmdClose, statusSuccess, h.messageID, h.treeID, h.sessionID), closeBody()...)
@@ -736,7 +770,7 @@ func (c *conn) handleQueryDirectory(msg []byte, h parsedHeader) []byte {
 		return fail(cmdQueryDirectory, statusInvalidInfo, h)
 	}
 	if !of.dirSeen || req.flags&0x11 != 0 { // erste Anfrage, RESTART_SCANS oder REOPEN: neu einlesen
-		if names, err := readDirNames(of.path); err == nil {
+		if names, err := shareDirNames(of.sh, of.path); err == nil {
 			of.dirNames = names
 		}
 		of.dirPos, of.dirPat, of.dirSeen, of.dirHit = 0, req.pattern, true, false
@@ -826,11 +860,11 @@ func (c *conn) handleQueryInfo(msg []byte, h parsedHeader) []byte {
 				return fail(cmdQueryInfo, statusInvalidInfo, h)
 			}
 		} else {
-			root := c.s.ShareRoot
-			if t, ok := c.treeOf(h.treeID); ok && t.root != "" {
-				root = t.root
+			root, name := c.s.ShareRoot, c.s.ShareName
+			if t, ok := c.treeOf(h.treeID); ok && t.sh != nil {
+				root, name = t.root, t.sh.Name
 			}
-			if data, ok = fsInfo(req.class, root, c.s.ShareName); !ok {
+			if data, ok = fsInfo(req.class, root, name); !ok {
 				if trace {
 					log.Printf("smb trace: queryinfo FS class %d not supported", req.class)
 				}
@@ -939,10 +973,11 @@ func (c *conn) handleSetInfo(msg []byte, h parsedHeader) []byte {
 	// Gespeichert werden nur die eigenen Eintraege; geerbte berechnet resolveACL aus dem
 	// Elternordner (0.77.0) - Explorer schickt sie mit (Flag INHERITED) und zeigt sie ausgegraut.
 	newAcl.Aces = explicitAces(newAcl.Aces)
-	if c.s.Acl == nil {
+	b := of.sh.acl()
+	if b == nil { // nur Freigaben im Modus files speichern ACLs
 		return fail(cmdSetInfo, statusAccessDenied, h)
 	}
-	if err := c.s.Acl.Set(of.relPath, newAcl); err != nil {
+	if err := b.Set(of.relPath, newAcl); err != nil {
 		return fail(cmdSetInfo, statusAccessDenied, h)
 	}
 	return append(header(cmdSetInfo, statusSuccess, h.messageID, h.treeID, h.sessionID), setInfoBody()...)
@@ -955,7 +990,22 @@ func (c *conn) handleSetInfo(msg []byte, h parsedHeader) []byte {
 // Datei ohne eigene ACL dient deshalb der anfragende Benutzer selbst bzw. seine erste aufgeloeste
 // Gruppe, nicht der echte OS-Dateieigentuemer.
 func (c *conn) aclOf(ctx context.Context, sess *session, of *openFile) (Acl, bool) {
-	acl, _, _, ok := c.aclAt(ctx, sess, of.path, of.relPath) // wirksame ACL inkl. Vererbung (access.go, inherit.go)
+	if of.sh != nil && of.sh.acl() == nil { // read/root/guest: feste Anzeige-ACL aus dem Modus
+		user, groups, ok := c.userToken(ctx, sess.user)
+		if !ok {
+			return Acl{}, false
+		}
+		group := everyoneSID
+		if len(groups) > 0 {
+			group = groups[0]
+		}
+		r := Rights(allRights)
+		if of.sh.Mode == ShareRead {
+			r = RightRead
+		}
+		return Acl{Owner: user, Group: group, Aces: []Ace{{Type: Allow, Subject: everyoneSID, Rights: r, Flags: FlagObjectInherit | FlagContainerInherit}}}, true
+	}
+	acl, _, _, ok := c.aclAt(ctx, of.sh, sess, of.path, of.relPath) // wirksame ACL inkl. Vererbung (access.go, inherit.go)
 	return acl, ok
 }
 

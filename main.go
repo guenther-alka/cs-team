@@ -44,6 +44,8 @@ import (
 	"cs-team/smb"
 	"cs-team/store"
 	"cs-team/tasks"
+
+	"cs-team/safe"
 )
 
 //go:embed web
@@ -109,6 +111,7 @@ func loadConf() {
 	if err != nil {
 		log.Fatal("conf: ", err)
 	}
+	confFile = p
 	relPaths(m, filepath.Dir(p)) // relative Pfade (./) in team.cfg = ab dem Ordner der Datei; absolute bleiben wie sie sind
 	for k, v := range m {
 		if _, set := os.LookupEnv(k); !set {
@@ -131,7 +134,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.78.1" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.79.0" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -244,7 +247,11 @@ func main() {
 		if err := a.Bootstrap(ctx, u, p); err != nil {
 			log.Fatal("bootstrap: ", err)
 		}
+		if a.PassChanged(ctx, u) { // Startpasswort ist geaendert und wird nie mehr gebraucht: aus team.cfg/team.par entfernen
+			scrubStartPass(confFile)
+		}
 	}
+	os.Unsetenv("CS_ADMIN_PASS") // nicht an Kindprozesse (Hooks, Systembefehle) vererben
 
 	if haStandby {
 	} else if err := a.EnsureSys(ctx, os.Getenv("CS_ADMIN_USER")); err != nil { // Sysadmin-Konto: lokal, immer Admin, nicht lÃƒÂ¶schbar (0.57.1)
@@ -313,6 +320,7 @@ func main() {
 	// Beenden (0.78.0): WS-Discovery meldet sich ab (Bye), damit der Rechner aus dem Explorer verschwindet;
 	// danach wie bisher die Dienst-IP wegnehmen
 	go func() {
+		defer safe.Recover("main.go:315")
 		c := make(chan os.Signal, 1)
 		signal.Notify(c, os.Interrupt, syscall.SIGTERM)
 		<-c

@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"cs-team/store"
+
+	"cs-team/safe"
 )
 
 const (
@@ -68,6 +70,9 @@ type Svc struct {
 	vipMsg   string
 }
 
+// New: Die Mitglieder-Abfrage (probe) liest nur das oeffentliche /ha/status (ohne Zugangsdaten, mit http-Rueckfall),
+// daher ohne Zertifikatspruefung (selbstsignierte Zertifikate der Mitglieder). Ein Angreifer im Netz kann damit nur
+// "Master vorhanden" vortaeuschen und den Start verhindern (sichere Richtung) - "nicht erreichbar" ginge ohnehin.
 func New(st store.Store, mode, name string, force, assume bool) *Svc {
 	return &Svc{St: st, Mode: mode, Name: name, Force: force, Assume: assume,
 		client: &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}}
@@ -223,6 +228,7 @@ func (s *Svc) Watch(ctx context.Context, every time.Duration) {
 		return
 	}
 	go func() {
+		defer safe.Recover("ha/ha.go:225")
 		t := time.NewTicker(every)
 		defer t.Stop()
 		for {

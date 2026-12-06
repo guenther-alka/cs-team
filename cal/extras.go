@@ -18,6 +18,8 @@ import (
 	"github.com/teambition/rrule-go"
 
 	"cs-team/auth"
+
+	"cs-team/safe"
 )
 
 // ---- Erinnerung ----
@@ -463,6 +465,7 @@ func (b *Backend) notify(me string, cal *ical.Calendar, d attDiff, changed bool)
 	}
 	if n > 0 {
 		go func() {
+			defer safe.Recover("cal/extras.go:465")
 			for _, j := range jobs {
 				if j.ics != "" {
 					b.Mail(j.to, j.subject, j.text, j.ics, j.method, orgMail)

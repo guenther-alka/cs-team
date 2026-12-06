@@ -11,7 +11,16 @@ var errFilter = errors.New("ldap: bad filter")
 
 // parseFilter wertet einen Suchfilter (RFC 4511) aus: and, or, not, Gleichheit, Teilstring, vorhanden.
 // Groesser/kleiner/aehnlich/erweitert treffen nie; bei Gleichheit wird Gross-/Kleinschreibung nicht beachtet.
-func parseFilter(t tlv) (filt, error) {
+// Verschachtelung and/or/not hoechstens maxFilterDepth tief: sonst laesst ein ~1-MB-Filter den Stack
+// unbegrenzt wachsen (nicht abfangbarer Absturz), auch vor der Anmeldung (Analyse P0).
+const maxFilterDepth = 32
+
+func parseFilter(t tlv) (filt, error) { return parseFilterD(t, 0) }
+
+func parseFilterD(t tlv, depth int) (filt, error) {
+	if depth > maxFilterDepth {
+		return nil, errFilter
+	}
 	switch t.tag {
 	case 0xa0, 0xa1: // and, or
 		subs, err := items(t.val)
@@ -20,7 +29,7 @@ func parseFilter(t tlv) (filt, error) {
 		}
 		var fs []filt
 		for _, s := range subs {
-			f, err := parseFilter(s)
+			f, err := parseFilterD(s, depth+1)
 			if err != nil {
 				return nil, err
 			}
@@ -40,7 +49,7 @@ func parseFilter(t tlv) (filt, error) {
 		if err != nil {
 			return nil, err
 		}
-		f, err := parseFilter(s)
+		f, err := parseFilterD(s, depth+1)
 		if err != nil {
 			return nil, err
 		}

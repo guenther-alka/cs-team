@@ -10,6 +10,8 @@ import (
 	"net"
 	"strings"
 	"time"
+
+	"cs-team/safe"
 )
 
 type User struct {
@@ -67,7 +69,7 @@ func (s *Server) Serve(l net.Listener) error {
 		}
 		select {
 		case s.sem <- struct{}{}:
-			go func() { defer func() { <-s.sem }(); s.conn(c) }()
+			go func() { defer safe.Recover("ldapd/ldapd.go:70"); defer func() { <-s.sem }(); s.conn(c) }()
 		default:
 			c.Close()
 		}

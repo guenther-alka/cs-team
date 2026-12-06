@@ -20,6 +20,8 @@ import (
 	"sync"
 	"time"
 
+
+	"cs-team/safe"
 )
 
 var (
@@ -258,6 +260,7 @@ func (s *Svc) teamResearch(ctx context.Context, c Config, system string, ms []ms
 	run := func(f func() []hitT, dst *[]hitT) {
 		wg.Add(1)
 		go func() {
+			defer safe.Recover("ai/search.go:260")
 			defer wg.Done()
 			h := f()
 			mu.Lock()
@@ -276,6 +279,7 @@ func (s *Svc) teamResearch(ctx context.Context, c Config, system string, ms []ms
 		i, x := i, x
 		wg.Add(1)
 		go func() {
+			defer safe.Recover("ai/search.go:279")
 			defer wg.Done()
 			h := searchOpenAlex(ctx, x)
 			mu.Lock()
@@ -295,6 +299,7 @@ func (s *Svc) teamResearch(ctx context.Context, c Config, system string, ms []ms
 			}
 			wg.Add(1)
 			go func() {
+				defer safe.Recover("ai/search.go:299")
 				defer wg.Done()
 				h := s.webSearch(ctx, cfgS, x, ql)
 				mu.Lock()

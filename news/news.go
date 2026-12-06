@@ -18,6 +18,8 @@ import (
 
 	"cs-team/auth"
 	"cs-team/store"
+
+	"cs-team/safe"
 )
 
 const (
@@ -277,6 +279,7 @@ const maxTell = 500 // Empfaenger je Aushang
 
 // tell: Meldung an die Empfaenger des Aushangs (alle oder die Mitglieder der Gruppe, ohne den Autor); wer keine Adresse hat oder Aushaenge abgewaehlt hat, bekommt nichts.
 func (s *Svc) tell(it *Item) {
+	defer safe.Recover("news.tell")
 	var names []string
 	if it.Group == "" {
 		names = auth.ActiveUserNames()

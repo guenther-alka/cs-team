@@ -24,6 +24,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"cs-team/safe"
 )
 
 // PublicURL: oeffentliche Adresse fuer den Link (von main.go gesetzt; sonst CS_OIDC_BASE).
@@ -123,6 +125,7 @@ func resetMail(lang, name, link string) (string, string) {
 
 // issueReset: Token anlegen und per Mail schicken (laeuft im Hintergrund).
 func (a *Auth) issueReset(name, ip string) {
+	defer safe.Recover("auth.issueReset")
 	ctx := context.Background()
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {

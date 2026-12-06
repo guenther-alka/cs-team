@@ -60,10 +60,10 @@ func (a *Auth) ExportBulk(ctx context.Context, o BulkExportOpts) BulkDump {
 		cp.DirGroups = append([]string{}, u.DirGroups...)
 		cp.Recovery = append([]string{}, u.Recovery...)
 		cp.AppPw = append([]AppPass{}, u.AppPw...)
-		if !o.PW {
+		if !o.PW || !admin {
 			cp.Hash = ""
 		}
-		if !o.Secrets {
+		if !o.Secrets || !admin {
 			cp.TOTP = ""
 			cp.Recovery = nil
 			cp.AppPw = nil
@@ -147,6 +147,7 @@ func (a *Auth) ImportBulk(ctx context.Context, d BulkDump, o BulkImportOpts) Bul
 	sort.Strings(names)
 
 	now := time.Now().UTC().Format(time.RFC3339)
+	sys, me := a.isSys(ctx), User(ctx)
 	err := a.mutate(ctx, func(m map[string]Account) error {
 		res.Created, res.Updated = 0, 0
 		for _, n := range names {
@@ -159,9 +160,18 @@ func (a *Auth) ImportBulk(ctx context.Context, d BulkDump, o BulkImportOpts) Bul
 			switch {
 			case had && !o.Update:
 				res.Errors = append(res.Errors, fmt.Sprintf("%s: exists", n))
-			case had && ex.Sys && u.Hash != "" && n != User(ctx):
+			case had && ex.Sys && u.Hash != "" && n != me:
 				res.Errors = append(res.Errors, fmt.Sprintf("%s: the sysadmin password can only be changed by the sysadmin", n))
+			case had && ex.Admin && !sys && n != me:
+				res.Errors = append(res.Errors, fmt.Sprintf("%s: %v", n, ErrSysOnly))
 			case had:
+				u.Sys = ex.Sys
+				if !sys {
+					u.Admin = ex.Admin
+				}
+				if ex.Sys {
+					u.Admin, u.Disabled = true, false
+				}
 				nh, must := ex.Hash, ex.Must
 				if u.Hash != "" {
 					nh, must = u.Hash, true
@@ -203,6 +213,10 @@ func (a *Auth) ImportBulk(ctx context.Context, d BulkDump, o BulkImportOpts) Bul
 						res.GenPW = map[string]string{}
 					}
 					res.GenPW[n] = pw
+				}
+				u.Sys = false
+				if !sys {
+					u.Admin = false
 				}
 				u.Hash = nh
 				u.Uid = 0 // neue Kennung vergibt das Zielsystem

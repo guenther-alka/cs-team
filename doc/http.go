@@ -13,6 +13,8 @@ import (
 
 	"cs-team/auth"
 	"cs-team/store"
+
+	"cs-team/safe"
 )
 
 // Routes hängt die Dokument-API an den Mux (alles hinter Basic Auth).
@@ -161,7 +163,7 @@ func (h *Hub) ws(w http.ResponseWriter, r *http.Request) {
 	l.join(c)
 	defer l.leave(c)
 	ctx := r.Context()
-	go func() { // Writer
+	go func() { defer safe.Recover("doc/http.go:164"); // Writer
 		for b := range c.out {
 			if conn.Write(ctx, websocket.MessageText, b) != nil {
 				return

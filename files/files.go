@@ -33,6 +33,8 @@ import (
 
 	"cs-team/auth"
 	"cs-team/store"
+
+	"cs-team/safe"
 )
 
 var (
@@ -149,6 +151,7 @@ func (s *Svc) all(ctx context.Context) ([]Meta, error) {
 	for w := 0; w < loadWorkers && w < len(keys); w++ {
 		wg.Add(1)
 		go func() {
+			defer safe.Recover("files/files.go:151")
 			defer wg.Done()
 			for i := range next {
 				b, _, err := s.St.Get(ctx, keys[i])

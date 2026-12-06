@@ -17,6 +17,9 @@ var blocked = func() []netip.Prefix {
 		"64:ff9b:1::/48",  // lokales NAT64
 		"2001:db8::/32",   // Dokumentation
 		"100::/64",        // Discard
+		"2002::/16",       // 6to4: eingebettete IPv4 (auch interne) - Analyse SSRF
+		"2001::/32",       // Teredo: eingebettete IPv4
+		"::/96",           // IPv4-kompatibel (veraltet)
 	} {
 		out = append(out, netip.MustParsePrefix(s))
 	}

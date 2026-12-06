@@ -25,6 +25,7 @@ type Config struct {
 	CertSHA256     string // fingerprint the certificate was accepted with
 	Installer      string // pGina installer (file name next to the program), optional
 	DownloadURL    string // where to download the installer if there is none
+	DownloadSHA256 string // SHA-256 of the downloaded installer (confirmed once, then it must match)
 	Lang           string // de | en (empty = from Windows)
 }
 
@@ -108,6 +109,8 @@ func (c *Config) set(k, v string) bool {
 		c.Installer = v
 	case "download_url":
 		c.DownloadURL = v
+	case "download_sha256":
+		c.DownloadSHA256 = strings.ToLower(strings.ReplaceAll(v, ":", ""))
 	case "lang":
 		c.Lang = v
 	default:
@@ -139,6 +142,7 @@ func (c Config) String() string {
 	w("", "cert_sha256", c.CertSHA256)
 	w("pGina installer next to this file (empty = pGinaSetup*.exe, else download)", "installer", c.Installer)
 	w("", "download_url", c.DownloadURL)
+	w("SHA-256 of the downloaded installer (set when it was confirmed; a different file is refused)", "download_sha256", c.DownloadSHA256)
 	w("language of the program: de, en (empty = from Windows)", "lang", c.Lang)
 	return b.String()
 }
@@ -169,6 +173,19 @@ func (c Config) ReaderDN() string {
 	return "uid=" + c.Reader + ",ou=people," + c.Base
 }
 
+// safeGroup: cs-team-Gruppenname (wird u.a. in sudoers geschrieben)
+func safeGroup(g string) bool {
+	if g == "" || len(g) > 64 {
+		return false
+	}
+	for _, r := range g {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '_' || r == '-') {
+			return false
+		}
+	}
+	return true
+}
+
 // GroupRule is one mapping cs-team group -> local group.
 type GroupRule struct{ Group, Local string }
 
@@ -183,7 +200,11 @@ func (c Config) GroupRules() ([]GroupRule, error) {
 		if i <= 0 || i == len(part)-1 {
 			return nil, fmt.Errorf("group rule %q: expected cs-team-group=local-group", part)
 		}
-		out = append(out, GroupRule{strings.TrimSpace(part[:i]), strings.TrimSpace(part[i+1:])})
+		g := strings.TrimSpace(part[:i])
+		if !safeGroup(g) {
+			return nil, fmt.Errorf("group rule %q: cs-team group name may only contain a-z A-Z 0-9 . _ -", part)
+		}
+		out = append(out, GroupRule{g, strings.TrimSpace(part[i+1:])})
 	}
 	return out, nil
 }

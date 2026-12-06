@@ -13,6 +13,8 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"mime"
@@ -192,6 +194,7 @@ func webcraftHandler(root string) http.Handler {
 		h := w.Header()
 		h.Set("Content-Type", webcraftType(ext))
 		h.Add("Vary", "Accept-Encoding")
+		h.Set("Content-Security-Policy", webcraftCSP(full, fi, ext))
 		if hashedName.MatchString(cu) {
 			h.Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
@@ -215,4 +218,45 @@ func webcraftHandler(root string) http.Handler {
 		h.Set("ETag", `"`+etag+`"`)
 		http.ServeContent(w, r, "", fi.ModTime(), f)
 	})
+}
+
+// webcraftCSP: Die Apps laufen im Origin von cs-team (Sitzungs-Cookie, API). Skripte nur vom eigenen Server plus die
+// eingebetteten Start-Skripte der Seite (trunk: <script type="module">init(...)</script>) ueber ihren sha256-Hash;
+// kein 'unsafe-inline', also keine on*-Attribute/eingeschleusten Skripte. WebAssembly braucht 'wasm-unsafe-eval'.
+// Andere Dateien (z. B. SVG direkt geoeffnet) duerfen kein Skript ausfuehren.
+var (
+	reInlineScript = regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script>`)
+	reScriptSrc    = regexp.MustCompile(`(?i)\bsrc\s*=`)
+	cspCache       sync.Map // full -> cspEntry
+)
+
+type cspEntry struct {
+	size, mod int64
+	csp       string
+}
+
+const cspBase = "object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+
+func webcraftCSP(full string, fi os.FileInfo, ext string) string {
+	if ext != ".html" && ext != ".htm" {
+		return "script-src 'none'; " + cspBase
+	}
+	if e, ok := cspCache.Load(full); ok && e.(cspEntry).size == fi.Size() && e.(cspEntry).mod == fi.ModTime().UnixNano() {
+		return e.(cspEntry).csp
+	}
+	csp := "script-src 'self' 'wasm-unsafe-eval'"
+	if fi.Size() <= 4<<20 {
+		if b, err := os.ReadFile(full); err == nil {
+			for _, m := range reInlineScript.FindAllSubmatch(b, -1) {
+				if reScriptSrc.Match(m[1]) {
+					continue
+				}
+				sum := sha256.Sum256(m[2])
+				csp += " 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+			}
+		}
+	}
+	csp += "; " + cspBase
+	cspCache.Store(full, cspEntry{fi.Size(), fi.ModTime().UnixNano(), csp})
+	return csp
 }

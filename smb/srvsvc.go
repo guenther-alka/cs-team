@@ -26,9 +26,16 @@ type shareEntry struct {
 	typ          uint32
 }
 
-// shareList: die eine Datei-Freigabe plus IPC$ (versteckt, Explorer blendet $-Freigaben aus).
-func (c *conn) shareList() []shareEntry {
-	return []shareEntry{{name: c.s.ShareName, typ: stypeDisk}, {name: "IPC$", remark: "Remote IPC", typ: stypeIPC | stypeSpecial}}
+// shareList: alle Freigaben, die dieser Benutzer verbinden darf (shares.go), plus IPC$ (versteckt,
+// Explorer blendet $-Freigaben aus).
+func (c *conn) shareList(user string) []shareEntry {
+	var l []shareEntry
+	for _, sh := range c.s.shareList() {
+		if c.s.shareAllowed(sh, user) {
+			l = append(l, shareEntry{name: sh.Name, typ: stypeDisk})
+		}
+	}
+	return append(l, shareEntry{name: "IPC$", remark: "Remote IPC", typ: stypeIPC | stypeSpecial})
 }
 
 // wstr: [string] wchar_t* - conformant-varying mit Nullterminator (anders als utf16String).

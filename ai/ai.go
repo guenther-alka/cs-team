@@ -82,6 +82,14 @@ func New(st store.Store) *Svc {
 		json.Unmarshal(b, &s.cur)
 	}
 	s.cur = norm(s.cur)
+	// Schluessel stehen nur in ai-keys.json (je Zielrechner), nicht in ai.json (Analyse: Klartext doppelt)
+	keys := s.loadKeys()
+	if s.cur.Key == "" {
+		s.cur.Key = keys[hostOf(s.cur)]
+	}
+	if a, ok := s.cur.altConfig(); ok && s.cur.Alt.Key == "" {
+		s.cur.Alt.Key = keys[hostOf(a)]
+	}
 	return s
 }
 
@@ -258,10 +266,18 @@ func (s *Svc) set(in settingsIn) error {
 		newAlt, _ := n.altConfig()
 		n.Alt.Key = pickKey(keys, oldAlt, newAlt, in.AltKey)
 	}
+	if n.Key != "" {
+		keys[hostOf(n)] = n.Key
+	}
+	if a, ok := n.altConfig(); ok && n.Alt.Key != "" {
+		keys[hostOf(a)] = n.Alt.Key
+	}
 	if err := s.saveKeys(keys); err != nil {
 		return err
 	}
-	b, _ := json.Marshal(n)
+	plain := n
+	plain.Key, plain.Alt.Key = "", ""
+	b, _ := json.Marshal(plain)
 	if _, err := s.St.Put(context.Background(), cfgKey, b, ""); err != nil {
 		return err
 	}

@@ -15,6 +15,8 @@ import (
 	"time"
 
 	ldap "github.com/go-ldap/ldap/v3"
+
+	"cs-team/safe"
 )
 
 const (
@@ -218,6 +220,7 @@ func dialTCP(ctx context.Context, addr string) (net.Conn, error) {
 	done := make(chan net.Conn, 1)
 	fail := make(chan error, 1)
 	go func() {
+		defer safe.Recover("auth/ldap.go:220")
 		conn, err := (&net.Dialer{Timeout: dirDialTimeout}).DialContext(dctx, "tcp", addr)
 		if err != nil {
 			fail <- err
@@ -271,6 +274,7 @@ func dirAddr(raw string) (string, bool, error) {
 func watchCtx(conn *ldap.Conn, ctx context.Context) func() {
 	done := make(chan struct{})
 	go func() {
+		defer safe.Recover("auth/ldap.go:274")
 		select {
 		case <-ctx.Done():
 			conn.Close()
@@ -439,6 +443,7 @@ func (a *Auth) WarmDir(ctx context.Context) {
 }
 
 func (a *Auth) warmDir(ctx context.Context, stop chan struct{}) {
+	defer safe.Recover("auth.warmDir")
 	var lastLog time.Time
 	warm := func() {
 		c, ok := a.dirCheck().(ldapCheck)

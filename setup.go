@@ -36,6 +36,8 @@ import (
 	"cs-team/auth"
 	"cs-team/osacct"
 	"cs-team/store"
+
+	"cs-team/safe"
 )
 
 // adhocEnv: ist eine davon gesetzt, kommt die Konfiguration aus der Umgebung (Startskript): keine Datei, kein Menue.
@@ -403,6 +405,7 @@ func dirOK(d string) error {
 func s3OK(c map[string]string) error {
 	ch := make(chan error, 1)
 	go func() {
+		defer safe.Recover("setup.go:405")
 		_, err := store.NewS3(c["S3_ENDPOINT"], c["S3_KEY"], c["S3_SECRET"], dflt(c["S3_BUCKET"], "cs-team"), c["S3_TLS"] == "1")
 		ch <- err
 	}()
@@ -591,4 +594,37 @@ func writeConf(p string, m map[string]string) error {
 		b.WriteString(k + "=" + m[k] + "\n")
 	}
 	return os.WriteFile(p, []byte(b.String()), 0o600)
+}
+
+// confFile: von loadConf gelesene Konfigurationsdatei ("" = keine).
+var confFile string
+
+// scrubStartPass: entfernt CS_ADMIN_PASS aus team.cfg und admin_pass aus team.par daneben (nur wenn vorhanden).
+func scrubStartPass(cfg string) {
+	if cfg == "" {
+		return
+	}
+	for f, key := range map[string]string{cfg: "CS_ADMIN_PASS=", filepath.Join(filepath.Dir(cfg), "team.par"): "admin_pass="} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		var out []string
+		drop := false
+		for _, l := range strings.Split(string(b), "\n") {
+			if strings.HasPrefix(strings.TrimSpace(l), key) {
+				drop = true
+				continue
+			}
+			out = append(out, l)
+		}
+		if !drop {
+			continue
+		}
+		if err := os.WriteFile(f, []byte(strings.Join(out, "\n")), 0o600); err != nil {
+			log.Println("start password:", f, err)
+		} else {
+			log.Println("start password removed from", f)
+		}
+	}
 }

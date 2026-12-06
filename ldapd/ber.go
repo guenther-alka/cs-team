@@ -57,6 +57,9 @@ func items(b []byte) ([]tlv, error) {
 }
 
 func asInt(b []byte) int {
+	if len(b) > 4 { // LDAP-Integer (Message-ID, Scope, Groesse) passen in 4 Byte; laenger = ungueltig
+		return 0
+	}
 	n := 0
 	if len(b) > 0 && b[0]&0x80 != 0 {
 		n = -1

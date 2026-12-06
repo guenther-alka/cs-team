@@ -140,7 +140,7 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 		}
 		newRel := strings.TrimLeft(utf16leDecode(data[20:20+n]), `\`)
 		t, ok := c.treeOf(treeID)
-		if !ok || t.isIPC || of.relPath == "" || newRel == "" {
+		if !ok || t.isIPC || of.relPath == "" || newRel == "" || isZFSDir(of.relPath) || isZFSDir(newRel) {
 			return statusAccessDenied
 		}
 		dst, ok := resolvePath(t.root, newRel)
@@ -194,8 +194,8 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 		c.mu.Unlock()
 		c.s.notifier()
 		c.s.shares.rename(of, dst)
-		if c.s.Acl != nil {
-			_ = c.s.Acl.Rename(oldRel, newRel) // gespeicherte ACL folgt der Datei (aclstore.go)
+		if b := of.sh.acl(); b != nil {
+			_ = b.Rename(oldRel, newRel) // gespeicherte ACL folgt der Datei (aclstore.go)
 		}
 		return statusSuccess
 	case 13, 64: // FileDispositionInformation / FileDispositionInformationEx

@@ -6,6 +6,7 @@ package files
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -115,6 +116,10 @@ func (s *Svc) propfind(h http.Handler, w http.ResponseWriter, r *http.Request) {
 	allprop := len(bytes.TrimSpace(rb)) == 0 || (bytes.Contains(rb, []byte("allprop")) && !bytes.Contains(rb, []byte("propname")))
 	rec := &capture{h: http.Header{}}
 	h.ServeHTTP(rec, r)
+	if rec.over {
+		http.Error(w, "propfind response too large", http.StatusInsufficientStorage)
+		return
+	}
 	for k, v := range rec.h {
 		if k != "Content-Length" {
 			w.Header()[k] = v
@@ -131,12 +136,24 @@ func (s *Svc) propfind(h http.Handler, w http.ResponseWriter, r *http.Request) {
 	w.Write(body)
 }
 
+// maxPropfind: Obergrenze fuer die gepufferte PROPFIND-Antwort (Depth infinity auf grossen Baeumen)
+const maxPropfind = 64 << 20
+
+var errPropfindSize = errors.New("propfind response too large")
+
 type capture struct {
 	h    http.Header
 	code int
 	b    bytes.Buffer
+	over bool
 }
 
 func (c *capture) Header() http.Header         { return c.h }
 func (c *capture) WriteHeader(code int)        { c.code = code }
-func (c *capture) Write(p []byte) (int, error) { return c.b.Write(p) }
+func (c *capture) Write(p []byte) (int, error) {
+	if c.over || c.b.Len()+len(p) > maxPropfind {
+		c.over = true // Bibliothek bricht den Baumdurchlauf beim Schreibfehler ab
+		return 0, errPropfindSize
+	}
+	return c.b.Write(p)
+}

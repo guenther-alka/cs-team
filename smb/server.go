@@ -9,7 +9,9 @@ import (
 	"log"
 	"net"
 	"os"
+	"runtime/debug"
 	"sync"
+	"time"
 
 	"cs-team/store"
 )
@@ -69,12 +71,21 @@ type Server struct {
 	locks   *lockTable
 	shares  *shareTable // Freigabemodi (share.go)
 
+	// weitere Freigaben (shares.go, 0.79.0)
+	shmu         sync.Mutex
+	extra        []*Share
+	primary      *Share
+	primarySnaps bool
+
 	// Start/Close (0.77.9): Listener und offene Verbindungen, damit die SMB-Einstellungen den Server
 	// sofort stoppen/neu starten koennen
 	lmu    sync.Mutex
 	ln     net.Listener
 	conns  map[net.Conn]struct{}
+	perIP  map[string]int // Verbindungen je IP (limits.go)
 	closed bool
+
+	fails failTracker // Anmeldedrossel (limits.go)
 }
 
 func NewServer() *Server {
@@ -140,14 +151,25 @@ func (s *Server) serve() error {
 			return net.ErrClosed
 		}
 		if s.conns == nil {
-			s.conns = map[net.Conn]struct{}{}
+			s.conns, s.perIP = map[net.Conn]struct{}{}, map[string]int{}
+		}
+		ip := hostOf(c.RemoteAddr().String())
+		if len(s.conns) >= maxConns || s.perIP[ip] >= maxConnsPerIP { // H2
+			s.lmu.Unlock()
+			log.Printf("smb: connection from %s refused (limit %d total, %d per IP)", ip, maxConns, maxConnsPerIP)
+			c.Close()
+			continue
 		}
 		s.conns[c] = struct{}{}
+		s.perIP[ip]++
 		s.lmu.Unlock()
 		go func() {
 			s.handleConn(c)
 			s.lmu.Lock()
 			delete(s.conns, c)
+			if s.perIP[ip]--; s.perIP[ip] <= 0 {
+				delete(s.perIP, ip)
+			}
 			s.lmu.Unlock()
 		}()
 	}
@@ -187,8 +209,25 @@ const (
 // Antwortstatus - Diagnose fuer Interop-Tests mit echten Clients (Windows-Explorer), standardmaessig aus.
 var trace bool // gesetzt in ListenAndServe (team.cfg wird erst in main() in die Umgebung geladen, nach der Paket-Initialisierung)
 
+// processFrameSafe: processFrame mit recover - ein Panic (Programmfehler, boeswillige Anfrage) trennt nur
+// diese Verbindung und landet mit Stack im Log, statt cs-team mit allen Diensten zu beenden.
+func (s *Server) processFrameSafe(cn *conn, msg []byte, ra string, enc bool) (resp []byte, why string) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("smb %s: panic: %v\n%s", ra, r, debug.Stack())
+			resp, why = nil, fmt.Sprintf("panic: %v", r)
+		}
+	}()
+	return s.processFrame(cn, msg, ra, enc)
+}
+
 func (s *Server) handleConn(c net.Conn) {
 	defer c.Close()
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("smb %s: panic: %v\n%s", c.RemoteAddr(), r, debug.Stack())
+		}
+	}()
 	ra := c.RemoteAddr().String()
 	if trace {
 		log.Printf("smb trace %s: connect", ra)
@@ -198,7 +237,8 @@ func (s *Server) handleConn(c net.Conn) {
 			log.Printf("smb trace %s: close (%s)", ra, why)
 		}
 	}
-	cn := newConn(s) // Zustand (Sitzungen/Baeume/offene Handles) lebt genau so lange wie die TCP-Verbindung
+	cn := newConn(s)   // Zustand (Sitzungen/Baeume/offene Handles) lebt genau so lange wie die TCP-Verbindung
+	cn.ip = hostOf(ra) // Anmeldedrossel (limits.go)
 	// Sender in eigener Goroutine: das Schreiben einer 1-MB-Antwort ueberlappt mit dem Lesen und
 	// Bearbeiten der naechsten Anfrage (Windows hat dank Krediten mehrere Anfragen gleichzeitig
 	// unterwegs). Reihenfolge bleibt erhalten; Schreibfehler schliesst die Verbindung, der Leser
@@ -247,6 +287,11 @@ func (s *Server) handleConn(c net.Conn) {
 	defer func() { wg.Wait(); cn.closeAll(); close(done); <-wdone }()
 	for {
 		var lenBuf [4]byte
+		if cn.anyAuthed() { // H2: vor der Anmeldung kein Leerlauf (langsame Verbindungen binden sonst Ressourcen)
+			c.SetReadDeadline(time.Time{})
+		} else {
+			c.SetReadDeadline(time.Now().Add(preAuthIdle))
+		}
 		if _, err := io.ReadFull(c, lenBuf[:]); err != nil {
 			drop("read len: " + err.Error())
 			return
@@ -282,7 +327,7 @@ func (s *Server) handleConn(c net.Conn) {
 			wg.Add(1)
 			go func(msg []byte, enc bool) {
 				defer func() { <-sem; wg.Done() }()
-				resp, why := s.processFrame(cn, msg, ra, enc)
+				resp, why := s.processFrameSafe(cn, msg, ra, enc)
 				if why != "" {
 					fail.Do(func() { drop(why); c.Close() }) // Leser endet am naechsten ReadFull
 					return
@@ -294,7 +339,7 @@ func (s *Server) handleConn(c net.Conn) {
 			continue
 		}
 		wg.Wait() // alles Uebrige erst nach den laufenden Read/Write, in Ankunftsreihenfolge
-		resp, why := s.processFrame(cn, msg, ra, enc)
+		resp, why := s.processFrameSafe(cn, msg, ra, enc)
 		if why != "" {
 			drop(why)
 			return

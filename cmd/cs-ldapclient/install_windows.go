@@ -3,7 +3,9 @@
 package main
 
 import (
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -66,7 +68,7 @@ func removePolicies() {
 
 // ---- installer ----
 
-func findInstaller(c Config) (string, error) {
+func findInstaller(c *Config, yes bool) (string, error) {
 	dir := exeDir()
 	if c.Installer != "" {
 		p := c.Installer
@@ -102,9 +104,32 @@ func findInstaller(c Config) (string, error) {
 			return "", err
 		}
 	}
-	_, err = io.Copy(f, resp.Body)
+	h := sha256.New()
+	_, err = io.Copy(io.MultiWriter(f, h), resp.Body)
 	f.Close()
-	return p, err
+	if err != nil {
+		os.Remove(p)
+		return "", err
+	}
+	// Download wird als Administrator ausgefuehrt: nur mit bestaetigtem Fingerabdruck (wie cert_sha256)
+	sum := hex.EncodeToString(h.Sum(nil))
+	switch {
+	case c.DownloadSHA256 == sum:
+	case c.DownloadSHA256 != "":
+		os.Remove(p)
+		return "", fmt.Errorf("downloaded installer SHA-256 %s does not match download_sha256 %s - refused", sum, c.DownloadSHA256)
+	case yes:
+		os.Remove(p)
+		return "", fmt.Errorf("with -y, download_sha256 in ldap.cfg must be set (downloaded file: %s)", sum)
+	default:
+		fmt.Println(tr("SHA-256 des Installers: ", "SHA-256 of the installer: ") + sum)
+		if !askYN(tr("Diesen Installer ausfuehren (Fingerabdruck mit der Download-Seite vergleichen)", "Run this installer (compare the fingerprint with the download page)"), false) {
+			os.Remove(p)
+			return "", fmt.Errorf("installer not confirmed")
+		}
+		c.DownloadSHA256 = sum
+	}
+	return p, nil
 }
 
 // ---- install ----
@@ -156,11 +181,12 @@ func doInstall(o options, c *Config, cfgPath string) bool {
 	// pGina counts as installed only with its sign-in tile registered (a half-removed pGina is installed again)
 	fresh := !pginaInstalled() || !cpRegistered()
 	if fresh {
-		inst, err := findInstaller(*c)
+		inst, err := findInstaller(c, o.yes)
 		if err != nil {
 			fmt.Println(err)
 			return false
 		}
+		saveConfig(cfgPath, *c) // bestaetigter download_sha256
 		fmt.Println(tr("Installiere pGina ...", "Installing pGina ..."))
 		if out, err := runCmd(inst, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"); err != nil {
 			fmt.Println("pGina setup:", err, out)

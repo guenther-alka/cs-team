@@ -28,6 +28,8 @@ import (
 	"time"
 
 	"cs-team/store"
+
+	"cs-team/safe"
 )
 
 const stateKey = "osaccounts/state.json"
@@ -111,6 +113,7 @@ func (m *Mgr) init() {
 		m.kick = make(chan struct{}, 1)
 		m.pwq = make(chan [2]string, 1024)
 		go func() {
+			defer safe.Recover("osacct/osacct.go:113")
 			for p := range m.pwq {
 				m.setPw(p[0], p[1])
 			}
@@ -306,6 +309,7 @@ func (m *Mgr) Kick() {
 func (m *Mgr) Run(ctx context.Context, every time.Duration) {
 	m.init()
 	go func() {
+		defer safe.Recover("osacct/osacct.go:309")
 		t := time.NewTicker(every)
 		defer t.Stop()
 		for {

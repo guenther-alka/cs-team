@@ -8,6 +8,8 @@ import (
 
 	"cs-team/auth"
 	"cs-team/ldapd"
+
+	"cs-team/safe"
 )
 
 // ldapSrc verbindet den LDAP-Dienst mit den cs-team-Konten und -Gruppen.
@@ -51,5 +53,5 @@ func startLDAP(a *auth.Auth) {
 	}
 	s := &ldapd.Server{Src: ldapSrc{a}, Base: env("CS_LDAP_BASE", "dc=csteam,dc=local"), Reader: os.Getenv("CS_LDAP_READER"), AnonRead: os.Getenv("CS_LDAP_ANON") == "1", Logf: log.Printf}
 	log.Printf("ldap: LDAPS on %s, base %s, reader %q", addr, s.Base, s.Reader)
-	go func() { log.Println("ldap:", s.Serve(l)) }()
+	go func() { defer safe.Recover("ldap_glue.go:54"); log.Println("ldap:", s.Serve(l)) }()
 }

@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"cs-team/auth"
+
+	"cs-team/safe"
 )
 
 // Aufbewahrung (DSGVO): je Gruppe löscht cs-team Chat-Nachrichten, die älter sind als "Aufbewahrung Chat (Tage)" der Gruppe
@@ -66,6 +68,7 @@ func (s *Svc) Retention(ctx context.Context, now time.Time) int {
 // RunRetention: Lauf beim Start (nach kurzer Pause) und danach stündlich, bis ctx endet.
 func (s *Svc) RunRetention(ctx context.Context) {
 	go func() {
+		defer safe.Recover("chat/retention.go:68")
 		select {
 		case <-time.After(45 * time.Second):
 		case <-ctx.Done():

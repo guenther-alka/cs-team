@@ -264,6 +264,12 @@ func DecodeSD(b []byte) (Acl, error) {
 	offOwner := binary.LittleEndian.Uint32(b[4:8])
 	offGroup := binary.LittleEndian.Uint32(b[8:12])
 	offDacl := binary.LittleEndian.Uint32(b[16:20])
+	// wire-kontrolliert: ausserhalb des Puffers oder im Kopf -> Fehler statt Panic (Doku 10d)
+	for _, o := range []uint32{offOwner, offGroup, offDacl} {
+		if o != 0 && (o < 20 || uint64(o) >= uint64(len(b))) {
+			return Acl{}, fmt.Errorf("security descriptor offset %d out of range (%d)", o, len(b))
+		}
+	}
 
 	var acl Acl
 	acl.Protected = control&sdDaclProtected != 0

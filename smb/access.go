@@ -40,8 +40,8 @@ func effectiveRights(acl Acl, user string, groups []string) Rights {
 }
 
 // aclAt: ACL (gespeichert oder Ersatz aus dem Modus) eines Pfads plus Token des Benutzers.
-func (c *conn) aclAt(ctx context.Context, sess *session, p, rel string) (acl Acl, user string, groups []string, ok bool) {
-	if c.s.Acl == nil {
+func (c *conn) aclAt(ctx context.Context, sh *Share, sess *session, p, rel string) (acl Acl, user string, groups []string, ok bool) {
+	if sh.acl() == nil {
 		return Acl{}, "", nil, false
 	}
 	if _, err := os.Stat(p); err != nil {
@@ -55,7 +55,7 @@ func (c *conn) aclAt(ctx context.Context, sess *session, p, rel string) (acl Acl
 	if len(groups) > 0 {
 		groupSID = groups[0]
 	}
-	acl, err := resolveACL(c.s.Acl, c.s.ShareRoot, rel, user, groupSID) // inkl. Vererbung (inherit.go)
+	acl, err := resolveACL(sh.acl(), sh.Root, rel, user, groupSID) // inkl. Vererbung (inherit.go)
 	if err != nil {
 		return Acl{}, "", nil, false
 	}
@@ -65,11 +65,11 @@ func (c *conn) aclAt(ctx context.Context, sess *session, p, rel string) (acl Acl
 // deleteViaParent: wie NTFS Loeschen/Umbenennen auch mit FILE_DELETE_CHILD am Elternordner (0.77.0).
 // Abweichung zur Sicherheit: ein ausdrueckliches Deny "Loeschen" am Objekt gewinnt (NTFS liesse
 // DELETE_CHILD auch dann loeschen). acl/user/groups: wirksame ACL des Objekts und Token.
-func (c *conn) deleteViaParent(ctx context.Context, sess *session, acl Acl, user string, groups []string, p, rel string) bool {
+func (c *conn) deleteViaParent(ctx context.Context, sh *Share, sess *session, acl Acl, user string, groups []string, p, rel string) bool {
 	if rel == "" || deniesAny(acl, user, groups, RightDelete) {
 		return false
 	}
-	pacl, pu, pg, ok := c.aclAt(ctx, sess, filepath.Dir(p), parentRel(rel))
+	pacl, pu, pg, ok := c.aclAt(ctx, sh, sess, filepath.Dir(p), parentRel(rel))
 	return ok && effectiveRights(pacl, pu, pg)&RightDeleteChild != 0
 }
 
@@ -78,37 +78,38 @@ func (c *conn) deleteViaParent(ctx context.Context, sess *session, acl Acl, user
 // geloescht werden duerfen (DELETE am Ziel oder DELETE_CHILD an dessen Ordner). DELETE an der Quelle
 // prueft der Aufrufer ueber das Handle.
 func (c *conn) renameAccess(of *openFile, dst, newRel string, replacing bool) bool {
-	if !of.aclChecked || c.s.Acl == nil {
+	if !of.aclChecked || of.sh.acl() == nil {
 		return true
 	}
 	if of.sess == nil {
 		return false
 	}
 	ctx := context.Background()
-	pacl, user, groups, ok := c.aclAt(ctx, of.sess, filepath.Dir(dst), parentRel(newRel))
+	pacl, user, groups, ok := c.aclAt(ctx, of.sh, of.sess, filepath.Dir(dst), parentRel(newRel))
 	if !ok || effectiveRights(pacl, user, groups)&RightWrite == 0 {
 		return false
 	}
 	if !replacing {
 		return true
 	}
-	tacl, user, groups, ok := c.aclAt(ctx, of.sess, dst, newRel)
+	tacl, user, groups, ok := c.aclAt(ctx, of.sh, of.sess, dst, newRel)
 	if !ok {
 		return false
 	}
-	return effectiveRights(tacl, user, groups)&RightDelete != 0 || c.deleteViaParent(ctx, of.sess, tacl, user, groups, dst, newRel)
+	return effectiveRights(tacl, user, groups)&RightDelete != 0 || c.deleteViaParent(ctx, of.sh, of.sess, tacl, user, groups, dst, newRel)
 }
 
 // recordCreator (0.77.2): wie NTFS wird der Anleger Besitzer eines neuen Objekts, seine erste Gruppe
 // dessen Gruppe. Gespeichert wird nur, wenn das vom Geerbten (Besitzer/Gruppe des Elternordners)
 // abweicht - die ACL-Datei waechst nicht mit jeder Datei des Ordnerbesitzers. Ein alter Eintrag am
 // selben Namen (an SMB vorbei geloescht) wird dabei ersetzt.
-func (c *conn) recordCreator(sess *session, p, rel string) {
-	if c.s.Acl == nil || sess == nil {
+func (c *conn) recordCreator(sh *Share, sess *session, p, rel string) {
+	b := sh.acl()
+	if b == nil || sess == nil {
 		return
 	}
 	ctx := context.Background()
-	pacl, user, groups, ok := c.aclAt(ctx, sess, filepath.Dir(p), parentRel(rel))
+	pacl, user, groups, ok := c.aclAt(ctx, sh, sess, filepath.Dir(p), parentRel(rel))
 	if !ok {
 		return
 	}
@@ -116,13 +117,13 @@ func (c *conn) recordCreator(sess *session, p, rel string) {
 	if len(groups) > 0 {
 		group = groups[0]
 	}
-	if _, had := c.s.Acl.Lookup(rel); had {
-		_ = c.s.Acl.Delete(rel)
+	if _, had := b.Lookup(rel); had {
+		_ = b.Delete(rel)
 	}
 	if user == pacl.Owner && group == pacl.Group {
 		return
 	}
-	if err := c.s.Acl.Set(rel, Acl{Owner: user, Group: group}); err != nil && trace {
+	if err := b.Set(rel, Acl{Owner: user, Group: group}); err != nil && trace {
 		log.Printf("smb trace: Besitzer fuer %q nicht gespeichert: %v", rel, err)
 	}
 }
@@ -163,19 +164,26 @@ func parentRel(rel string) string {
 
 // createAccess: Zugriffspruefung fuer Create. Liefert die dem Handle gewaehrten Rechte oder
 // statusAccessDenied.
-func (c *conn) createAccess(sess *session, req createReq, p string, fi os.FileInfo, exists bool) (Rights, bool, uint32) {
-	if c.s.Acl == nil {
+func (c *conn) createAccess(sh *Share, sess *session, req createReq, p string, fi os.FileInfo, exists bool) (Rights, bool, uint32) {
+	if sh != nil && sh.Mode == ShareRead { // nur lesen (shares.go)
+		w := maskToRights(req.access&^accMaximumAllowed) &^ (RightRead | RightDeleteChild)
+		if !exists || req.delOnClose || w != 0 || !fi.IsDir() && (req.disposition == 0 || req.disposition == 4 || req.disposition == 5) {
+			return 0, true, statusAccessDenied
+		}
+		return RightRead, true, statusSuccess
+	}
+	if sh.acl() == nil { // root/guest: ohne ACL-Pruefung
 		return allRights, false, statusSuccess
 	}
 	ctx := context.Background()
 	if !exists {
-		pacl, user, groups, ok := c.aclAt(ctx, sess, filepath.Dir(p), parentRel(req.name))
+		pacl, user, groups, ok := c.aclAt(ctx, sh, sess, filepath.Dir(p), parentRel(req.name))
 		if !ok || effectiveRights(pacl, user, groups)&RightWrite == 0 {
 			return 0, true, statusAccessDenied
 		}
 		return allRights, true, statusSuccess // neues Objekt: der Anleger wird Besitzer (recordCreator)
 	}
-	acl, user, groups, ok := c.aclAt(ctx, sess, p, req.name)
+	acl, user, groups, ok := c.aclAt(ctx, sh, sess, p, req.name)
 	if !ok {
 		return 0, true, statusAccessDenied
 	}
@@ -194,7 +202,7 @@ func (c *conn) createAccess(sess *session, req createReq, p string, fi os.FileIn
 	if req.delOnClose {
 		want |= RightDelete
 	}
-	if want&RightDelete != 0 && eff&RightDelete == 0 && c.deleteViaParent(ctx, sess, acl, user, groups, p, req.name) {
+	if want&RightDelete != 0 && eff&RightDelete == 0 && c.deleteViaParent(ctx, sh, sess, acl, user, groups, p, req.name) {
 		eff |= RightDelete
 	}
 	if want&^eff != 0 {

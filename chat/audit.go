@@ -130,7 +130,7 @@ func (s *Svc) allGroups(ctx context.Context) []string {
 func (s *Svc) channelsOf(ctx context.Context, g string) []string {
 	out := []string{DefaultCh}
 	var more []string
-	for c, ci := range s.list(ctx, g) {
+	for c, ci := range s.listCopy(ctx, g) {
 		if len(ci.Dm) > 0 {
 			continue // 1:1-Kanaele sind privat: nie in der Auswertung
 		}

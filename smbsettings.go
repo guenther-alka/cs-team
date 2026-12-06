@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -41,7 +42,78 @@ type smbSettings struct {
 	ShowDot   bool                    `json:"showDot,omitempty"`
 	Trace     bool                    `json:"trace,omitempty"`
 	Discovery string                  `json:"discovery,omitempty"` // "" | "wsd" (0.78.0; mdns/both folgen)
+	Shares    []smbShare              `json:"shares,omitempty"`    // weitere Freigaben (0.79.0), die cs-team-Freigabe steht nicht darin
+	Snaps     bool                    `json:"snaps,omitempty"`     // .zfs in der cs-team-Freigabe anzeigen
 	Host      map[string]smbHostSaved `json:"host,omitempty"`
+}
+
+// smbShare: weitere Freigabe (Modus read|root|files|guest, siehe smb/shares.go)
+type smbShare struct {
+	Name  string `json:"name"`
+	Path  string `json:"path"`
+	Mode  string `json:"mode"`
+	Snaps bool   `json:"snaps,omitempty"` // virtueller Ordner .zfs (ZFS-Snapshots)
+}
+
+var shareNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$`)
+
+// primaryShare: cs-team-Freigabe aus den Startparametern (Name, absoluter Pfad)
+func primaryShare() (string, string) {
+	root := env("CS_SMB_SHARE_ROOT", filepath.Join(".", "smb-share"))
+	if abs, err := filepath.Abs(root); err == nil {
+		root = abs
+	}
+	return env("CS_SMB_SHARE_NAME", "share"), root
+}
+
+// inside: liegt p in oder gleich dir?
+func inside(p, dir string) bool {
+	if dir == string(filepath.Separator) || strings.HasSuffix(dir, ":\\") {
+		return true
+	}
+	return p == dir || strings.HasPrefix(p, dir+string(filepath.Separator))
+}
+
+// checkShare: neue Freigabe pruefen (Name frei, Pfad vorhanden, ACL-Freigaben ueberlappen nicht)
+func checkShare(c smbSettings, in smbShare) error {
+	pn, _ := primaryShare()
+	if !shareNameRE.MatchString(in.Name) || strings.EqualFold(in.Name, pn) {
+		return errors.New("invalid or used share name (1-32 characters A-Z a-z 0-9 . _ -)")
+	}
+	for _, x := range c.Shares {
+		if strings.EqualFold(x.Name, in.Name) {
+			return errors.New("share name already used")
+		}
+	}
+	if !smb.ValidShareMode(in.Mode) {
+		return errors.New("invalid share mode")
+	}
+	if !filepath.IsAbs(in.Path) {
+		return errors.New("path must be absolute")
+	}
+	if fi, err := os.Stat(in.Path); err != nil || !fi.IsDir() {
+		return errors.New("path is not an existing folder")
+	}
+	return checkOverlap(c, in)
+}
+
+// checkOverlap: ACL-Schluessel sind relativ zur Freigabe - dateibasierte Freigaben duerfen nicht verschachtelt sein
+func checkOverlap(c smbSettings, in smbShare) error {
+	_, pr := primaryShare()
+	if in.Mode == smb.ShareFiles {
+		other := []string{pr}
+		for _, x := range c.Shares {
+			if x.Mode == smb.ShareFiles && !strings.EqualFold(x.Name, in.Name) {
+				other = append(other, x.Path)
+			}
+		}
+		for _, o := range other {
+			if inside(in.Path, o) || inside(o, in.Path) {
+				return errors.New("file-based (ACL) shares must not overlap: " + o)
+			}
+		}
+	}
+	return nil
 }
 
 func smbHostKey() string {
@@ -69,7 +141,8 @@ type smbCtl struct {
 	wsd       *wsd.Responder // WS-Discovery (0.78.0), nur solange der eigene Server laeuft
 	wsdKey    string         // Name/Arbeitsgruppe der laufenden Bekanntmachung
 	wsdErr    string
-	wsdCfg    wsd.Config // Ports (Tests)
+	wsdCfg    wsd.Config                // Ports (Tests)
+	acls      map[string]smb.AclBackend // ACL-Dateien weiterer Freigaben (Name|Pfad)
 }
 
 var smbC *smbCtl
@@ -145,11 +218,116 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 		log.Printf("smb (internal): listening on %s, share \\\\<host>\\%s -> %s", k.addr, srv.ShareName, srv.ShareRoot)
 	}
 	k.cfg = c
+	k.pushShares()
 	k.syncWSD(c)
 	if persist && !k.standby {
 		return saveSMBSettings(ctx, k.st, c)
 	}
 	return nil
+}
+
+// pushShares: weitere Freigaben an den laufenden Server; ACL-Datei je Freigabe neben der der
+// cs-team-Freigabe (.smb-acl-NAME.json), ausserhalb aller Freigabebaeume
+func (k *smbCtl) pushShares() {
+	if k.srv == nil {
+		return
+	}
+	if k.acls == nil {
+		k.acls = map[string]smb.AclBackend{}
+	}
+	var l []*smb.Share
+	for _, x := range k.cfg.Shares {
+		sh := &smb.Share{Name: x.Name, Root: x.Path, Mode: x.Mode, Snaps: x.Snaps}
+		if x.Mode == smb.ShareFiles {
+			key := strings.ToLower(x.Name) + "|" + x.Path
+			if k.acls[key] == nil {
+				k.acls[key] = smb.NewJSONAclStore(k.shareACLFile(x.Name))
+			}
+			sh.Acl = k.acls[key]
+		}
+		l = append(l, sh)
+	}
+	k.srv.SetShares(l)
+	k.srv.SetPrimarySnaps(k.cfg.Snaps)
+}
+
+func (k *smbCtl) shareACLFile(name string) string {
+	_, pr := primaryShare()
+	return filepath.Join(filepath.Dir(pr), ".smb-acl-"+strings.ToLower(name)+".json")
+}
+
+// shareAction: weitere Freigabe anlegen oder loeschen (sofort wirksam, gespeichert)
+func (k *smbCtl) shareAction(ctx context.Context, action string, in smbShare) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.standby {
+		return errors.New("not on the standby node")
+	}
+	c := k.cfg
+	switch action {
+	case "add":
+		in.Name, in.Path = strings.TrimSpace(in.Name), filepath.Clean(strings.TrimSpace(in.Path))
+		if err := checkShare(c, in); err != nil {
+			return err
+		}
+		c.Shares = append(append([]smbShare{}, c.Shares...), in)
+	case "mode": // Modus nachtraeglich aendern (0.79.0); die ACL-Datei bleibt fuer ein spaeteres Zurueckschalten
+		if !smb.ValidShareMode(in.Mode) {
+			return errors.New("invalid share mode")
+		}
+		l := append([]smbShare{}, c.Shares...)
+		found := false
+		for i, x := range l {
+			if strings.EqualFold(x.Name, in.Name) {
+				x.Mode = in.Mode
+				if err := checkOverlap(c, x); err != nil {
+					return err
+				}
+				l[i], found = x, true
+			}
+		}
+		if !found {
+			return errors.New("no such share")
+		}
+		c.Shares = l
+	case "snaps": // .zfs anzeigen ja/nein (auch fuer die cs-team-Freigabe)
+		if pn, _ := primaryShare(); strings.EqualFold(in.Name, pn) {
+			c.Snaps = in.Snaps
+			break
+		}
+		l := append([]smbShare{}, c.Shares...)
+		found := false
+		for i := range l {
+			if strings.EqualFold(l[i].Name, in.Name) {
+				l[i].Snaps, found = in.Snaps, true
+			}
+		}
+		if !found {
+			return errors.New("no such share")
+		}
+		c.Shares = l
+	case "delete":
+		var l []smbShare
+		found := false
+		for _, x := range c.Shares {
+			if strings.EqualFold(x.Name, in.Name) {
+				found = true
+				delete(k.acls, strings.ToLower(x.Name)+"|"+x.Path)
+				os.Remove(k.shareACLFile(x.Name)) // gleichnamige neue Freigabe erbt keine alten ACLs
+				continue
+			}
+			l = append(l, x)
+		}
+		if !found {
+			return errors.New("no such share")
+		}
+		c.Shares = l
+	default:
+		return errors.New("unknown action")
+	}
+	k.cfg = c
+	k.pushShares()
+	return saveSMBSettings(ctx, k.st, c)
 }
 
 // syncWSD: WS-Discovery an, wenn eingeschaltet und der eigene Server laeuft; bei geaendertem Namen
@@ -213,6 +391,23 @@ func (k *smbCtl) status() map[string]any {
 		"wsd":           c.Discovery == "wsd" || c.Discovery == "both", "wsdRunning": k.wsd != nil, "wsdError": k.wsdErr,
 	}
 	m["netbios"], _ = smb.Names()
+	pn, pr := primaryShare()
+	zl := zfsFilesystems()
+	sl := []map[string]any{{"name": pn, "path": pr, "mode": smb.ShareFiles, "fixed": true, "zfs": zfsInfo(zfsOf(zl, pr)), "snaps": c.Snaps, "snapsOK": zfsRoot(zl, pr)}}
+	used := map[string]bool{strings.ToLower(pn): true, pr: true}
+	for _, x := range c.Shares {
+		sl = append(sl, map[string]any{"name": x.Name, "path": x.Path, "mode": x.Mode, "zfs": zfsInfo(zfsOf(zl, x.Path)), "snaps": x.Snaps, "snapsOK": zfsRoot(zl, x.Path)})
+		used[strings.ToLower(x.Name)], used[x.Path] = true, true
+	}
+	// ZFS-Dateisysteme mit sharesmb=on, die noch keine Freigabe sind: Modus off, Modus waehlen legt sie an
+	for i, z := range zl {
+		if z.ShareSMB == "off" || z.ShareSMB == "-" || used[z.Mount] || used[strings.ToLower(zfsShareName(z))] {
+			continue
+		}
+		sl = append(sl, map[string]any{"name": zfsShareName(z), "path": z.Mount, "mode": smb.ShareOff, "new": true, "zfs": zfsInfo(&zl[i])})
+	}
+	m["shares"] = sl
+	m["zfsValues"] = zfsPropValues
 	if k.srv != nil {
 		m["conns"] = k.srv.Conns()
 	}
@@ -343,6 +538,33 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 		}
 		json.NewEncoder(w).Encode(smbC.status())
 	}))
+	mux.Handle("POST /api/settings/smb/share", admin(func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Action string `json:"action"`
+			smbShare
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if err := smbC.shareAction(r.Context(), in.Action, in.smbShare); err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		json.NewEncoder(w).Encode(smbC.status())
+	}))
+	mux.Handle("POST /api/settings/smb/zfs", admin(func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Dataset, Prop, Value string }
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if err := zfsSetProp(in.Dataset, in.Prop, in.Value); err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		json.NewEncoder(w).Encode(smbC.status())
+	}))
 	mux.Handle("POST /api/settings/smb/host", admin(func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Action  string `json:"action"`
@@ -362,16 +584,12 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 
 // newInternalSMB: baut den eigenen SMB-Server aus den Startparametern (Freigabe-Pfad/-Name)
 func newInternalSMB(st store.Store, a *auth.Auth) (*smb.Server, error) {
-	shareRoot := env("CS_SMB_SHARE_ROOT", filepath.Join(".", "smb-share"))
-	if err := os.MkdirAll(shareRoot, 0o755); err != nil {
+	name, abs := primaryShare()
+	if err := os.MkdirAll(abs, 0o755); err != nil {
 		return nil, fmt.Errorf("share root: %v", err)
 	}
-	abs, err := filepath.Abs(shareRoot)
-	if err != nil {
-		abs = shareRoot
-	}
 	srv := smb.NewServer()
-	srv.ShareName = env("CS_SMB_SHARE_NAME", "share")
+	srv.ShareName = name
 	srv.ShareRoot = abs
 	srv.NTHashOf = a.NTHashOf
 	// Store traegt die replizierte Domaenen-SID, UserInfo Uid/Gids (auth/smbtoken.go); die ACL-Datei liegt

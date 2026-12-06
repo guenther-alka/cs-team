@@ -324,6 +324,12 @@ func hash(pass string) (string, error) {
 	return string(h), err
 }
 
+// PassChanged: true, wenn das Konto existiert und sein Startpasswort schon geaendert ist (kein Must mehr).
+func (a *Auth) PassChanged(ctx context.Context, name string) bool {
+	u, ok := a.get(ctx, name)
+	return ok && !u.Must
+}
+
 // Bootstrap legt den ersten Admin an, falls es noch keinen Benutzer gibt.
 func (a *Auth) Bootstrap(ctx context.Context, user, pass string) error {
 	return a.mutate(ctx, func(m map[string]Account) error {

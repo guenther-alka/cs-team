@@ -67,6 +67,8 @@ func sorted(cells map[string]string) (keys []string, ps map[string]pos, maxCol, 
 
 // ---------- .csv ----------
 
+const maxCSVGrid = 1 << 20
+
 // ToCSV schreibt zeilenweise (nie ein ganzes Gitter im Speicher): Zellen weit auseinander kosten nur leere Felder.
 func ToCSV(cells map[string]string) []byte {
 	_, ps, maxCol, maxRow := sorted(cells)
@@ -76,15 +78,24 @@ func ToCSV(cells map[string]string) []byte {
 	}
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
+	// Rechteck nur bis maxCSVGrid Felder; darueber (eine Zelle bei ZZ99999 = 70 Mio. leere Felder) endet
+	// jede Zeile nach ihrer letzten belegten Zelle (Analyse: DoS)
+	ragged := maxRow*maxCol > maxCSVGrid
 	rec := make([]string, maxCol)
 	for r := 1; r <= maxRow; r++ {
 		for i := range rec {
 			rec[i] = ""
 		}
+		last := 0
 		for _, k := range rows[r] {
 			rec[ps[k].col] = csvSafe(cells[k])
+			last = max(last, ps[k].col+1)
 		}
-		w.Write(rec)
+		if ragged {
+			w.Write(rec[:max(last, 1)])
+		} else {
+			w.Write(rec)
+		}
 	}
 	w.Flush()
 	return buf.Bytes()

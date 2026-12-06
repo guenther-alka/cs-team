@@ -3,6 +3,8 @@ package auth
 import (
 	"context"
 	"time"
+
+	"cs-team/safe"
 )
 
 // "Zuletzt gesehen" (last_seen): jede angemeldete Anfrage merkt sich die Zeit im Speicher (a.seen); in users.json wird sie hoechstens
@@ -24,6 +26,7 @@ func (a *Auth) touch(key string) {
 		return
 	}
 	go func() {
+		defer safe.Recover("auth/seen.go:26")
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		a.mutate(ctx, func(m map[string]Account) error {

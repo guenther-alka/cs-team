@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"cs-team/auth"
+
+	"cs-team/safe"
 )
 
 var reMention = regexp.MustCompile(`(?i)(^|[^a-z0-9._-])@([a-z0-9][a-z0-9._-]*)`)
@@ -65,7 +67,7 @@ func (s *Svc) mentionOne(name, g, cn, by, text string) {
 	if !s.due(name + "|" + g + "|" + cn) {
 		return
 	}
-	go s.Notify(name, "cs-team ["+g+" #"+cn+"] "+by+" @"+name, s.link(by+": "+clipRunes(text, 300)))
+	go func(u, sj, tx string) { defer safe.Recover("chat/notify.go Notify"); s.Notify(u, sj, tx) }(name, "cs-team ["+g+" #"+cn+"] "+by+" @"+name, s.link(by+": "+clipRunes(text, 300)))
 }
 
 func (s *Svc) notifyMentions(g, cn, by, text string) {
@@ -88,7 +90,7 @@ func (s *Svc) notifyAfterPost(g, cn, by, parentBy, text string, dm []string) {
 	if dm != nil {
 		other := otherOf(dm, by)
 		if s.NotifyDM != nil && other != "" && other != by && s.due("dm|"+other+"|"+g+"|"+cn) {
-			go s.NotifyDM(other, "cs-team ["+g+"] "+by+" (1:1)", s.link(by+": "+clipRunes(text, 300)))
+			go func(u, sj, tx string) { defer safe.Recover("chat/notify.go NotifyDM"); s.NotifyDM(u, sj, tx) }(other, "cs-team ["+g+"] "+by+" (1:1)", s.link(by+": "+clipRunes(text, 300)))
 		}
 		return
 	}

@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"cs-team/store"
+
+	"cs-team/safe"
 )
 
 const trashDir = ".trash"
@@ -284,6 +286,7 @@ func (s *Svc) PurgeLinks(ctx context.Context) int {
 
 // RunTrash löscht abgelaufene Einträge beim Start und danach stündlich, bis ctx endet.
 func (s *Svc) RunTrash(ctx context.Context) {
+	defer safe.Recover("files.RunTrash")
 	tk := time.NewTicker(time.Hour)
 	defer tk.Stop()
 	for {

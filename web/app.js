@@ -3939,15 +3939,32 @@ function smbPanel(o,s){
     st='<div class="row">'+t('Status')+': '+st+'</div>';
   }
   // OS-SMB direkt unter der Betriebsart (0.78.0): stoppen, wenn er laeuft; starten, wenn er aus ist und der eigene Server nicht laeuft
-  let host='';
-  if(s.hostKnown){
-    host='<div class="row">'+t('Betriebssystem-eigener SMB-Dienst ({0})',esc(s.hostName||'-'))+': '+(s.hostRunning?'<b>'+t('läuft')+'</b>':t('aus'))+'</div>';
-    if(s.hostRunning&&s.mode!='osaccounts')host+='<div class="muted row">'+t('Der eigene SMB-Server braucht Port 445. Der Zustand vor dem Stoppen wird je Rechner gemerkt und kann wiederhergestellt werden.')+'</div>'+
-      cb('smbhpers',false,'dauerhaft (auch nach einem Neustart des Rechners)')+
-      '<div class="row"><button id="smbhstop" type="button">'+t('Betriebssystem-SMB stoppen')+'</button></div>';
-    else if(!s.hostRunning&&!s.running)host+=cb('smbhpers',false,'dauerhaft (auch nach einem Neustart des Rechners)')+
-      '<div class="row"><button id="smbhstart" type="button">'+t('Betriebssystem-SMB starten')+'</button></div>';
-    else if(!s.hostRunning&&s.running)host+='<div class="muted row">'+t('Zum Starten des Betriebssystem-SMB zuerst den eigenen SMB-Server ausschalten (beide brauchen Port 445).')+'</div>';
+  let host='<div class="row">'+t('Betriebssystem-SMB')+': ';
+  if(!s.hostKnown)host+=t('keiner vorhanden')+'</div>';
+  else{
+    const pers=' <label><input type="checkbox" id="smbhpers"> '+t('dauerhaft (auch nach einem Neustart des Rechners)')+'</label>';
+    const o=(v,l,on)=>'<option value="'+v+'"'+(on?' selected':'')+'>'+l+'</option>';
+    host+=esc(s.hostName||'-')+' ';
+    if(s.hostRunning)host+=s.mode=='osaccounts'?'<b>'+t('läuft')+'</b>':'<select id="smbhsel">'+o('',t('läuft'),1)+o('stop',t('deaktivieren'))+'</select>'+pers;
+    else if(!s.running)host+='<select id="smbhsel">'+o('',t('aus'),1)+o('start',t('wieder aktivieren (letzter Zustand)'))+'</select>'+pers;
+    else host+=t('aus')+' <span class="muted">'+t('Zum Starten des Betriebssystem-SMB zuerst den eigenen SMB-Server ausschalten (beide brauchen Port 445).')+'</span>';
+    host+='</div>';
+  }
+  // Freigaben (0.79.0): cs-team-Freigabe zuerst (fest, ACL), weitere mit Modus, ++ hinzufuegen, Loeschen mit Rueckfrage
+  let shr='';
+  if(s.shares){
+    const ml={files:t('dateibasiert (ACL)'),read:t('nur lesen'),root:t('nur globaladmins'),guest:t('Gast (alle inkl. Konto guest)'),off:t('aus (nicht angeboten)')};
+    const zv=s.zfsValues||{};
+    const zsel=(x,p)=>{const z=x.zfs;if(!z)return '';const v=z[p];if(v=='-'||!zv[p]||p=='acltype'&&z.acltypeFixed)return esc(v);const l=zv[p].includes(v)?zv[p]:[v].concat(zv[p]);
+      return '<select class="smbzfs" data-ds="'+esc(z.dataset)+'" data-p="'+p+'">'+l.map(k=>'<option'+(k==v?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>';};
+    const td=h=>'<td style="padding-right:14px">'+h+'</td>';
+    shr='<div class="panel"><b>'+t('Freigaben')+'</b><table style="border-collapse:collapse"><tr>'+[t('Name'),t('Pfad'),t('Modus'),'acltype','aclmode','aclinherit',t('ZFS-Snaps'),''].map(h=>'<th align="left">'+h+'</th>').join('')+'</tr>'+
+    s.shares.map(x=>'<tr>'+td(esc(x.name))+td(esc(x.path))+td(x.fixed?esc(ml[x.mode]||x.mode):'<select class="smbshmode" data-n="'+esc(x.name)+'" data-p="'+esc(x.path)+'" data-new="'+(x.new?1:'')+'">'+Object.keys(ml).map(k=>'<option value="'+k+'"'+(k==x.mode?' selected':'')+'>'+esc(ml[k])+'</option>').join('')+'</select>')+
+      td(zsel(x,'acltype'))+td(zsel(x,'aclmode'))+td(zsel(x,'aclinherit'))+td(x.snapsOK&&!x.new?'<select class="smbsnaps" data-n="'+esc(x.name)+'"><option value="1"'+(x.snaps?' selected':'')+'>'+t('ja')+'</option><option value=""'+(x.snaps?'':' selected')+'>'+t('nein')+'</option></select>':'-')+
+      '<td>'+(x.fixed?'<span class="muted">'+t('cs-team-Freigabe')+'</span>':x.new?'<span class="muted">ZFS sharesmb</span>':'<button type="button" class="smbshdel" data-n="'+esc(x.name)+'">'+t('Löschen')+'</button>')+'</td></tr>').join('')+
+    '</table><div class="row"><a href="#" id="smbshadd">++ '+t('hinzufügen')+'</a></div>'+
+      '<div id="smbshnew" style="display:none"><div class="row">'+t('Name')+': <input id="smbshn" maxlength="32" style="width:120px"> '+t('Pfad')+': <input id="smbshp" style="width:260px" placeholder="/pool/ordner"> '+t('Modus')+': <select id="smbshm">'+Object.keys(ml).map(k=>'<option value="'+k+'">'+esc(ml[k])+'</option>').join('')+'</select> <button type="button" id="smbshsave">'+t('Anlegen')+'</button></div>'+
+      '<div class="muted row">'+t('Sofort wirksam. Der Ordner muss vorhanden sein; dateibasierte Freigaben dürfen sich nicht überlappen. Das Konto guest kommt nur an Gast-Freigaben.')+'</div></div></div>';
   }
   let osa='';
   if(s.mode=='osaccounts'&&o.enabled){
@@ -3958,9 +3975,10 @@ function smbPanel(o,s){
       '<div class="row">'+t('Verwaltete Konten')+' ('+(o.users||[]).length+'):'+(us?'<ul>'+us+'</ul>':' '+t('keine'))+'</div></div>';
   }
   return '<div class="panel"><b>'+t('SMB (Dateifreigabe)')+'</b>'+
-    '<div class="row">'+t('Betriebsart')+': <select id="smbmode"><option value=""'+sel('')+'>'+t('aus')+'</option>'+
-      '<option value="internal"'+sel('internal')+'>'+t('Eigener SMB-Server von cs-team')+'</option>'+
-      '<option value="osaccounts"'+sel('osaccounts')+'>'+t('Betriebssystem-Konten für den SMB-Server dieses Rechners')+'</option></select></div>'+host+
+    '<div class="row">'+t('SMB-Betriebsart')+': <select id="smbmode">'+
+      '<option value="osaccounts"'+sel('osaccounts')+'>'+t('cs-team-SMB deaktiviert (Betriebssystem-SMB mit cs-team-Konten)')+'</option>'+
+      '<option value="internal"'+sel('internal')+'>'+t('cs-team-SMB aktiv (eigener Server)')+'</option>'+
+      '<option value=""'+sel('')+'>'+t('aus')+'</option></select></div>'+host+
     '<div class="muted row">'+t('Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.')+'</div>'+
     (s.restartNeeded?'<div class="row"><b>'+t('Neustart von cs-team nötig, damit die Betriebsart wirksam wird.')+'</b></div>':'')+st+
     cb('smbenc',s.encrypt,'SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)')+
@@ -3971,7 +3989,7 @@ function smbPanel(o,s){
     cb('smbwsd',s.wsd,'Im Windows-Netzwerk sichtbar (WS-Discovery)')+
     '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 3702) und HTTP (TCP 5357) mit Rechnername und Arbeitsgruppe. Läuft nur, solange der eigene SMB-Server läuft. Den Rechner öffnet der Explorer über den NetBIOS-Namen, der dazu im Netz auflösbar sein muss (DNS).')+'</div>'+
     (s.wsd&&s.running?'<div class="row">'+t('WS-Discovery')+': '+(s.wsdRunning?'<b>'+t('läuft')+'</b>':'<b>'+t('nicht gestartet')+'</b>'+(s.wsdError?': '+esc(s.wsdError):''))+'</div>':'')+
-    '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+osa;
+    '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+shr+osa;
 }
 /* ---------- Einstellungen (Titel "cs-team", nur globale Admins; seit 2026-12-04 mit Reitern AI/OIDC/Mail/Basics/SMB) ---------- */
 S.set={
@@ -4148,14 +4166,21 @@ S.set={
       if(s.conns>0&&(b.mode!='internal'||b.encrypt!=s.encrypt)&&!confirm(t('Es sind {0} SMB-Verbindungen offen; sie werden dabei getrennt. Fortfahren?',s.conns)))return;
       if(await api('POST','/api/settings/smb',b)){await smbReload();alert(t('Gespeichert'));}else smbReload();
     };
-    if($('#smbhstop'))$('#smbhstop').onclick=async()=>{
-      if(!confirm(t('Den SMB-Dienst des Betriebssystems ({0}) jetzt stoppen? Andere Freigaben dieses Rechners sind dann nicht mehr erreichbar.',(this.smbs||{}).hostName||'')))return;
-      await api('POST','/api/settings/smb/host',{action:'stop',persist:$('#smbhpers').checked});smbReload();
+    if($('#smbhsel'))$('#smbhsel').onchange=async()=>{
+      const v=$('#smbhsel').value,h=this.smbs||{};if(!v)return;
+      const q=v=='stop'?t('Den SMB-Dienst des Betriebssystems ({0}) jetzt stoppen? Andere Freigaben dieses Rechners sind dann nicht mehr erreichbar.',h.hostName||''):t('Den SMB-Dienst des Betriebssystems ({0}) wieder starten?',h.hostSaved||h.hostName||'');
+      if(confirm(q))await api('POST','/api/settings/smb/host',{action:v,persist:$('#smbhpers').checked});
+      smbReload();
     };
-    if($('#smbhstart'))$('#smbhstart').onclick=async()=>{
-      if(!confirm(t('Den SMB-Dienst des Betriebssystems ({0}) wieder starten?',(this.smbs||{}).hostSaved||(this.smbs||{}).hostName||'')))return;
-      await api('POST','/api/settings/smb/host',{action:'start',persist:$('#smbhpers').checked});smbReload();
-    };
+    if($('#smbshadd'))$('#smbshadd').onclick=e=>{e.preventDefault();$('#smbshnew').style.display='';$('#smbshn').focus();};
+    if($('#smbshsave'))$('#smbshsave').onclick=async()=>{if(await api('POST','/api/settings/smb/share',{action:'add',name:$('#smbshn').value.trim(),path:$('#smbshp').value.trim(),mode:$('#smbshm').value}))smbReload();};
+    document.querySelectorAll('#main .smbshmode').forEach(m=>m.onchange=async()=>{await api('POST','/api/settings/smb/share',m.dataset.new?{action:'add',name:m.dataset.n,path:m.dataset.p,mode:m.value}:{action:'mode',name:m.dataset.n,mode:m.value});smbReload();});
+    document.querySelectorAll('#main .smbsnaps').forEach(m=>m.onchange=async()=>{await api('POST','/api/settings/smb/share',{action:'snaps',name:m.dataset.n,snaps:!!m.value});smbReload();});
+    document.querySelectorAll('#main .smbzfs').forEach(m=>m.onchange=async()=>{if(!confirm(t('ZFS-Eigenschaft {0} von {1} auf {2} setzen?',m.dataset.p,m.dataset.ds,m.value))){smbReload();return;}await api('POST','/api/settings/smb/zfs',{dataset:m.dataset.ds,prop:m.dataset.p,value:m.value});smbReload();});
+    document.querySelectorAll('#main .smbshdel').forEach(b=>b.onclick=async()=>{
+      if(!confirm(t('Freigabe {0} löschen? Die Dateien bleiben erhalten, die ACLs dieser Freigabe werden entfernt.',b.dataset.n)))return;
+      if(await api('POST','/api/settings/smb/share',{action:'delete',name:b.dataset.n}))smbReload();
+    });
     /* ---- Reiter umschalten (ohne Neuladen) ---- */
     const showTab=()=>{document.querySelectorAll('#main [data-tb]').forEach(b=>b.classList.toggle('on',b.dataset.tb==this.tab));document.querySelectorAll('#main [data-tp]').forEach(d=>d.style.display=d.dataset.tp==this.tab?'':'none');};
     document.querySelectorAll('#main [data-tb]').forEach(b=>b.onclick=()=>{this.tab=b.dataset.tb;showTab();});showTab();

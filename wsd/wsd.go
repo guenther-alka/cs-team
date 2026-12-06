@@ -24,6 +24,8 @@ import (
 	"time"
 
 	"golang.org/x/net/ipv4"
+
+	"cs-team/safe"
 )
 
 const (
@@ -315,6 +317,7 @@ func (r *Responder) handle(m *msg, ip net.IP) []byte {
 }
 
 func (r *Responder) loop() {
+	defer safe.Recover("wsd.loop")
 	defer close(r.done)
 	buf := make([]byte, maxMsg)
 	for {

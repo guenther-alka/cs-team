@@ -25,6 +25,8 @@ import (
 
 	"cs-team/auth"
 	"cs-team/store"
+
+	"cs-team/safe"
 )
 
 const (
@@ -152,6 +154,19 @@ func (s *Svc) list(ctx context.Context, g string) map[string]chanInfo {
 		s.lists[g] = l
 	}
 	return l
+}
+
+// listCopy: Kopie der Kanalliste zum Iterieren ohne s.mu (list liefert die lebende Map, die Schreiber unter
+// s.mu aendern - Iteration ohne Lock waere "concurrent map iteration and map write", nicht abfangbar)
+func (s *Svc) listCopy(ctx context.Context, g string) map[string]chanInfo {
+	l := s.list(ctx, g)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]chanInfo, len(l))
+	for k, v := range l {
+		out[k] = v
+	}
+	return out
 }
 
 func (s *Svc) saveList(ctx context.Context, g string) {
@@ -813,7 +828,7 @@ func (s *Svc) ws(w http.ResponseWriter, r *http.Request) {
 	}()
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	go func() { // C-13: tote Verbindungen (Laptop zugeklappt, Netz weg) erkennen und freigeben
+	go func() { defer safe.Recover("chat/chat.go:785"); // C-13: tote Verbindungen (Laptop zugeklappt, Netz weg) erkennen und freigeben
 		tk := time.NewTicker(pingEvery)
 		defer tk.Stop()
 		for {
@@ -836,6 +851,7 @@ func (s *Svc) ws(w http.ResponseWriter, r *http.Request) {
 	hello, _ := json.Marshal(map[string]any{"t": "hello", "groups": s.groupsOf(ctx, me)})
 	c.out <- hello
 	go func() {
+		defer safe.Recover("chat/chat.go:807")
 		for {
 			select {
 			case b := <-c.out:

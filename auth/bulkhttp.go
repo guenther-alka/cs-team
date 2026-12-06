@@ -28,9 +28,10 @@ func (a *Auth) bulkRoutes(mux *http.ServeMux) {
 			return
 		}
 		q := r.URL.Query()
+		full := IsAdmin(r.Context()) // Gruppen-Admins: nie Hashes/TOTP/Recovery/App-Passwoerter (Analyse P0)
 		d := a.ExportBulk(r.Context(), BulkExportOpts{
-			PW:      q.Get("pw") == "1",
-			Secrets: q.Get("secrets") == "1",
+			PW:      full && q.Get("pw") == "1",
+			Secrets: full && q.Get("secrets") == "1",
 			Users:   splitCSVParam(q.Get("users")),
 			Groups:  splitCSVParam(q.Get("groups")),
 		})

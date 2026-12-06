@@ -21,6 +21,8 @@ import (
 
 	"cs-team/auth"
 	"cs-team/store"
+
+	"cs-team/safe"
 )
 
 const (
@@ -448,7 +450,7 @@ func (s *Svc) ext(actor, to string, t *Task, what string) {
 			text += "\n" + b + "/#task/" + t.ID
 		}
 	}
-	go s.Notify(to, subj, text)
+	go func(u, sj, tx string) { defer safe.Recover("tasks/tasks.go Notify"); s.Notify(u, sj, tx) }(to, subj, text)
 }
 
 // ---- Aktionen ----
@@ -731,6 +733,7 @@ func (s *Svc) Tick(now time.Time) {
 // Start: stündliche Prüfung im Hintergrund.
 func (s *Svc) Start(ctx context.Context) {
 	go func() {
+		defer safe.Recover("tasks/tasks.go:733")
 		time.Sleep(30 * time.Second)
 		s.hourly(time.Now())
 		tk := time.NewTicker(time.Hour)
@@ -884,6 +887,7 @@ func (s *Svc) ws(w http.ResponseWriter, r *http.Request) {
 	}()
 	ctx := r.Context()
 	go func() {
+		defer safe.Recover("tasks/tasks.go:887")
 		for b := range c.out {
 			if conn.Write(ctx, websocket.MessageText, b) != nil {
 				return

@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"cs-team/store"
+
+	"cs-team/safe"
 )
 
 const (
@@ -580,6 +582,18 @@ func (a *Auth) DeleteGroup(ctx context.Context, name string) error {
 
 // SetUserGroups ersetzt die Gruppen eines Benutzers (mindestens eine).
 func (a *Auth) SetUserGroups(ctx context.Context, name string, groups []string) error {
+	// globaladmins im Feld (0.79.0, Gea: "select group globaladmin -> save wird nicht uebernommen"):
+	// statt still zu verwerfen wie Aufnahme in die Systemgruppe behandeln (nur Sysadmin). Entzug weiter
+	// nur ueber die Gruppe globaladmins (kein versehentliches Entziehen durch Weglassen).
+	for _, g := range groups {
+		if g == AdminGroup {
+			if u, ok := a.get(ctx, name); ok && !u.Admin {
+				if err := a.setSysMembers(ctx, AdminGroup, []string{name}, nil); err != nil {
+					return err // nicht Sysadmin: ErrSysOnly
+				}
+			}
+		}
+	}
 	groups = noSysGroups(groups)
 	if len(groups) == 0 {
 		return ErrNoGroups
@@ -1577,6 +1591,7 @@ func (a *Auth) ImportCSV(ctx context.Context, csv string, o ImportOpts) ImportRe
 	for i := 0; i < runtime.NumCPU(); i++ {
 		wg.Add(1)
 		go func() {
+			defer safe.Recover("auth/groups.go:1591")
 			defer wg.Done()
 			for r := range ch {
 				if r.pw == "" {

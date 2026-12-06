@@ -54,6 +54,19 @@ func (t *lockTable) get(key string) *dlock {
 }
 
 // lockedByOther: ist die Datei von einem anderen Benutzer gesperrt?
+// locksFull: true, wenn auch nach Entfernen abgelaufener Sperren maxLocks erreicht ist.
+func (s *Svc) locksFull() bool {
+	s.locks.mu.Lock()
+	defer s.locks.mu.Unlock()
+	if len(s.locks.m) < maxLocks {
+		return false
+	}
+	for k := range s.locks.m {
+		s.locks.get(k)
+	}
+	return len(s.locks.m) >= maxLocks
+}
+
 func (s *Svc) lockedByOther(owner, name, actor string) bool {
 	s.locks.mu.Lock()
 	defer s.locks.mu.Unlock()
@@ -324,6 +337,10 @@ func (s *Svc) davLock(w http.ResponseWriter, r *http.Request) {
 	}
 	s.locks.mu.Unlock()
 	// Datei prüfen: vorhanden -> Schreibrecht nötig; sonst leere Datei anlegen (RFC 4918 "lock-null", Office legt so Dateien an)
+	if s.locksFull() { // vor dem Anlegen der lock-null-Datei pruefen, sonst bleibt sie bei Ablehnung liegen
+		http.Error(w, "too many locks", http.StatusServiceUnavailable)
+		return
+	}
 	status := http.StatusOK
 	if m, err := s.Meta(ctx, l.owner, l.sub); err == nil {
 		if _, wr := m.Level(me); !wr {

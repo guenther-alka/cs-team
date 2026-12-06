@@ -11,6 +11,8 @@ import (
 
 	"cs-team/auth"
 	"cs-team/store"
+
+	"cs-team/safe"
 )
 
 const (
@@ -385,6 +387,7 @@ func (l *live) recheck() {
 
 // watchRights: prüft regelmäßig, solange Clients verbunden sind (Kontosperre und Gruppenänderungen laufen nicht über share).
 func (l *live) watchRights() {
+	defer safe.Recover("doc.watchRights")
 	for {
 		time.Sleep(time.Duration(recheckNs.Load()))
 		l.mu.Lock()

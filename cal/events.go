@@ -125,8 +125,10 @@ func ruleInfo(master *ical.Event) *ruleOut {
 	}
 	out := &ruleOut{Simple: true, Text: p.Value}
 	loc := time.UTC
-	if l := lookupTZ(master.Props.Get(ical.PropDateTimeStart).Params.Get(ical.ParamTimezoneID)); l != nil {
-		loc = l
+	if ds := master.Props.Get(ical.PropDateTimeStart); ds != nil { // RRULE ohne DTSTART (CalDAV-PUT): kein nil-Zugriff
+		if l := lookupTZ(ds.Params.Get(ical.ParamTimezoneID)); l != nil {
+			loc = l
+		}
 	}
 	for _, part := range strings.Split(p.Value, ";") {
 		k, v, _ := strings.Cut(strings.TrimSpace(part), "=")

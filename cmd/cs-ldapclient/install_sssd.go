@@ -49,7 +49,8 @@ U="$PAM_USER"
 grep -q "^$U:" /etc/passwd && exit 0
 H=$(getent passwd "$U" | cut -d: -f6)
 ID=$(id -u "$U" 2>/dev/null)
-case "$H" in /home/?*|/usr/home/?*) ;; *) exit 0 ;; esac
+[ "$H" = "/home/$U" ] || [ "$H" = "/usr/home/$U" ] || exit 0
+case "$U" in */*|.|..) exit 0 ;; esac
 [ -n "$ID" ] && [ "$ID" -ge 1000 ] || exit 0
 if command -v setsid >/dev/null 2>&1; then
   setsid "$0" wait "$U" "$H" </dev/null >/dev/null 2>&1 &
