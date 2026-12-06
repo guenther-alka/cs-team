@@ -126,6 +126,10 @@ func zfsShareName(z zfsFS) string {
 			return o[5:]
 		}
 	}
+	// sharesmb=<Name> statt on: der Wert selbst ist der Freigabename (0.82.9)
+	if v := strings.TrimSpace(z.ShareSMB); v != "" && !strings.ContainsAny(v, "=,") && !strings.EqualFold(v, "on") && !strings.EqualFold(v, "off") && v != "-" {
+		return v
+	}
 	return strings.ReplaceAll(z.Name, "/", "_")
 }
 

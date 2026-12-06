@@ -30,6 +30,9 @@ func TestSMBZFS(t *testing.T) {
 	if z := zfsOf(l, filepath.Clean("/tank/data/pub/x")); z == nil || z.Name != "tank/data/pub" {
 		t.Fatalf("zfsOf: %+v", z)
 	}
+	if zfsShareName(zfsFS{Name: "a/b", ShareSMB: "Foto"}) != "Foto" || zfsShareName(zfsFS{Name: "a/b", ShareSMB: "on"}) != "a_b" {
+		t.Fatal("zfsShareName: sharesmb=<Name>")
+	}
 	if zfsShareName(l[1]) != "tank_data" || zfsShareName(l[2]) != "Public" {
 		t.Fatal("zfsShareName")
 	}
