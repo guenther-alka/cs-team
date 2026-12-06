@@ -1,4 +1,8 @@
 {
+ "macOS-Unterstützung einschalten (Bonjour, Apple-Erweiterung)": "macOS desteğini etkinleştir (Bonjour, Apple uzantısı)",
+ "Zusätzlich Time Machine (Sicherungsziel für Macs)": "Ayrıca Time Machine (Mac'ler için yedekleme hedefi)",
+ "Time Machine": "Time Machine",
+ "Time Machine sichert auf Freigaben, bei denen in der Freigabentabelle in der Spalte Time Machine \"ja\" steht (nicht im Modus read). Der Mac findet sie über Bonjour als Sicherungsziel. Tipp: eine eigene Freigabe je Mac auf einem eigenen ZFS-Dataset mit Quota, sonst füllt Time Machine den Pool.": "Time Machine, paylaşım tablosunda Time Machine sütunu \"evet\" olan paylaşımlara yedekler (read modunda olmaz). Mac bunları Bonjour ile yedekleme hedefi olarak bulur. İpucu: Her Mac için kotalı kendi ZFS veri kümesinde ayrı bir paylaşım kullanın, aksi halde Time Machine havuzu doldurur.",
  "macOS-Unterstützung": "macOS desteği",
  "Im Mac-Finder sichtbar (Bonjour)": "Mac Finder'da görünür (Bonjour)",
  "Symbol im Finder": "Finder'daki simge",

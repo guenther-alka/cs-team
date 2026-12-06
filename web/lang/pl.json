@@ -1,4 +1,8 @@
 {
+ "macOS-Unterstützung einschalten (Bonjour, Apple-Erweiterung)": "Włącz obsługę macOS (Bonjour, rozszerzenie Apple)",
+ "Zusätzlich Time Machine (Sicherungsziel für Macs)": "Dodatkowo Time Machine (cel kopii zapasowych dla Maców)",
+ "Time Machine": "Time Machine",
+ "Time Machine sichert auf Freigaben, bei denen in der Freigabentabelle in der Spalte Time Machine \"ja\" steht (nicht im Modus read). Der Mac findet sie über Bonjour als Sicherungsziel. Tipp: eine eigene Freigabe je Mac auf einem eigenen ZFS-Dataset mit Quota, sonst füllt Time Machine den Pool.": "Time Machine tworzy kopie na udziałach z \"tak\" w kolumnie Time Machine tabeli udziałów (nie w trybie read). Mac znajduje je przez Bonjour jako cel kopii. Wskazówka: osobny udział na każdego Maca na własnym zbiorze ZFS z limitem, inaczej Time Machine zapełni pulę.",
  "macOS-Unterstützung": "Obsługa macOS",
  "Im Mac-Finder sichtbar (Bonjour)": "Widoczny w Finderze na Macu (Bonjour)",
  "Symbol im Finder": "Ikona w Finderze",

@@ -31,6 +31,7 @@ type Share struct {
 	Name, Root, Mode string
 	Acl              AclBackend
 	Snaps            bool // virtueller Ordner .zfs in der Freigabewurzel (ZFS-Snapshots)
+	TM               bool // Time-Machine-Ziel (Bonjour _adisk, AAPL FULL_SYNC), nur mit macOS-Unterstuetzung
 }
 
 // ValidShareMode: einer der Modi (inkl. off)?

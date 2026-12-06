@@ -38,18 +38,20 @@ type smbHostSaved struct {
 }
 
 type smbSettings struct {
-	Mode      smb.Mode                `json:"mode"`
-	NoEncrypt bool                    `json:"noEncrypt,omitempty"`
-	Name      string                  `json:"name,omitempty"`      // NetBIOS-Rechnername ("" = Arbeitsgruppe)
-	Workgroup string                  `json:"workgroup,omitempty"` // "" = CS-TEAM
-	ShowDot   bool                    `json:"showDot,omitempty"`
-	Trace     bool                    `json:"trace,omitempty"`
-	Discovery string                  `json:"discovery,omitempty"` // "" | "wsd" (0.78.0)
-	Bonjour   bool                    `json:"bonjour,omitempty"`   // mDNS/Bonjour: im Mac-Finder sichtbar (0.80.0)
-	MacModel  string                  `json:"macModel,omitempty"`  // Finder-Symbol: "" = Xserve, Macmini, MacPro, iMac, none
-	Shares    []smbShare              `json:"shares,omitempty"`    // weitere Freigaben (0.79.0), die cs-team-Freigabe steht nicht darin
-	Snaps     bool                    `json:"snaps,omitempty"`     // .zfs in der cs-team-Freigabe anzeigen
-	Host      map[string]smbHostSaved `json:"host,omitempty"`
+	Mode        smb.Mode                `json:"mode"`
+	NoEncrypt   bool                    `json:"noEncrypt,omitempty"`
+	Name        string                  `json:"name,omitempty"`      // NetBIOS-Rechnername ("" = Arbeitsgruppe)
+	Workgroup   string                  `json:"workgroup,omitempty"` // "" = CS-TEAM
+	ShowDot     bool                    `json:"showDot,omitempty"`
+	Trace       bool                    `json:"trace,omitempty"`
+	Discovery   string                  `json:"discovery,omitempty"`   // "" | "wsd" (0.78.0)
+	MacOS       bool                    `json:"macos,omitempty"`       // macOS-Unterstuetzung (0.80.2): Bonjour + AAPL-Antwort
+	TimeMachine bool                    `json:"timeMachine,omitempty"` // Time Machine an Freigaben mit tm (setzt MacOS voraus)
+	Bonjour     bool                    `json:"bonjour,omitempty"`     // nur zum Lesen alter Dateien (0.80.0/0.80.1) -> MacOS
+	MacModel    string                  `json:"macModel,omitempty"`    // Finder-Symbol: "" = Xserve, Macmini, MacPro, iMac, none
+	Shares      []smbShare              `json:"shares,omitempty"`      // weitere Freigaben (0.79.0), die cs-team-Freigabe steht nicht darin
+	Snaps       bool                    `json:"snaps,omitempty"`       // .zfs in der cs-team-Freigabe anzeigen
+	Host        map[string]smbHostSaved `json:"host,omitempty"`
 }
 
 // smbShare: weitere Freigabe (Modus read|root|files|guest, siehe smb/shares.go)
@@ -58,6 +60,7 @@ type smbShare struct {
 	Path  string `json:"path"`
 	Mode  string `json:"mode"`
 	Snaps bool   `json:"snaps,omitempty"` // virtueller Ordner .zfs (ZFS-Snapshots)
+	TM    bool   `json:"tm,omitempty"`    // Time-Machine-Ziel (0.80.2)
 }
 
 var macModelRE = regexp.MustCompile(`^(Xserve|Macmini|MacPro|iMac|none)$`)
@@ -166,6 +169,9 @@ func loadSMBSettings(ctx context.Context, st store.Store, standby bool) (smbSett
 		if err := json.Unmarshal(b, &c); err != nil {
 			return c, fmt.Errorf("%s: %v", smbSettingsKey, err)
 		}
+		if c.Bonjour { // 0.80.2: Schalter heisst jetzt macOS-Unterstuetzung
+			c.MacOS, c.Bonjour = true, false
+		}
 		return c, nil
 	}
 	if !errors.Is(err, store.ErrNotFound) {
@@ -250,7 +256,7 @@ func (k *smbCtl) pushShares() {
 	}
 	var l []*smb.Share
 	for _, x := range k.cfg.Shares {
-		sh := &smb.Share{Name: x.Name, Root: x.Path, Mode: x.Mode, Snaps: x.Snaps}
+		sh := &smb.Share{Name: x.Name, Root: x.Path, Mode: x.Mode, Snaps: x.Snaps, TM: x.TM && k.cfg.MacOS && k.cfg.TimeMachine}
 		if x.Mode == smb.ShareFiles {
 			key := strings.ToLower(x.Name) + "|" + x.Path
 			if k.acls[key] == nil {
@@ -262,6 +268,7 @@ func (k *smbCtl) pushShares() {
 	}
 	k.srv.SetShares(l)
 	k.srv.SetPrimarySnaps(k.cfg.Snaps)
+	k.srv.SetMac(k.cfg.MacOS, macModelOf(k.cfg), k.cfg.MacOS && k.cfg.TimeMachine)
 }
 
 func (k *smbCtl) shareACLFile(name string) string {
@@ -313,6 +320,21 @@ func (k *smbCtl) shareAction(ctx context.Context, action string, in smbShare) er
 		for i := range l {
 			if strings.EqualFold(l[i].Name, in.Name) {
 				l[i].Snaps, found = in.Snaps, true
+			}
+		}
+		if !found {
+			return errors.New("no such share")
+		}
+		c.Shares = l
+	case "tm": // Time-Machine-Ziel ja/nein (0.80.2), nur fuer weitere Freigaben mit Modus root oder files
+		l := append([]smbShare{}, c.Shares...)
+		found := false
+		for i := range l {
+			if strings.EqualFold(l[i].Name, in.Name) {
+				if in.TM && (l[i].Mode == smb.ShareRead || l[i].Mode == smb.ShareOff) {
+					return errors.New("Time Machine needs a writable share")
+				}
+				l[i].TM, found = in.TM, true
 			}
 		}
 		if !found {
@@ -381,10 +403,18 @@ func macModelOf(c smbSettings) string {
 // syncMDNS: Bonjour an, wenn eingeschaltet und der eigene Server laeuft; bei geaendertem Namen/Modell neu.
 // Ein Fehler (z.B. Port belegt) erscheint im Status, blockiert aber nichts.
 func (k *smbCtl) syncMDNS(c smbSettings) {
-	want := k.srv != nil && c.Bonjour
+	want := k.srv != nil && c.MacOS
 	comp, _ := smb.Names()
 	model := macModelOf(c)
-	key := comp + "/" + model
+	var tm []string // Time-Machine-Ziele (_adisk)
+	if c.TimeMachine {
+		for _, x := range c.Shares {
+			if x.TM && x.Mode != smb.ShareOff {
+				tm = append(tm, x.Name)
+			}
+		}
+	}
+	key := comp + "/" + model + "/" + strings.Join(tm, ",")
 	if k.mdns != nil && (!want || key != k.mdnsKey) {
 		k.mdns.Close()
 		k.mdns = nil
@@ -397,7 +427,7 @@ func (k *smbCtl) syncMDNS(c smbSettings) {
 				port = n
 			}
 		}
-		r, err := mdns.Start(mdns.Config{Computer: comp, Model: model, SMBPort: port, Port: k.mdnsPort})
+		r, err := mdns.Start(mdns.Config{Computer: comp, Model: model, TM: tm, SMBPort: port, Port: k.mdnsPort})
 		if err != nil {
 			k.mdnsErr = err.Error()
 			log.Println(err)
@@ -446,7 +476,7 @@ func (k *smbCtl) status() map[string]any {
 		"listen": k.addr, "running": k.srv != nil, "error": k.lastErr,
 		"restartNeeded": (c.Mode == smb.ModeOSAccounts) != (k.startMode == smb.ModeOSAccounts),
 		"wsd":           c.Discovery == "wsd" || c.Discovery == "both", "wsdRunning": k.wsd != nil, "wsdError": k.wsdErr,
-		"bonjour": c.Bonjour, "macModel": c.MacModel, "bonjourRunning": k.mdns != nil, "bonjourError": k.mdnsErr,
+		"macos": c.MacOS, "timeMachine": c.TimeMachine, "macModel": c.MacModel, "bonjourRunning": k.mdns != nil, "bonjourError": k.mdnsErr,
 	}
 	m["netbios"], _ = smb.Names()
 	pn, pr := primaryShare()
@@ -454,7 +484,7 @@ func (k *smbCtl) status() map[string]any {
 	sl := []map[string]any{{"name": pn, "path": pr, "mode": smb.ShareFiles, "fixed": true, "zfs": zfsInfo(zfsOf(zl, pr)), "snaps": c.Snaps, "snapsOK": zfsRoot(zl, pr)}}
 	used := map[string]bool{strings.ToLower(pn): true, pr: true}
 	for _, x := range c.Shares {
-		sl = append(sl, map[string]any{"name": x.Name, "path": x.Path, "mode": x.Mode, "zfs": zfsInfo(zfsOf(zl, x.Path)), "snaps": x.Snaps, "snapsOK": zfsRoot(zl, x.Path)})
+		sl = append(sl, map[string]any{"name": x.Name, "path": x.Path, "mode": x.Mode, "zfs": zfsInfo(zfsOf(zl, x.Path)), "snaps": x.Snaps, "tm": x.TM, "snapsOK": zfsRoot(zl, x.Path)})
 		used[strings.ToLower(x.Name)], used[x.Path] = true, true
 	}
 	// ZFS-Dateisysteme mit sharesmb=on, die noch keine Freigabe sind: Modus off, Modus waehlen legt sie an
@@ -557,15 +587,16 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 	}))
 	mux.Handle("POST /api/settings/smb", admin(func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			Mode      string `json:"mode"`
-			Encrypt   bool   `json:"encrypt"`
-			Name      string `json:"name"`
-			Workgroup string `json:"workgroup"`
-			ShowDot   bool   `json:"showDot"`
-			Trace     bool   `json:"trace"`
-			WSD       bool   `json:"wsd"`
-			Bonjour   bool   `json:"bonjour"`
-			MacModel  string `json:"macModel"`
+			Mode        string `json:"mode"`
+			Encrypt     bool   `json:"encrypt"`
+			Name        string `json:"name"`
+			Workgroup   string `json:"workgroup"`
+			ShowDot     bool   `json:"showDot"`
+			Trace       bool   `json:"trace"`
+			WSD         bool   `json:"wsd"`
+			MacOS       bool   `json:"macos"`
+			TimeMachine bool   `json:"timeMachine"`
+			MacModel    string `json:"macModel"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -591,7 +622,7 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 		smbC.mu.Lock()
 		c := smbC.cfg
 		smbC.mu.Unlock()
-		c.Bonjour, c.MacModel = in.Bonjour, in.MacModel
+		c.MacOS, c.TimeMachine, c.MacModel = in.MacOS, in.MacOS && in.TimeMachine, in.MacModel
 		c.Mode, c.NoEncrypt, c.Name, c.Workgroup, c.ShowDot, c.Trace = m, !in.Encrypt, in.Name, in.Workgroup, in.ShowDot, in.Trace
 		c.Discovery = ""
 		if in.WSD {

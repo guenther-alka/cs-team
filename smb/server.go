@@ -76,6 +76,9 @@ type Server struct {
 	extra        []*Share
 	primary      *Share
 	primarySnaps bool
+	macOn        bool   // macOS-Unterstuetzung: AAPL-Antwort (aapl.go)
+	macModel     string // Modell fuer den Finder
+	macTM        bool   // Time Machine: FULL_SYNC an Freigaben mit TM
 
 	// Start/Close (0.77.9): Listener und offene Verbindungen, damit die SMB-Einstellungen den Server
 	// sofort stoppen/neu starten koennen
@@ -571,6 +574,9 @@ func (s *Server) smb1Negotiate(msg []byte) []byte {
 		}
 		if string(msg[p:q]) == "SMB 2.???" {
 			b := negotiateBody(s.guid)
+			if _, _, tm := s.MacState(); tm {
+				b[24] |= capLeasing // macOS fragt Durable Handles (Time Machine) nur bei LEASING und sendet dann RqLs/DH2Q (aapl.go)
+			}
 			binary.LittleEndian.PutUint16(b[4:6], 0x02FF)
 			return append(header(cmdNegotiate, statusSuccess, 0, 0, 0), b...)
 		}
@@ -595,6 +601,9 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 		}
 	}
 	b := negotiateBody(s.guid)
+	if _, _, tm := s.MacState(); tm {
+		b[24] |= capLeasing // macOS fragt Durable Handles (Time Machine) nur bei LEASING und sendet dann RqLs/DH2Q (aapl.go)
+	}
 	if !want311 {
 		cn.mu.Lock()
 		cn.dialect = dialect210

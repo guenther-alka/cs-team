@@ -1,4 +1,8 @@
 {
+ "macOS-Unterstützung einschalten (Bonjour, Apple-Erweiterung)": "Enable macOS support (Bonjour, Apple extension)",
+ "Zusätzlich Time Machine (Sicherungsziel für Macs)": "Also Time Machine (backup target for Macs)",
+ "Time Machine": "Time Machine",
+ "Time Machine sichert auf Freigaben, bei denen in der Freigabentabelle in der Spalte Time Machine \"ja\" steht (nicht im Modus read). Der Mac findet sie über Bonjour als Sicherungsziel. Tipp: eine eigene Freigabe je Mac auf einem eigenen ZFS-Dataset mit Quota, sonst füllt Time Machine den Pool.": "Time Machine backs up to shares that are set to \"yes\" in the Time Machine column of the share table (not in mode read). The Mac finds them via Bonjour as a backup target. Tip: one share per Mac on its own ZFS dataset with a quota, otherwise Time Machine fills the pool.",
  "macOS-Unterstützung": "macOS support",
  "Im Mac-Finder sichtbar (Bonjour)": "Visible in the Mac Finder (Bonjour)",
  "Symbol im Finder": "Icon in the Finder",

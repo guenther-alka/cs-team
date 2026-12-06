@@ -1,4 +1,8 @@
 {
+ "macOS-Unterstützung einschalten (Bonjour, Apple-Erweiterung)": "macOS サポートを有効にする（Bonjour、Apple 拡張）",
+ "Zusätzlich Time Machine (Sicherungsziel für Macs)": "Time Machine も有効にする（Mac のバックアップ先）",
+ "Time Machine": "Time Machine",
+ "Time Machine sichert auf Freigaben, bei denen in der Freigabentabelle in der Spalte Time Machine \"ja\" steht (nicht im Modus read). Der Mac findet sie über Bonjour als Sicherungsziel. Tipp: eine eigene Freigabe je Mac auf einem eigenen ZFS-Dataset mit Quota, sonst füllt Time Machine den Pool.": "Time Machine は、共有テーブルの Time Machine 列が「はい」の共有にバックアップします（read モードは不可）。Mac は Bonjour でバックアップ先として見つけます。ヒント: Mac ごとにクォータ付きの専用 ZFS データセット上に共有を用意してください。そうしないと Time Machine がプールを使い切ります。",
  "macOS-Unterstützung": "macOS サポート",
  "Im Mac-Finder sichtbar (Bonjour)": "Mac の Finder に表示 (Bonjour)",
  "Symbol im Finder": "Finder のアイコン",

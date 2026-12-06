@@ -1,4 +1,8 @@
 {
+ "macOS-Unterstützung einschalten (Bonjour, Apple-Erweiterung)": "启用 macOS 支持（Bonjour、Apple 扩展）",
+ "Zusätzlich Time Machine (Sicherungsziel für Macs)": "同时启用 Time Machine（Mac 备份目标）",
+ "Time Machine": "Time Machine",
+ "Time Machine sichert auf Freigaben, bei denen in der Freigabentabelle in der Spalte Time Machine \"ja\" steht (nicht im Modus read). Der Mac findet sie über Bonjour als Sicherungsziel. Tipp: eine eigene Freigabe je Mac auf einem eigenen ZFS-Dataset mit Quota, sonst füllt Time Machine den Pool.": "Time Machine 会备份到共享表中 Time Machine 列设为“是”的共享（不能是 read 模式）。Mac 通过 Bonjour 将其作为备份目标找到。提示：为每台 Mac 使用单独的共享，放在带配额的独立 ZFS 数据集上，否则 Time Machine 会占满存储池。",
  "macOS-Unterstützung": "macOS 支持",
  "Im Mac-Finder sichtbar (Bonjour)": "在 Mac 访达中可见 (Bonjour)",
  "Symbol im Finder": "访达中的图标",

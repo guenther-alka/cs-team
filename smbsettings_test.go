@@ -60,26 +60,42 @@ func TestSMBSettings(t *testing.T) {
 	}
 	// Bonjour (0.80.0): nur mit laufendem Server, Modellwechsel startet neu, Standardmodell Xserve
 	k.mdnsPort = 37053
-	c.Bonjour = true
+	c.MacOS = true
 	if err := k.apply(ctx, c); err != nil || (k.mdns == nil && k.mdnsErr == "") {
 		t.Fatalf("bonjour on: %v %q", err, k.mdnsErr)
 	}
 	if k.mdns != nil {
-		if s := k.status(); s["bonjourRunning"] != true || k.mdnsKey != "OTHER/Xserve" {
+		if s := k.status(); s["bonjourRunning"] != true || k.mdnsKey != "OTHER/Xserve/" {
 			t.Fatalf("bonjour status %v %q", s, k.mdnsKey)
 		}
 		old := k.mdns
 		c.MacModel = "Macmini"
 		k.apply(ctx, c)
-		if k.mdns == nil || k.mdns == old || k.mdnsKey != "OTHER/Macmini" {
+		if k.mdns == nil || k.mdns == old || k.mdnsKey != "OTHER/Macmini/" {
 			t.Fatalf("bonjour model: %q", k.mdnsKey)
 		}
+		// Time Machine (0.80.2): nur Freigaben mit tm kommen als _adisk-Ziel; ohne macOS-Schalter nie
+		d := t.TempDir()
+		c.Shares = []smbShare{{Name: "tm1", Path: d, Mode: smb.ShareRoot, TM: true}, {Name: "plain", Path: t.TempDir(), Mode: smb.ShareRoot}}
+		c.TimeMachine = true
+		if err := k.apply(ctx, c); err != nil || k.mdnsKey != "OTHER/Macmini/tm1" {
+			t.Fatalf("timemachine key: %v %q", err, k.mdnsKey)
+		}
+		if on, _, tm := k.srv.MacState(); !on || !tm {
+			t.Fatal("AAPL state not pushed")
+		}
+		c.TimeMachine = false
+		k.apply(ctx, c)
+		if k.mdnsKey != "OTHER/Macmini/" {
+			t.Fatalf("timemachine off: %q", k.mdnsKey)
+		}
+		c.Shares, c.MacModel = nil, "Macmini"
 	}
 	c.Mode = smb.ModeOff
 	if err := k.apply(ctx, c); err != nil || k.srv != nil || k.on.Load() || k.wsd != nil || k.mdns != nil {
 		t.Fatalf("stop: %v", err)
 	}
-	c.Discovery, c.Name, c.Bonjour, c.MacModel = "", "", false, ""
+	c.Discovery, c.Name, c.MacOS, c.TimeMachine, c.MacModel = "", "", false, false, ""
 
 	// belegter Port: Fehler zurueck, Einstellung bleibt "aus"
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

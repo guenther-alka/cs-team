@@ -1,4 +1,8 @@
 {
+ "macOS-Unterstützung einschalten (Bonjour, Apple-Erweiterung)": "تفعيل دعم macOS (Bonjour وامتداد Apple)",
+ "Zusätzlich Time Machine (Sicherungsziel für Macs)": "إضافة Time Machine (وجهة النسخ الاحتياطي لأجهزة Mac)",
+ "Time Machine": "Time Machine",
+ "Time Machine sichert auf Freigaben, bei denen in der Freigabentabelle in der Spalte Time Machine \"ja\" steht (nicht im Modus read). Der Mac findet sie über Bonjour als Sicherungsziel. Tipp: eine eigene Freigabe je Mac auf einem eigenen ZFS-Dataset mit Quota, sonst füllt Time Machine den Pool.": "يحفظ Time Machine النسخ الاحتياطية على المشاركات التي قيمتها \"نعم\" في عمود Time Machine بجدول المشاركات (ليس بوضع read). يجدها جهاز Mac عبر Bonjour كوجهة للنسخ الاحتياطي. نصيحة: مشاركة لكل جهاز Mac على مجموعة بيانات ZFS مستقلة مع حصة، وإلا ملأ Time Machine المجمّع.",
  "macOS-Unterstützung": "دعم macOS",
  "Im Mac-Finder sichtbar (Bonjour)": "ظاهر في Finder على Mac (Bonjour)",
  "Symbol im Finder": "الرمز في Finder",

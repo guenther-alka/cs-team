@@ -477,6 +477,11 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 		p = snapPath(t.root, req.name)
 	}
 
+	if trace {
+		if cn := createCtxNames(msg); len(cn) > 0 {
+			log.Printf("smb trace: create %q contexts %q", req.name, cn)
+		}
+	}
 	fi, statErr := os.Stat(p)
 	exists := statErr == nil
 	if exists && req.disposition == 2 { // FILE_CREATE: muss neu sein
@@ -567,7 +572,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 		if i := lastIndexByte(name, '\\'); i >= 0 {
 			name = name[i+1:]
 		}
-		return append(header(cmdCreate, statusSuccess, h.messageID, h.treeID, h.sessionID), createBodyFI(name, nfi, action, id)...)
+		return append(header(cmdCreate, statusSuccess, h.messageID, h.treeID, h.sessionID), c.macCreateReply(msg, t.root, t.sh, createBodyFI(name, nfi, action, id))...)
 	}
 	return append(header(cmdCreate, statusSuccess, h.messageID, h.treeID, h.sessionID), createBody(of.isDir, size, id)...)
 }

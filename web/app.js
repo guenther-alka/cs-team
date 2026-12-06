@@ -3958,9 +3958,9 @@ function smbPanel(o,s){
     const zsel=(x,p)=>{const z=x.zfs;if(!z)return '';const v=z[p];if(v=='-'||!zv[p]||p=='acltype'&&z.acltypeFixed)return esc(v);const l=zv[p].includes(v)?zv[p]:[v].concat(zv[p]);
       return '<select class="smbzfs" data-ds="'+esc(z.dataset)+'" data-p="'+p+'">'+l.map(k=>'<option'+(k==v?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>';};
     const td=h=>'<td style="padding-right:14px">'+h+'</td>';
-    shr='<div class="panel"><b>'+t('Freigaben')+'</b><table style="border-collapse:collapse"><tr>'+[t('Name'),t('Pfad'),t('Modus'),'acltype','aclmode','aclinherit',t('ZFS-Snaps'),''].map(h=>'<th align="left">'+h+'</th>').join('')+'</tr>'+
+    shr='<div class="panel"><b>'+t('Freigaben')+'</b><table style="border-collapse:collapse"><tr>'+[t('Name'),t('Pfad'),t('Modus'),'acltype','aclmode','aclinherit',t('ZFS-Snaps')].concat(s.macos&&s.timeMachine?[t('Time Machine')]:[],['']).map(h=>'<th align="left">'+h+'</th>').join('')+'</tr>'+
     s.shares.map(x=>'<tr>'+td(esc(x.name))+td(esc(x.path))+td(x.fixed?esc(ml[x.mode]||x.mode):'<select class="smbshmode" data-n="'+esc(x.name)+'" data-p="'+esc(x.path)+'" data-new="'+(x.new?1:'')+'">'+Object.keys(ml).map(k=>'<option value="'+k+'"'+(k==x.mode?' selected':'')+'>'+esc(ml[k])+'</option>').join('')+'</select>')+
-      td(zsel(x,'acltype'))+td(zsel(x,'aclmode'))+td(zsel(x,'aclinherit'))+td(x.snapsOK&&!x.new?'<select class="smbsnaps" data-n="'+esc(x.name)+'"><option value="1"'+(x.snaps?' selected':'')+'>'+t('ja')+'</option><option value=""'+(x.snaps?'':' selected')+'>'+t('nein')+'</option></select>':'-')+
+      td(zsel(x,'acltype'))+td(zsel(x,'aclmode'))+td(zsel(x,'aclinherit'))+td(x.snapsOK&&!x.new?'<select class="smbsnaps" data-n="'+esc(x.name)+'"><option value="1"'+(x.snaps?' selected':'')+'>'+t('ja')+'</option><option value=""'+(x.snaps?'':' selected')+'>'+t('nein')+'</option></select>':'-')+(s.macos&&s.timeMachine?td(x.fixed||x.new||x.mode=='read'||x.mode=='off'?'-':'<select class="smbtmsel" data-n="'+esc(x.name)+'"><option value="1"'+(x.tm?' selected':'')+'>'+t('ja')+'</option><option value=""'+(x.tm?'':' selected')+'>'+t('nein')+'</option></select>'):'')+
       '<td>'+(x.fixed?'<span class="muted">'+t('cs-team-Freigabe')+'</span>':x.new?'<span class="muted">ZFS sharesmb</span>':'<button type="button" class="smbshdel" data-n="'+esc(x.name)+'">'+t('Löschen')+'</button>')+'</td></tr>').join('')+
     '</table><div class="row"><a href="#" id="smbshadd">++ '+t('hinzufügen')+'</a></div>'+
       '<div id="smbshnew" style="display:none"><div class="row">'+t('Name')+': <input id="smbshn" maxlength="32" style="width:120px"> '+t('Pfad')+': <input id="smbshp" style="width:260px" placeholder="/pool/ordner"> '+t('Modus')+': <select id="smbshm">'+Object.keys(ml).map(k=>'<option value="'+k+'">'+esc(ml[k])+'</option>').join('')+'</select> <button type="button" id="smbshsave">'+t('Anlegen')+'</button></div>'+
@@ -3990,10 +3990,11 @@ function smbPanel(o,s){
     '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 3702) und HTTP (TCP 5357) mit Rechnername und Arbeitsgruppe. Läuft nur, solange der eigene SMB-Server läuft. Den Rechner öffnet der Explorer über den NetBIOS-Namen, der dazu im Netz auflösbar sein muss (DNS).')+'</div>'+
     (s.wsd&&s.running?'<div class="row">'+t('WS-Discovery')+': '+(s.wsdRunning?'<b>'+t('läuft')+'</b>':'<b>'+t('nicht gestartet')+'</b>'+(s.wsdError?': '+esc(s.wsdError):''))+'</div>':'')+
     '<div class="panel"><b>'+t('macOS-Unterstützung')+'</b>'+
-    cb('smbbonjour',s.bonjour,'Im Mac-Finder sichtbar (Bonjour)')+
+    cb('smbmac',s.macos,'macOS-Unterstützung einschalten (Bonjour, Apple-Erweiterung)')+
     '<div class="row">'+t('Symbol im Finder')+': <select id="smbmodel">'+[['','Xserve'],['Macmini','Mac mini'],['MacPro','Mac Pro'],['iMac','iMac'],['none',t('kein Symbol')]].map(x=>'<option value="'+x[0]+'"'+((s.macModel||'')==x[0]?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select></div>'+
     '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 5353) mit Rechnername, SMB-Dienst und gewähltem Mac-Modell. Läuft nur, solange der eigene SMB-Server läuft. Der Mac zeigt den Server im Finder unter Netzwerk; Xserve zeigt das Server-Symbol.')+'</div>'+
-    (s.bonjour&&s.running?'<div class="row">Bonjour: '+(s.bonjourRunning?'<b>'+t('läuft')+'</b>':'<b>'+t('nicht gestartet')+'</b>'+(s.bonjourError?': '+esc(s.bonjourError):''))+'</div>':'')+'</div>'+
+    cb('smbtm',s.timeMachine,'Zusätzlich Time Machine (Sicherungsziel für Macs)')+(s.macos&&s.timeMachine?'<div class="muted row">'+t('Time Machine sichert auf Freigaben, bei denen in der Freigabentabelle in der Spalte Time Machine "ja" steht (nicht im Modus read). Der Mac findet sie über Bonjour als Sicherungsziel. Tipp: eine eigene Freigabe je Mac auf einem eigenen ZFS-Dataset mit Quota, sonst füllt Time Machine den Pool.')+'</div>':'')+
+     (s.macos&&s.running?'<div class="row">Bonjour: '+(s.bonjourRunning?'<b>'+t('läuft')+'</b>':'<b>'+t('nicht gestartet')+'</b>'+(s.bonjourError?': '+esc(s.bonjourError):''))+'</div>':'')+'</div>'+
     '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+shr+osa;
 }
 /* ---------- Einstellungen (Titel "cs-team", nur globale Admins; seit 2026-12-04 mit Reitern AI/OIDC/Mail/Basics/SMB) ---------- */
@@ -4173,7 +4174,7 @@ S.set={
     const smbReload=async()=>{this.osa=(await J('GET','/api/osaccounts'))||{};this.smbs=(await J('GET','/api/settings/smb'))||{};this.select('smb');};
     $('#osarefresh').onclick=smbReload;
     $('#ssaveSmb').onclick=async()=>{
-      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked,wsd:$('#smbwsd').checked,bonjour:$('#smbbonjour').checked,macModel:$('#smbmodel').value};
+      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked,wsd:$('#smbwsd').checked,macos:$('#smbmac').checked,timeMachine:$('#smbtm').checked,macModel:$('#smbmodel').value};
       if(s.conns>0&&(b.mode!='internal'||b.encrypt!=s.encrypt)&&!confirm(t('Es sind {0} SMB-Verbindungen offen; sie werden dabei getrennt. Fortfahren?',s.conns)))return;
       if(await api('POST','/api/settings/smb',b)){await smbReload();alert(t('Gespeichert'));}else smbReload();
     };
@@ -4186,7 +4187,8 @@ S.set={
     if($('#smbshadd'))$('#smbshadd').onclick=e=>{e.preventDefault();$('#smbshnew').style.display='';$('#smbshn').focus();};
     if($('#smbshsave'))$('#smbshsave').onclick=async()=>{if(await api('POST','/api/settings/smb/share',{action:'add',name:$('#smbshn').value.trim(),path:$('#smbshp').value.trim(),mode:$('#smbshm').value}))smbReload();};
     document.querySelectorAll('#main .smbshmode').forEach(m=>m.onchange=async()=>{await api('POST','/api/settings/smb/share',m.dataset.new?{action:'add',name:m.dataset.n,path:m.dataset.p,mode:m.value}:{action:'mode',name:m.dataset.n,mode:m.value});smbReload();});
-    document.querySelectorAll('#main .smbsnaps').forEach(m=>m.onchange=async()=>{await api('POST','/api/settings/smb/share',{action:'snaps',name:m.dataset.n,snaps:!!m.value});smbReload();});
+    document.querySelectorAll('#main .smbtmsel').forEach(m=>m.onchange=async()=>{await api('POST','/api/settings/smb/share',{action:'tm',name:m.dataset.n,tm:!!m.value});smbReload();});
+ document.querySelectorAll('#main .smbsnaps').forEach(m=>m.onchange=async()=>{await api('POST','/api/settings/smb/share',{action:'snaps',name:m.dataset.n,snaps:!!m.value});smbReload();});
     document.querySelectorAll('#main .smbzfs').forEach(m=>m.onchange=async()=>{if(!confirm(t('ZFS-Eigenschaft {0} von {1} auf {2} setzen?',m.dataset.p,m.dataset.ds,m.value))){smbReload();return;}await api('POST','/api/settings/smb/zfs',{dataset:m.dataset.ds,prop:m.dataset.p,value:m.value});smbReload();});
     document.querySelectorAll('#main .smbshdel').forEach(b=>b.onclick=async()=>{
       if(!confirm(t('Freigabe {0} löschen? Die Dateien bleiben erhalten, die ACLs dieser Freigabe werden entfernt.',b.dataset.n)))return;
