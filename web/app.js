@@ -3989,6 +3989,11 @@ function smbPanel(o,s){
     cb('smbwsd',s.wsd,'Im Windows-Netzwerk sichtbar (WS-Discovery)')+
     '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 3702) und HTTP (TCP 5357) mit Rechnername und Arbeitsgruppe. Läuft nur, solange der eigene SMB-Server läuft. Den Rechner öffnet der Explorer über den NetBIOS-Namen, der dazu im Netz auflösbar sein muss (DNS).')+'</div>'+
     (s.wsd&&s.running?'<div class="row">'+t('WS-Discovery')+': '+(s.wsdRunning?'<b>'+t('läuft')+'</b>':'<b>'+t('nicht gestartet')+'</b>'+(s.wsdError?': '+esc(s.wsdError):''))+'</div>':'')+
+    '<div class="panel"><b>'+t('macOS-Unterstützung')+'</b>'+
+    cb('smbbonjour',s.bonjour,'Im Mac-Finder sichtbar (Bonjour)')+
+    '<div class="row">'+t('Symbol im Finder')+': <select id="smbmodel">'+[['','Xserve'],['Macmini','Mac mini'],['MacPro','Mac Pro'],['iMac','iMac'],['none',t('kein Symbol')]].map(x=>'<option value="'+x[0]+'"'+((s.macModel||'')==x[0]?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select></div>'+
+    '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 5353) mit Rechnername, SMB-Dienst und gewähltem Mac-Modell. Läuft nur, solange der eigene SMB-Server läuft. Der Mac zeigt den Server im Finder unter Netzwerk; Xserve zeigt das Server-Symbol.')+'</div>'+
+    (s.bonjour&&s.running?'<div class="row">Bonjour: '+(s.bonjourRunning?'<b>'+t('läuft')+'</b>':'<b>'+t('nicht gestartet')+'</b>'+(s.bonjourError?': '+esc(s.bonjourError):''))+'</div>':'')+'</div>'+
     '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+shr+osa;
 }
 /* ---------- Einstellungen (Titel "cs-team", nur globale Admins; seit 2026-12-04 mit Reitern AI/OIDC/Mail/Basics/SMB) ---------- */
@@ -4168,7 +4173,7 @@ S.set={
     const smbReload=async()=>{this.osa=(await J('GET','/api/osaccounts'))||{};this.smbs=(await J('GET','/api/settings/smb'))||{};this.select('smb');};
     $('#osarefresh').onclick=smbReload;
     $('#ssaveSmb').onclick=async()=>{
-      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked,wsd:$('#smbwsd').checked};
+      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked,wsd:$('#smbwsd').checked,bonjour:$('#smbbonjour').checked,macModel:$('#smbmodel').value};
       if(s.conns>0&&(b.mode!='internal'||b.encrypt!=s.encrypt)&&!confirm(t('Es sind {0} SMB-Verbindungen offen; sie werden dabei getrennt. Fortfahren?',s.conns)))return;
       if(await api('POST','/api/settings/smb',b)){await smbReload();alert(t('Gespeichert'));}else smbReload();
     };

@@ -1,4 +1,9 @@
 {
+ "macOS-Unterstützung": "macOS support",
+ "Im Mac-Finder sichtbar (Bonjour)": "Visible in the Mac Finder (Bonjour)",
+ "Symbol im Finder": "Icon in the Finder",
+ "kein Symbol": "no icon",
+ "Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 5353) mit Rechnername, SMB-Dienst und gewähltem Mac-Modell. Läuft nur, solange der eigene SMB-Server läuft. Der Mac zeigt den Server im Finder unter Netzwerk; Xserve zeigt das Server-Symbol.": "Enable only in a trusted LAN: answers via multicast (UDP 5353) with the computer name, the SMB service and the chosen Mac model. Runs only while the built-in SMB server runs. The Mac lists the server in the Finder under Network; Xserve shows the server icon.",
  "Anmeldung an cs-team": "Sign-in to cs-team",
  "Normal (alle Benutzer)": "Regular (all users)",
  "Nur Admins": "Admins only",

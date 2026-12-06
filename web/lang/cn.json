@@ -1,4 +1,9 @@
 {
+ "macOS-Unterstützung": "macOS 支持",
+ "Im Mac-Finder sichtbar (Bonjour)": "在 Mac 访达中可见 (Bonjour)",
+ "Symbol im Finder": "访达中的图标",
+ "kein Symbol": "无图标",
+ "Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 5353) mit Rechnername, SMB-Dienst und gewähltem Mac-Modell. Läuft nur, solange der eigene SMB-Server läuft. Der Mac zeigt den Server im Finder unter Netzwerk; Xserve zeigt das Server-Symbol.": "仅在可信局域网中启用：通过组播 (UDP 5353) 回应计算机名、SMB 服务和所选 Mac 型号。仅在内置 SMB 服务器运行时工作。Mac 会在访达的“网络”下列出该服务器；Xserve 显示服务器图标。",
  "Anmeldung an cs-team": "登录 cs-team",
  "Normal (alle Benutzer)": "正常（所有用户）",
  "Nur Admins": "仅管理员",

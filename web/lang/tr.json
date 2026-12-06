@@ -1,4 +1,9 @@
 {
+ "macOS-Unterstützung": "macOS desteği",
+ "Im Mac-Finder sichtbar (Bonjour)": "Mac Finder'da görünür (Bonjour)",
+ "Symbol im Finder": "Finder'daki simge",
+ "kein Symbol": "simge yok",
+ "Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 5353) mit Rechnername, SMB-Dienst und gewähltem Mac-Modell. Läuft nur, solange der eigene SMB-Server läuft. Der Mac zeigt den Server im Finder unter Netzwerk; Xserve zeigt das Server-Symbol.": "Yalnızca güvenilir bir yerel ağda etkinleştirin: bilgisayar adı, SMB hizmeti ve seçilen Mac modeliyle çoklu yayın (UDP 5353) üzerinden yanıt verir. Yalnızca yerleşik SMB sunucusu çalışırken çalışır. Mac, sunucuyu Finder'da Ağ altında listeler; Xserve sunucu simgesini gösterir.",
  "Anmeldung an cs-team": "cs-team oturum açma",
  "Normal (alle Benutzer)": "Normal (tüm kullanıcılar)",
  "Nur Admins": "Yalnızca yöneticiler",

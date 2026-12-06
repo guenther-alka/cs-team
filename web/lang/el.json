@@ -1,4 +1,9 @@
 {
+ "macOS-Unterstützung": "Υποστήριξη macOS",
+ "Im Mac-Finder sichtbar (Bonjour)": "Ορατό στο Finder του Mac (Bonjour)",
+ "Symbol im Finder": "Εικονίδιο στο Finder",
+ "kein Symbol": "χωρίς εικονίδιο",
+ "Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 5353) mit Rechnername, SMB-Dienst und gewähltem Mac-Modell. Läuft nur, solange der eigene SMB-Server läuft. Der Mac zeigt den Server im Finder unter Netzwerk; Xserve zeigt das Server-Symbol.": "Ενεργοποιήστε το μόνο σε αξιόπιστο LAN: απαντά μέσω multicast (UDP 5353) με το όνομα του υπολογιστή, την υπηρεσία SMB και το επιλεγμένο μοντέλο Mac. Λειτουργεί μόνο όσο τρέχει ο ενσωματωμένος διακομιστής SMB. Το Mac εμφανίζει τον διακομιστή στο Finder στο «Δίκτυο»· το Xserve δείχνει το εικονίδιο διακομιστή.",
  "Anmeldung an cs-team": "Σύνδεση στο cs-team",
  "Normal (alle Benutzer)": "Κανονική (όλοι οι χρήστες)",
  "Nur Admins": "Μόνο διαχειριστές",

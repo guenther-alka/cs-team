@@ -1,4 +1,9 @@
 {
+ "macOS-Unterstützung": "Obsługa macOS",
+ "Im Mac-Finder sichtbar (Bonjour)": "Widoczny w Finderze na Macu (Bonjour)",
+ "Symbol im Finder": "Ikona w Finderze",
+ "kein Symbol": "bez ikony",
+ "Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 5353) mit Rechnername, SMB-Dienst und gewähltem Mac-Modell. Läuft nur, solange der eigene SMB-Server läuft. Der Mac zeigt den Server im Finder unter Netzwerk; Xserve zeigt das Server-Symbol.": "Włączaj tylko w zaufanej sieci LAN: odpowiada przez multicast (UDP 5353) nazwą komputera, usługą SMB i wybranym modelem Maca. Działa tylko, gdy działa wbudowany serwer SMB. Mac pokazuje serwer w Finderze w sekcji Sieć; Xserve pokazuje ikonę serwera.",
  "Anmeldung an cs-team": "Logowanie do cs-team",
  "Normal (alle Benutzer)": "Normalnie (wszyscy użytkownicy)",
  "Nur Admins": "Tylko administratorzy",

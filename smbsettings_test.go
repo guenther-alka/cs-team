@@ -58,11 +58,28 @@ func TestSMBSettings(t *testing.T) {
 			t.Fatalf("wsd rename: %q", k.wsdKey)
 		}
 	}
+	// Bonjour (0.80.0): nur mit laufendem Server, Modellwechsel startet neu, Standardmodell Xserve
+	k.mdnsPort = 37053
+	c.Bonjour = true
+	if err := k.apply(ctx, c); err != nil || (k.mdns == nil && k.mdnsErr == "") {
+		t.Fatalf("bonjour on: %v %q", err, k.mdnsErr)
+	}
+	if k.mdns != nil {
+		if s := k.status(); s["bonjourRunning"] != true || k.mdnsKey != "OTHER/Xserve" {
+			t.Fatalf("bonjour status %v %q", s, k.mdnsKey)
+		}
+		old := k.mdns
+		c.MacModel = "Macmini"
+		k.apply(ctx, c)
+		if k.mdns == nil || k.mdns == old || k.mdnsKey != "OTHER/Macmini" {
+			t.Fatalf("bonjour model: %q", k.mdnsKey)
+		}
+	}
 	c.Mode = smb.ModeOff
-	if err := k.apply(ctx, c); err != nil || k.srv != nil || k.on.Load() || k.wsd != nil {
+	if err := k.apply(ctx, c); err != nil || k.srv != nil || k.on.Load() || k.wsd != nil || k.mdns != nil {
 		t.Fatalf("stop: %v", err)
 	}
-	c.Discovery, c.Name = "", ""
+	c.Discovery, c.Name, c.Bonjour, c.MacModel = "", "", false, ""
 
 	// belegter Port: Fehler zurueck, Einstellung bleibt "aus"
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -103,6 +120,9 @@ func TestSMBSettingsAPI(t *testing.T) {
 	}
 	if c, b := req(t, srv, "anna", "POST", "/api/settings/smb", `{"mode":"internal","encrypt":true,"name":"toolongname1234567"}`); c != 400 {
 		t.Fatalf("bad name: %d %s", c, b)
+	}
+	if c, b := req(t, srv, "anna", "POST", "/api/settings/smb", `{"mode":"internal","encrypt":true,"macModel":"Toaster"}`); c != 400 {
+		t.Fatalf("bad Mac model: %d %s", c, b)
 	}
 	c, b := req(t, srv, "anna", "POST", "/api/settings/smb", `{"mode":"internal","encrypt":true,"name":"labsrv","workgroup":"lab"}`)
 	if c != 200 || !strings.Contains(b, `"running":true`) || !strings.Contains(b, `"name":"LABSRV"`) || !strings.Contains(b, `"workgroup":"LAB"`) {

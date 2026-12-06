@@ -11,16 +11,19 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 
 	"cs-team/auth"
+	"cs-team/mdns"
 	"cs-team/smb"
 	"cs-team/store"
 	"cs-team/wsd"
@@ -41,7 +44,9 @@ type smbSettings struct {
 	Workgroup string                  `json:"workgroup,omitempty"` // "" = CS-TEAM
 	ShowDot   bool                    `json:"showDot,omitempty"`
 	Trace     bool                    `json:"trace,omitempty"`
-	Discovery string                  `json:"discovery,omitempty"` // "" | "wsd" (0.78.0; mdns/both folgen)
+	Discovery string                  `json:"discovery,omitempty"` // "" | "wsd" (0.78.0)
+	Bonjour   bool                    `json:"bonjour,omitempty"`   // mDNS/Bonjour: im Mac-Finder sichtbar (0.80.0)
+	MacModel  string                  `json:"macModel,omitempty"`  // Finder-Symbol: "" = Xserve, Macmini, MacPro, iMac, none
 	Shares    []smbShare              `json:"shares,omitempty"`    // weitere Freigaben (0.79.0), die cs-team-Freigabe steht nicht darin
 	Snaps     bool                    `json:"snaps,omitempty"`     // .zfs in der cs-team-Freigabe anzeigen
 	Host      map[string]smbHostSaved `json:"host,omitempty"`
@@ -54,6 +59,8 @@ type smbShare struct {
 	Mode  string `json:"mode"`
 	Snaps bool   `json:"snaps,omitempty"` // virtueller Ordner .zfs (ZFS-Snapshots)
 }
+
+var macModelRE = regexp.MustCompile(`^(Xserve|Macmini|MacPro|iMac|none)$`)
 
 var shareNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$`)
 
@@ -141,7 +148,11 @@ type smbCtl struct {
 	wsd       *wsd.Responder // WS-Discovery (0.78.0), nur solange der eigene Server laeuft
 	wsdKey    string         // Name/Arbeitsgruppe der laufenden Bekanntmachung
 	wsdErr    string
-	wsdCfg    wsd.Config                // Ports (Tests)
+	wsdCfg    wsd.Config      // Ports (Tests)
+	mdns      *mdns.Responder // Bonjour (0.80.0), nur solange der eigene Server laeuft
+	mdnsKey   string
+	mdnsErr   string
+	mdnsPort  int                       // UDP-Port (Tests), 0 = 5353
 	acls      map[string]smb.AclBackend // ACL-Dateien weiterer Freigaben (Name|Pfad)
 }
 
@@ -209,6 +220,7 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 			k.lastErr = err.Error()
 			smb.SetOptions(k.cfg.options()) // bisherige Namen/Optionen behalten
 			k.syncWSD(k.cfg)
+			k.syncMDNS(k.cfg)
 			log.Println("smb (internal):", err, "- host SMB or something else already on", k.addr+"?")
 			return err
 		}
@@ -220,6 +232,7 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 	k.cfg = c
 	k.pushShares()
 	k.syncWSD(c)
+	k.syncMDNS(c)
 	if persist && !k.standby {
 		return saveSMBSettings(ctx, k.st, c)
 	}
@@ -354,6 +367,46 @@ func (k *smbCtl) syncWSD(c smbSettings) {
 	}
 }
 
+// macModelOf: Modell fuer _device-info ("" = nicht anbieten)
+func macModelOf(c smbSettings) string {
+	switch c.MacModel {
+	case "":
+		return "Xserve"
+	case "none":
+		return ""
+	}
+	return c.MacModel
+}
+
+// syncMDNS: Bonjour an, wenn eingeschaltet und der eigene Server laeuft; bei geaendertem Namen/Modell neu.
+// Ein Fehler (z.B. Port belegt) erscheint im Status, blockiert aber nichts.
+func (k *smbCtl) syncMDNS(c smbSettings) {
+	want := k.srv != nil && c.Bonjour
+	comp, _ := smb.Names()
+	model := macModelOf(c)
+	key := comp + "/" + model
+	if k.mdns != nil && (!want || key != k.mdnsKey) {
+		k.mdns.Close()
+		k.mdns = nil
+	}
+	k.mdnsErr = ""
+	if want && k.mdns == nil {
+		port := 445
+		if _, p, err := net.SplitHostPort(k.addr); err == nil {
+			if n, err := strconv.Atoi(p); err == nil && n > 0 {
+				port = n
+			}
+		}
+		r, err := mdns.Start(mdns.Config{Computer: comp, Model: model, SMBPort: port, Port: k.mdnsPort})
+		if err != nil {
+			k.mdnsErr = err.Error()
+			log.Println(err)
+			return
+		}
+		k.mdns, k.mdnsKey = r, key
+	}
+}
+
 // shutdown: beim Beenden des Prozesses (Bye senden)
 func (k *smbCtl) shutdown() {
 	if k == nil {
@@ -364,6 +417,10 @@ func (k *smbCtl) shutdown() {
 	if k.wsd != nil {
 		k.wsd.Close()
 		k.wsd = nil
+	}
+	if k.mdns != nil {
+		k.mdns.Close()
+		k.mdns = nil
 	}
 }
 
@@ -389,6 +446,7 @@ func (k *smbCtl) status() map[string]any {
 		"listen": k.addr, "running": k.srv != nil, "error": k.lastErr,
 		"restartNeeded": (c.Mode == smb.ModeOSAccounts) != (k.startMode == smb.ModeOSAccounts),
 		"wsd":           c.Discovery == "wsd" || c.Discovery == "both", "wsdRunning": k.wsd != nil, "wsdError": k.wsdErr,
+		"bonjour": c.Bonjour, "macModel": c.MacModel, "bonjourRunning": k.mdns != nil, "bonjourError": k.mdnsErr,
 	}
 	m["netbios"], _ = smb.Names()
 	pn, pr := primaryShare()
@@ -506,6 +564,8 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 			ShowDot   bool   `json:"showDot"`
 			Trace     bool   `json:"trace"`
 			WSD       bool   `json:"wsd"`
+			Bonjour   bool   `json:"bonjour"`
+			MacModel  string `json:"macModel"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -524,9 +584,14 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 			http.Error(w, "invalid NetBIOS name (1-15 characters A-Z 0-9 -)", http.StatusBadRequest)
 			return
 		}
+		if in.MacModel != "" && !macModelRE.MatchString(in.MacModel) {
+			http.Error(w, "invalid Mac model (Xserve, Macmini, MacPro, iMac or none)", http.StatusBadRequest)
+			return
+		}
 		smbC.mu.Lock()
 		c := smbC.cfg
 		smbC.mu.Unlock()
+		c.Bonjour, c.MacModel = in.Bonjour, in.MacModel
 		c.Mode, c.NoEncrypt, c.Name, c.Workgroup, c.ShowDot, c.Trace = m, !in.Encrypt, in.Name, in.Workgroup, in.ShowDot, in.Trace
 		c.Discovery = ""
 		if in.WSD {

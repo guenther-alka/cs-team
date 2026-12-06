@@ -1,4 +1,9 @@
 {
+ "macOS-Unterstützung": "macOS サポート",
+ "Im Mac-Finder sichtbar (Bonjour)": "Mac の Finder に表示 (Bonjour)",
+ "Symbol im Finder": "Finder のアイコン",
+ "kein Symbol": "アイコンなし",
+ "Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 5353) mit Rechnername, SMB-Dienst und gewähltem Mac-Modell. Läuft nur, solange der eigene SMB-Server läuft. Der Mac zeigt den Server im Finder unter Netzwerk; Xserve zeigt das Server-Symbol.": "信頼できる LAN でのみ有効にしてください。マルチキャスト (UDP 5353) でコンピュータ名、SMB サービス、選択した Mac のモデルを応答します。内蔵 SMB サーバーの実行中のみ動作します。Mac は Finder の「ネットワーク」にサーバーを表示します。Xserve を選ぶとサーバーのアイコンになります。",
  "Anmeldung an cs-team": "cs-team へのサインイン",
  "Normal (alle Benutzer)": "通常（全ユーザー）",
  "Nur Admins": "管理者のみ",
