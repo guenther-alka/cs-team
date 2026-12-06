@@ -314,6 +314,10 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 	valid := false
 	if known && ntHash != "" && !locked {
 		valid, baseKey = verifyNTLMv2Key(ntHash, sess.challenge, am)
+		if !valid && strings.EqualFold(am.user, guestUser) {
+			// macOS (und Windows) melden "Gast"-Zugriffe mit leerem Passwort an: Konto guest nimmt "guest" und leer
+			valid, baseKey = verifyNTLMv2Key(emptyNTHash, sess.challenge, am)
+		}
 	}
 	if !valid {
 		if locked {
@@ -1039,3 +1043,6 @@ func equalFold(a, b string) bool {
 	}
 	return true
 }
+
+// emptyNTHash: NT-Hash des leeren Passworts (nur fuer das Konto guest, siehe SessionSetup).
+const emptyNTHash = "31D6CFE0D16AE931B73C59D7E0C089C0"

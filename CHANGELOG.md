@@ -1,5 +1,7 @@
 cs-team changelog (newest first)
 
+2026-12-06  0.80.1 SMB-Gast: auth/nthash.go NTHashOf liefert fuer das Konto guest den festen Hash (SMBGuestNTHash), Name ohne Gross/Klein; smb/conn.go: Konto guest akzeptiert zusaetzlich das leere Passwort (macOS-Gastanmeldung, emptyNTHash). Tests: auth/smbguest_test.go, smb/conn_test.go TestEmptyNTHash.
+
 2026-12-06  0.80.0 macOS-Unterstuetzung Teil 1: Bonjour. Paket mdns (mdns.go, dns.go, reuse_unix/windows.go): _smb._tcp, _device-info._tcp (model=...), _adisk._tcp (Config.TM, noch nicht in der UI), PTR/SRV/TXT/A, Ankuendigung 2x und Abschied TTL 0, nur Absender aus eigenen Subnetzen, 40 Antworten/10 s je Absender, Parser mit Zeigerschleifen-Schutz. smbsettings.go: Bonjour/MacModel, syncMDNS, Status bonjourRunning/bonjourError, Modell nur Xserve|Macmini|MacPro|iMac|none. UI: Reiter SMB, Panel macOS-Unterstuetzung, alle Sprachen. Tests: mdns_test.go, smbsettings_test.go.
 
 2026-12-06  0.79.2 Anmeldemodus (Einstellungen > Basis): regular / admins (nur globale Admins) / usermenu (andere nur /api/me und /api/me/..., Konto-Seite). Setting loginMode in chat/settings.go, POST /api/settings/loginmode, Durchsetzung in auth.serve (loginRestricted, X-Login-Mode, 403), /api/me liefert lmode, UI: Auswahl mit Bestaetigung und Hinweisseiten, alle Sprachen. SMB, oeffentliche Links und Admins unberuehrt. Tests: loginmode_test.go (root, chat).

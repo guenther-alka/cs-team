@@ -72,8 +72,22 @@ func TestSMBGuestAndTeamguests(t *testing.T) {
 	if err := a.SetFlags(ctx, SMBGuestName, nil, &no); err != nil {
 		t.Fatal("aktivieren:", err)
 	}
+	SMBGuestNTHash = "GUESTHASH" // 0.80.1: fester Hash, Anmeldung moeglich sobald aktiviert
+	if h, ok := a.NTHashOf(ctx, SMBGuestName); !ok || h != "GUESTHASH" {
+		t.Fatal("Gast-Hash nicht geliefert:", h, ok)
+	}
+	if h, ok := a.NTHashOf(ctx, "GUEST"); !ok || h != "GUESTHASH" { // Clients schreiben den Namen gross
+		t.Fatal("GUEST (gross) nicht erkannt")
+	}
+	dis := true
+	if err := a.SetFlags(ctx, SMBGuestName, nil, &dis); err != nil {
+		t.Fatal(err)
+	}
 	if _, ok := a.NTHashOf(ctx, SMBGuestName); ok {
-		t.Fatal("SMB-Anmeldung vor Gast-Freigaben (Schritt 4)")
+		t.Fatal("deaktivierter Gast darf sich nicht anmelden")
+	}
+	if err := a.SetFlags(ctx, SMBGuestName, nil, &no); err != nil {
+		t.Fatal(err)
 	}
 	if err := a.EnsureSMBGuest(ctx, "NTHASH"); err != nil { // Neustart: Zustand bleibt (aktiviert)
 		t.Fatal(err)

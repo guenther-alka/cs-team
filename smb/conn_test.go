@@ -392,3 +392,10 @@ func TestFileRoundTrip(t *testing.T) {
 		t.Fatalf("filesystem content = %q, %v; want %q", on, err, payload)
 	}
 }
+
+// TestEmptyNTHash: macOS meldet "guest" mit leerem Passwort an (SessionSetup: Rueckfall nur fuer das Konto guest).
+func TestEmptyNTHash(t *testing.T) {
+	if emptyNTHash != osacct.NTHash("") {
+		t.Fatalf("emptyNTHash = %s, want %s", emptyNTHash, osacct.NTHash(""))
+	}
+}
