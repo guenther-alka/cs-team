@@ -522,6 +522,16 @@ func (k *smbCtl) status() map[string]any {
 			}
 			hl = append(hl, map[string]any{"name": x.Name, "path": x.Path, "mode": mode, "host": true, "zfs": zfsInfo(zfsOf(zl, x.Path))})
 		}
+		have := map[string]bool{}
+		for _, x := range hl {
+			have[strings.ToLower(x["name"].(string))], have[x["path"].(string)] = true, true
+		}
+		for i, z := range zl { // ZFS sharesmb=on (illumos/FreeBSD: der Kernel-SMB bedient sie; Linux: Usershares) auch dann zeigen
+			if z.ShareSMB == "off" || z.ShareSMB == "-" || have[z.Mount] || have[strings.ToLower(zfsShareName(z))] {
+				continue
+			}
+			hl = append(hl, map[string]any{"name": zfsShareName(z), "path": z.Mount, "mode": "sharesmb=" + z.ShareSMB, "host": true, "zfs": zfsInfo(&zl[i])})
+		}
 		m["shares"], m["zfsValues"], m["zfsRec"] = hl, zfsPropValues, zfsRecommended()
 		if h, err := smb.DetectHostSMB(); err == nil && h.Known {
 			m["hostKnown"], m["hostName"], m["hostRunning"] = true, h.Name, h.Running
