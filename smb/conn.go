@@ -764,15 +764,22 @@ func (c *conn) handleRead(msg []byte, h parsedHeader) []byte {
 	if c.ioConflict(of, req.offset, req.length, false) {
 		return fail(cmdRead, statusFileLockConflict, h)
 	}
-	buf := make([]byte, req.length)
-	n, err := of.f.ReadAt(buf, int64(req.offset))
+	// 0.82.7: Antwort in einem Stueck (Header 64 + Lesekopf 16 + Daten), die Daten werden direkt hineingelesen -
+	// vorher drei grosse Puffer und zwei Kopien je Anfrage (buf, readBody, append).
+	resp := make([]byte, 64+16+int(req.length))
+	n, err := of.f.ReadAt(resp[64+16:], int64(req.offset))
 	if n == 0 && err != nil && err != io.EOF {
 		return fail(cmdRead, statusAccessDenied, h)
 	}
 	if n == 0 {
 		return fail(cmdRead, statusEndOfFile, h)
 	}
-	return append(header(cmdRead, statusSuccess, h.messageID, h.treeID, h.sessionID), readBody(buf[:n])...)
+	copy(resp, header(cmdRead, statusSuccess, h.messageID, h.treeID, h.sessionID))
+	b := resp[64:]
+	binary.LittleEndian.PutUint16(b[0:2], 17)
+	b[2] = 64 + 16 // DataOffset wie readBody
+	binary.LittleEndian.PutUint32(b[4:8], uint32(n))
+	return resp[:64+16+n]
 }
 
 // --- Write ---

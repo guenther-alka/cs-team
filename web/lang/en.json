@@ -753,7 +753,7 @@
  "Ordner \"{0}\" mit allen Dateien darin in den Papierkorb verschieben?": "Move folder \"{0}\" and all files in it to the trash?",
  "\"{0}\" in den Papierkorb verschieben? (Wiederherstellung {1} Tage lang möglich)": "Move \"{0}\" to the trash? (can be restored for {1} days)",
  "davon {0} im Papierkorb": "{0} of it in the trash",
- "Papierkorb: Tage bis zum endgültigen Löschen (0 = kein Papierkorb)": "Trash: days until permanent deletion (0 = no trash)",
+ "Papierkorb (für cs-team, nicht SMB): Tage bis zum endgültigen Löschen (0 = kein Papierkorb)": "Trash (for cs-team, not SMB): days until permanent deletion (0 = no trash)",
  "Papierkorb: Zahl der Tage (0 = kein Papierkorb).": "Trash: number of days (0 = no trash).",
  "Belegt": "Used",
  "Kontingent": "Quota",
@@ -1308,5 +1308,12 @@
  "Vorschau: beantwortet bisher nur die Protokollaushandlung (Negotiate), noch kein Dateizugriff. Weitere Schritte (Anmeldung, Freigaben, Rechte) folgen.": "Preview: so far only answers protocol negotiation, no file access yet. Further steps (sign-in, shares, permissions) will follow.",
  "Betriebssystem-eigener SMB-Dienst ({0})": "Operating system's own SMB service ({0})",
  "läuft": "running",
- "Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).": "Turning this on/off (CS_SMB_INTERNAL) is one of the service's startup parameters, set in the napp-it menu System > Services > cs-team, not here. Never together with CS_OSACCOUNTS (both use port 445)."
+ "Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).": "Turning this on/off (CS_SMB_INTERNAL) is one of the service's startup parameters, set in the napp-it menu System > Services > cs-team, not here. Never together with CS_OSACCOUNTS (both use port 445).",
+ "Pfad fehlt": "Path missing",
+ "Pfad ist kein Ordner": "Path is not a folder",
+ "Pfad nicht lesbar": "Path not readable",
+ "Pfad nicht beschreibbar": "Path not writable",
+ "ACL-Ordner nicht beschreibbar": "ACL folder not writable",
+ "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "After a pool move, check mount point, owner and permissions.",
+ "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "Operating system SMB: cs-team creates and updates operating system accounts for members of exported groups; cs-team sets the password after the user signs in to cs-team (also on password change and initial password). Accounts that drop out of the export are locked, never deleted."
 }

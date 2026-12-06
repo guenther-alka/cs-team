@@ -1,6 +1,7 @@
 package doc
 
 import (
+	"log"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -45,7 +46,7 @@ func (h *Hub) list(w http.ResponseWriter, r *http.Request) {
 	me := auth.User(r.Context())
 	infos, err := h.st.List(r.Context(), "doc/")
 	if err != nil {
-		http.Error(w, err.Error(), 500)
+		internalErr(w, err)
 		return
 	}
 	type row struct {
@@ -86,7 +87,7 @@ func (h *Hub) create(w http.ResponseWriter, r *http.Request) {
 	m := Meta{Name: in.Name, Type: in.Type, Owner: auth.User(r.Context())}
 	b, _ := json.Marshal(m)
 	if _, err := h.st.Put(r.Context(), metaKey(id), b, "*"); err != nil {
-		http.Error(w, err.Error(), 500)
+		internalErr(w, err)
 		return
 	}
 	h.Created(r.Context(), id, m.Owner, "user", 0)
@@ -99,7 +100,7 @@ func (h *Hub) owned(w http.ResponseWriter, r *http.Request) *live {
 		http.Error(w, "not found", 404)
 		return nil
 	} else if err != nil {
-		http.Error(w, err.Error(), 500)
+		internalErr(w, err)
 		return nil
 	}
 	return l
@@ -120,7 +121,7 @@ func (h *Hub) share(w http.ResponseWriter, r *http.Request) {
 	b, _ := json.Marshal(l.meta)
 	l.mu.Unlock()
 	if _, err := h.st.Put(r.Context(), metaKey(l.id), b, ""); err != nil {
-		http.Error(w, err.Error(), 500)
+		internalErr(w, err)
 		return
 	}
 	l.recheck() // geänderte Freigabe gilt sofort auch für offene Verbindungen (F4)
@@ -191,4 +192,10 @@ func (h *Hub) ws(w http.ResponseWriter, r *http.Request) {
 			l.lockRect(c, m.Rc)
 		}
 	}
+}
+
+// internalErr: S-21, interne Fehlertexte nur ins Log, nicht an den Client.
+func internalErr(w http.ResponseWriter, err error) {
+	log.Printf("doc: %v", err)
+	http.Error(w, "internal error", http.StatusInternalServerError)
 }

@@ -28,7 +28,7 @@ func NewFS(root string) (*FS, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(root, 0o755); err != nil {
+	if err := os.MkdirAll(root, 0o700); err != nil {
 		return nil, err
 	}
 	return &FS{root: root}, nil
@@ -154,7 +154,7 @@ func (s *FS) commit(tmp, dst string) (string, error) {
 }
 
 func (s *FS) tmpFile(dst string) (*os.File, error) {
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 		return nil, sanitize(err)
 	}
 	f, err := os.CreateTemp(filepath.Dir(dst), ".w*"+tmpSuffix)

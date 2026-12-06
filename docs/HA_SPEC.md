@@ -219,3 +219,7 @@ Aufbau: Replikation per zfs send/recv, Takeover auf .44, danach Tests mit Benutz
 - idmap und smb/server muessen neu gestartet werden.
 - Die Uhr des Standby muss stimmen (Test: .44 stand auf Maerz 2026).
 - Testumgebung wurde zurueckgebaut (.44 SID/smbpasswd wiederhergestellt, Test-Datasets entfernt).
+
+## Sicherheit: failover/osaccounts.json
+
+Die Datei `failover/osaccounts.json` enthaelt je verwaltetem SMB-Konto den NT-Hash (illumos: Zeile aus `/var/smb/smbpasswd`) und unter Windows die lokalen Konten-/Gruppen-SIDs. Ein NT-Hash ist pass-the-hash-faehig. Die Datei ist deshalb wie ein Satz Passwort-Hashes zu behandeln: Backups und Replikationsziele verschluesseln, den Zugriff auf den S3-Bucket wie auf `users.json` beschraenken (Audit 0.72.0, F-25).

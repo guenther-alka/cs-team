@@ -754,7 +754,7 @@
  "Ordner \"{0}\" mit allen Dateien darin in den Papierkorb verschieben?": "Spostare la cartella «{0}» con tutti i file nel cestino?",
  "\"{0}\" in den Papierkorb verschieben? (Wiederherstellung {1} Tage lang möglich)": "Spostare «{0}» nel cestino? (ripristinabile per {1} giorni)",
  "davon {0} im Papierkorb": "di cui {0} nel cestino",
- "Papierkorb: Tage bis zum endgültigen Löschen (0 = kein Papierkorb)": "Cestino: giorni fino all'eliminazione definitiva (0 = nessun cestino)",
+ "Papierkorb (für cs-team, nicht SMB): Tage bis zum endgültigen Löschen (0 = kein Papierkorb)": "Cestino (per cs-team, non SMB): giorni fino all'eliminazione definitiva (0 = nessun cestino)",
  "Papierkorb: Zahl der Tage (0 = kein Papierkorb).": "Cestino: numero di giorni (0 = nessun cestino).",
  "Belegt": "Occupato",
  "Kontingent": "Quota",
@@ -1310,5 +1310,12 @@
  "Vorschau: beantwortet bisher nur die Protokollaushandlung (Negotiate), noch kein Dateizugriff. Weitere Schritte (Anmeldung, Freigaben, Rechte) folgen.": "Anteprima: per ora risponde solo alla negoziazione del protocollo, nessun accesso ai file ancora. Seguiranno altri passaggi (accesso, condivisioni, permessi).",
  "Betriebssystem-eigener SMB-Dienst ({0})": "Servizio SMB nativo del sistema operativo ({0})",
  "läuft": "in esecuzione",
- "Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).": "L'attivazione/disattivazione (CS_SMB_INTERNAL) fa parte dei parametri di avvio del servizio ed è impostata nel menu napp-it Sistema > Servizi > cs-team, non qui. Mai insieme a CS_OSACCOUNTS (entrambi usano la porta 445)."
+ "Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).": "L'attivazione/disattivazione (CS_SMB_INTERNAL) fa parte dei parametri di avvio del servizio ed è impostata nel menu napp-it Sistema > Servizi > cs-team, non qui. Mai insieme a CS_OSACCOUNTS (entrambi usano la porta 445).",
+ "Pfad fehlt": "Percorso mancante",
+ "Pfad ist kein Ordner": "Il percorso non è una cartella",
+ "Pfad nicht lesbar": "Percorso non leggibile",
+ "Pfad nicht beschreibbar": "Percorso non scrivibile",
+ "ACL-Ordner nicht beschreibbar": "Cartella ACL non scrivibile",
+ "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "Dopo lo spostamento di un pool, controllare punto di mount, proprietario e permessi.",
+ "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "SMB del sistema operativo: cs-team crea e aggiorna account di sistema per i membri dei gruppi esportati; la password viene impostata da cs-team dopo l'accesso a cs-team (anche al cambio password e con la password iniziale). Gli account che escono dall'esportazione vengono bloccati, mai eliminati."
 }

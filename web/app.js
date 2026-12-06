@@ -3960,9 +3960,11 @@ function smbPanel(o,s){
     const zhd=p=>p+'<br><small style="font-weight:normal" title="'+esc(ztip)+'">('+(zrec[p]?t('empfohlen')+': '+zrec[p]:t('nur bei nfsv4-ACLs'))+')</small>';
     const zsel=(x,p)=>{const z=x.zfs;if(!z)return '';const v=z[p];if(v=='-'||!zv[p]||p=='acltype'&&z.acltypeFixed)return esc(v);const l=zv[p].includes(v)?zv[p]:[v].concat(zv[p]);
       return '<select class="smbzfs" data-ds="'+esc(z.dataset)+'" data-p="'+p+'"'+(zrec[p]&&v!=zrec[p]?' style="background:#fff3a0"':'')+'>'+l.map(k=>'<option'+(k==v?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>';};
+    const wmsg={missing:t('Pfad fehlt'),notdir:t('Pfad ist kein Ordner'),unreadable:t('Pfad nicht lesbar'),notwritable:t('Pfad nicht beschreibbar'),aclnotwritable:t('ACL-Ordner nicht beschreibbar')};
+    const wtd=x=>(x.warn||[]).map(c=>'<div style="color:#b00020;font-size:.9em" title="'+esc(t('Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.'))+'">⚠ '+esc(wmsg[c]||c)+'</div>').join('');
     const td=h=>'<td style="padding-right:14px">'+h+'</td>';
     shr='<div class="panel"><b>'+t('Freigaben')+'</b><table style="border-collapse:collapse"><tr>'+[t('Name'),t('Pfad'),t('Modus'),zhd('acltype'),zhd('aclmode'),zhd('aclinherit'),t('ZFS-Snaps')].concat(s.macos&&s.timeMachine?[t('Time Machine')]:[],['']).map(h=>'<th align="left">'+h+'</th>').join('')+'</tr>'+
-    s.shares.map(x=>'<tr>'+td(esc(x.name))+td(esc(x.path))+td(x.fixed?esc(ml[x.mode]||x.mode):'<select class="smbshmode" data-n="'+esc(x.name)+'" data-p="'+esc(x.path)+'" data-new="'+(x.new?1:'')+'">'+Object.keys(ml).map(k=>'<option value="'+k+'"'+(k==x.mode?' selected':'')+'>'+esc(ml[k])+'</option>').join('')+'</select>')+
+    s.shares.map(x=>'<tr>'+td(esc(x.name))+td(esc(x.path)+wtd(x))+td('<select class="smbshmode" data-n="'+esc(x.name)+'" data-p="'+esc(x.path)+'" data-new="'+(x.new?1:'')+'">'+Object.keys(ml).filter(k=>!(x.fixed&&k=='guest')).map(k=>'<option value="'+k+'"'+(k==x.mode?' selected':'')+'>'+esc(ml[k])+'</option>').join('')+'</select>')+
       td(zsel(x,'acltype'))+td(zsel(x,'aclmode'))+td(zsel(x,'aclinherit'))+td(x.snapsOK&&!x.new?'<select class="smbsnaps" data-n="'+esc(x.name)+'"><option value="1"'+(x.snaps?' selected':'')+'>'+t('ja')+'</option><option value=""'+(x.snaps?'':' selected')+'>'+t('nein')+'</option></select>':'-')+(s.macos&&s.timeMachine?td(x.fixed||x.new||x.mode=='read'||x.mode=='off'?'-':'<select class="smbtmsel" data-n="'+esc(x.name)+'"><option value="1"'+(x.tm?' selected':'')+'>'+t('ja')+'</option><option value=""'+(x.tm?'':' selected')+'>'+t('nein')+'</option></select>'):'')+
       '<td>'+(x.fixed?'<span class="muted">'+t('cs-team-Freigabe')+'</span>':x.new?'<span class="muted">ZFS sharesmb</span>':'<button type="button" class="smbshdel" data-n="'+esc(x.name)+'">'+t('Löschen')+'</button>')+'</td></tr>').join('')+
     '</table><div class="row"><a href="#" id="smbshadd">++ '+t('hinzufügen')+'</a></div>'+
@@ -3981,7 +3983,7 @@ function smbPanel(o,s){
     '<div class="row">'+t('SMB-Betriebsart')+': <select id="smbmode">'+
       '<option value="osaccounts"'+sel('osaccounts')+'>'+t('cs-team-SMB deaktiviert (Betriebssystem-SMB mit cs-team-Konten)')+'</option>'+
       '<option value="internal"'+sel('internal')+'>'+t('cs-team-SMB aktiv (eigener Server)')+'</option>'+
-      '<option value=""'+sel('')+'>'+t('aus')+'</option></select></div>'+host+
+      '<option value=""'+sel('')+'>'+t('aus')+'</option></select></div>'+(s.mode=='osaccounts'?'<div class="muted row">'+t('Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.')+'</div>':'')+host+
     '<div class="muted row">'+t('Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.')+'</div>'+
     (s.restartNeeded?'<div class="row"><b>'+t('Neustart von cs-team nötig, damit die Betriebsart wirksam wird.')+'</b></div>':'')+st+
     cb('smbenc',s.encrypt,'SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)')+
@@ -4054,30 +4056,30 @@ S.set={
          '<div class="row"><input id="sf2" style="width:300px" placeholder="'+t('Absender')+' ('+t('leer = wie oben')+')" value="'+esc(al.from||'')+'"> <button id="stest2" type="button">'+t('Speichern + Testmail über Server 2')+'</button></div></details>')(c.alt||{})+'</div>'+
        '<div class="row"><button id="ssaveMail">'+t('Speichern')+'</button> <button id="stest">'+t('Speichern + Testmail an mich')+'</button></div>';
     P.basics=
-       '<div class="panel"><b>'+t('Videochat (externe Server)')+'</b> <small class="muted">'+t('Die Videochat-Server laufen außerhalb von cs-team. cs-team legt nur den Raum fest und lädt im Chat mit einem Link ein. Je Option einen Anbieter wählen oder abschalten.')+'</small>'+
-       [0,1,2].map(i=>vdRow(i,(c.video||[])[i]||{})).join('')+'</div>'+
-       rtcPanel(c.rtc||{})+
-       '<div class="panel"><b>'+t('Dateien')+'</b>'+
-       '<div class="row"><input id="sq" type="number" min="0" style="width:90px" value="'+(c.quotaMB||0)+'"> '+t('Kontingent je Benutzer und Gruppenordner (MB, 0 = unbegrenzt)')+'</div>'+
-       '<div class="row"><input id="strash" type="number" min="0" max="3650" style="width:90px" value="'+(c.trashDays??30)+'"> '+t('Papierkorb: Tage bis zum endgültigen Löschen (0 = kein Papierkorb)')+'</div>'+
-       '<div class="row"><input id="spubmax" type="number" min="0" max="3650" style="width:90px" value="'+(c.pubMaxDays||0)+'"> '+t('Maximale Gültigkeit öffentlicher Links (Tage, 0 = unbegrenzt erlaubt)')+'</div>'+
-       '<div class="row"><button id="susage" type="button">'+t('Belegung anzeigen')+'</button></div><div id="usagebox"></div></div>'+
-       '<div class="panel"><b>'+t('Datenschutz und Aufbewahrung')+'</b>'+
-       '<div class="row"><input id="sclosed" type="number" min="0" max="36500" style="width:90px" value="'+(c.closedDays||0)+'"> '+t('Abgeschlossene Aufgaben: Tage bis zum automatischen Löschen (0 = nie)')+'</div>'+
-       '<div class="row">'+t('Datenschutzhinweis (zusätzlicher Text)')+'<br><textarea id="spriv" rows="3" maxlength="2000" style="width:100%;box-sizing:border-box">'+esc(c.privacy||'')+'</textarea></div>'+
-       '<div class="muted">'+t('Wird an den Hinweis vor der ersten Nutzung von KI-Assistent und externem Videochat angehängt (z.B. Ansprechperson für Datenschutz).')+'</div></div>'+
        '<div class="panel"><b>'+t('Anmeldung an cs-team')+'</b>'+
        '<div class="row"><select id="slmode">'+[['regular','Normal (alle Benutzer)'],['admins','Nur Admins'],['usermenu','Nur Benutzermenü']].map(x=>'<option value="'+x[0]+'"'+((c.loginMode||'regular')==x[0]?' selected':'')+'>'+esc(t(x[1]))+'</option>').join('')+'</select></div>'+
        '<div class="muted">'+t('Nur Admins: nur globale Admins können sich anmelden (auch WebDAV/CalDAV), z.B. kurz für Wartung. Nur Benutzermenü: alle anderen sehen nur ihre Konto-Seite (Passwort, Zwei-Faktor, eigene Daten), z.B. für reinen SMB-Betrieb. SMB-Anmeldungen sind nicht betroffen, Admins nie.')+'</div></div>'+
-       '<div class="panel"><b>'+t('Zwei-Faktor-Anmeldung')+'</b>'+
-       '<div class="row"><label><input type="checkbox" id="senf2fa"'+(c.enforce2fa?' checked':'')+'> '+t('Zwei-Faktor für Admin-Konten verlangen')+'</label></div>'+
-       '<div class="muted">'+t('Admins mit lokalem Konto ohne Zwei-Faktor kommen nach der Anmeldung nur auf die Konto-Seite, bis sie ihn eingerichtet haben. Verzeichniskonten (LDAP/AD) sind ausgenommen.')+'</div></div>'+
        '<div class="panel"><b>'+t('Netzwerk')+'</b>'+
        '<div class="row"><input disabled style="width:380px" value="'+esc((c.napp||{}).dir||t('(Objektspeicher/S3 oder Arbeitsspeicher, kein Ordner)'))+'"> '+t('Speicherordner')+'</div>'+
        '<div class="row"><input disabled style="width:90px" value="'+esc((c.napp||{}).listen||'')+'"> '+t('Port')+'</div>'+
        '<div class="muted row">'+t('Speicherordner und Port werden im napp-it-Menü eingestellt (Startparameter von cs-team); hier nur zur Anzeige.')+'</div>'+
        '<div class="row"><input id="sb" style="width:380px" placeholder="https://team.example.org:9004" value="'+v('public')+'"> '+t('Öffentliche Adresse (z.B. DynDNS) für Links in Benachrichtigungen')+'</div>'+
        '<div class="row"><label><input type="checkbox" id="sv"'+(c.private?' checked':'')+'> '+t('Webhooks (externe Chat-Adressen) in privaten Netzen erlauben')+'</label></div></div>'+
+       '<div class="panel"><b>'+t('Zwei-Faktor-Anmeldung')+'</b>'+
+       '<div class="row"><label><input type="checkbox" id="senf2fa"'+(c.enforce2fa?' checked':'')+'> '+t('Zwei-Faktor für Admin-Konten verlangen')+'</label></div>'+
+       '<div class="muted">'+t('Admins mit lokalem Konto ohne Zwei-Faktor kommen nach der Anmeldung nur auf die Konto-Seite, bis sie ihn eingerichtet haben. Verzeichniskonten (LDAP/AD) sind ausgenommen.')+'</div></div>'+
+       '<div class="panel"><b>'+t('Videochat (externe Server)')+'</b> <small class="muted">'+t('Die Videochat-Server laufen außerhalb von cs-team. cs-team legt nur den Raum fest und lädt im Chat mit einem Link ein. Je Option einen Anbieter wählen oder abschalten.')+'</small>'+
+       [0,1,2].map(i=>vdRow(i,(c.video||[])[i]||{})).join('')+'</div>'+
+       rtcPanel(c.rtc||{})+
+       '<div class="panel"><b>'+t('Dateien')+'</b>'+
+       '<div class="row"><input id="sq" type="number" min="0" style="width:90px" value="'+(c.quotaMB||0)+'"> '+t('Kontingent je Benutzer und Gruppenordner (MB, 0 = unbegrenzt)')+'</div>'+
+       '<div class="row"><input id="strash" type="number" min="0" max="3650" style="width:90px" value="'+(c.trashDays??30)+'"> '+t('Papierkorb (für cs-team, nicht SMB): Tage bis zum endgültigen Löschen (0 = kein Papierkorb)')+'</div>'+
+       '<div class="row"><input id="spubmax" type="number" min="0" max="3650" style="width:90px" value="'+(c.pubMaxDays||0)+'"> '+t('Maximale Gültigkeit öffentlicher Links (Tage, 0 = unbegrenzt erlaubt)')+'</div>'+
+       '<div class="row"><button id="susage" type="button">'+t('Belegung anzeigen')+'</button></div><div id="usagebox"></div></div>'+
+       '<div class="panel"><b>'+t('Datenschutz und Aufbewahrung')+'</b>'+
+       '<div class="row"><input id="sclosed" type="number" min="0" max="36500" style="width:90px" value="'+(c.closedDays||0)+'"> '+t('Abgeschlossene Aufgaben: Tage bis zum automatischen Löschen (0 = nie)')+'</div>'+
+       '<div class="row">'+t('Datenschutzhinweis (zusätzlicher Text)')+'<br><textarea id="spriv" rows="3" maxlength="2000" style="width:100%;box-sizing:border-box">'+esc(c.privacy||'')+'</textarea></div>'+
+       '<div class="muted">'+t('Wird an den Hinweis vor der ersten Nutzung von KI-Assistent und externem Videochat angehängt (z.B. Ansprechperson für Datenschutz).')+'</div></div>'+
        '<div class="row"><button id="ssaveBasics">'+t('Speichern')+'</button></div>';
     P.accounts=idPanel(c.identity||{})+'<div class="row"><button id="ssaveAccounts">'+t('Speichern')+'</button></div>';
     P.ha=haPanel(this.ha||{});

@@ -754,7 +754,7 @@
  "Ordner \"{0}\" mit allen Dateien darin in den Papierkorb verschieben?": "フォルダー「{0}」とその中のすべてのファイルをごみ箱に移動しますか?",
  "\"{0}\" in den Papierkorb verschieben? (Wiederherstellung {1} Tage lang möglich)": "「{0}」をごみ箱に移動しますか?({1} 日間は復元できます)",
  "davon {0} im Papierkorb": "うち {0} がごみ箱",
- "Papierkorb: Tage bis zum endgültigen Löschen (0 = kein Papierkorb)": "ごみ箱: 完全に削除されるまでの日数(0 = ごみ箱なし)",
+ "Papierkorb (für cs-team, nicht SMB): Tage bis zum endgültigen Löschen (0 = kein Papierkorb)": "ゴミ箱（cs-team 用、SMB は対象外）：完全に削除されるまでの日数（0 = ゴミ箱なし）",
  "Papierkorb: Zahl der Tage (0 = kein Papierkorb).": "ごみ箱: 日数(0 = ごみ箱なし)。",
  "Belegt": "使用中",
  "Kontingent": "クォータ",
@@ -1310,5 +1310,12 @@
  "Vorschau: beantwortet bisher nur die Protokollaushandlung (Negotiate), noch kein Dateizugriff. Weitere Schritte (Anmeldung, Freigaben, Rechte) folgen.": "プレビュー：現時点ではプロトコルのネゴシエーション（Negotiate）にのみ応答し、まだファイルアクセスはできません。今後のステップ（サインイン、共有、権限）が続きます。",
  "Betriebssystem-eigener SMB-Dienst ({0})": "OS独自のSMBサービス（{0}）",
  "läuft": "稼働中",
- "Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).": "オン/オフの切り替え（CS_SMB_INTERNAL）はサービスの起動パラメータに属し、napp-itメニューの システム > サービス > cs-team で設定します。ここでは設定しません。CS_OSACCOUNTSと同時には使用しないでください（どちらもポート445を使用します）。"
+ "Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).": "オン/オフの切り替え（CS_SMB_INTERNAL）はサービスの起動パラメータに属し、napp-itメニューの システム > サービス > cs-team で設定します。ここでは設定しません。CS_OSACCOUNTSと同時には使用しないでください（どちらもポート445を使用します）。",
+ "Pfad fehlt": "パスが見つかりません",
+ "Pfad ist kein Ordner": "パスはフォルダではありません",
+ "Pfad nicht lesbar": "パスを読み取れません",
+ "Pfad nicht beschreibbar": "パスに書き込めません",
+ "ACL-Ordner nicht beschreibbar": "ACLフォルダに書き込めません",
+ "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "プールの移動後は、マウントポイント、所有者、権限を確認してください。",
+ "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "OS の SMB：cs-team はエクスポートされたグループのメンバーの OS アカウントを作成・更新し、パスワードは cs-team へのサインイン後に cs-team が設定します（パスワード変更時と初期パスワードでも同様）。エクスポートから外れたアカウントはロックされ、削除されません。"
 }

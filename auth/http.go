@@ -32,6 +32,11 @@ func fail_(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrBadName), errors.Is(err, ErrBadPass), errors.Is(err, ErrWeakPass), errors.Is(err, ErrLastAdm), errors.Is(err, ErrSysLocal), errors.Is(err, ErrBadArea), errors.Is(err, ErrBadFolder), errors.Is(err, ErrGroupUsed), errors.Is(err, ErrLastGroup), errors.Is(err, ErrNoGroups), errors.Is(err, ErrDefaultGroup), errors.Is(err, ErrDefaultUnit), errors.Is(err, ErrBadMail), errors.Is(err, ErrBadChat), errors.Is(err, ErrBadMode), errors.Is(err, ErrBadDays), errors.Is(err, ErrBadMember), errors.Is(err, ErrMemberLoop), errors.Is(err, ErrNameUsed), errors.Is(err, ErrOIDCAdmin), errors.Is(err, ErrNotEligible), errors.Is(err, ErrSysGroup), errors.Is(err, ErrBadComment), errors.Is(err, ErrBadShort), errors.Is(err, ErrNoExport):
 		code = http.StatusBadRequest
 	}
+	if code == http.StatusInternalServerError { // S-21: keine internen Texte (Pfade, Speicherfehler) an den Client
+		log.Printf("auth: %v", err)
+		http.Error(w, "internal error", code)
+		return
+	}
 	http.Error(w, err.Error(), code)
 }
 

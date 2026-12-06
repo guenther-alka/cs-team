@@ -754,7 +754,7 @@
  "Ordner \"{0}\" mit allen Dateien darin in den Papierkorb verschieben?": "将文件夹“{0}”及其中所有文件移到回收站？",
  "\"{0}\" in den Papierkorb verschieben? (Wiederherstellung {1} Tage lang möglich)": "将“{0}”移到回收站？（{1} 天内可还原）",
  "davon {0} im Papierkorb": "其中 {0} 在回收站",
- "Papierkorb: Tage bis zum endgültigen Löschen (0 = kein Papierkorb)": "回收站：永久删除前的天数（0 = 无回收站）",
+ "Papierkorb (für cs-team, nicht SMB): Tage bis zum endgültigen Löschen (0 = kein Papierkorb)": "回收站（用于 cs-team，不含 SMB）：永久删除前的天数（0 = 无回收站）",
  "Papierkorb: Zahl der Tage (0 = kein Papierkorb).": "回收站：天数（0 = 无回收站）。",
  "Belegt": "已用",
  "Kontingent": "配额",
@@ -1310,5 +1310,12 @@
  "Vorschau: beantwortet bisher nur die Protokollaushandlung (Negotiate), noch kein Dateizugriff. Weitere Schritte (Anmeldung, Freigaben, Rechte) folgen.": "预览版：目前仅响应协议协商（Negotiate），尚无文件访问功能。后续步骤（登录、共享、权限）将陆续推出。",
  "Betriebssystem-eigener SMB-Dienst ({0})": "操作系统自带的 SMB 服务（{0}）",
  "läuft": "正在运行",
- "Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).": "启用/禁用（CS_SMB_INTERNAL）属于服务的启动参数，在 napp-it 菜单 系统 > 服务 > cs-team 中设置，而不是在此处。切勿与 CS_OSACCOUNTS 同时使用（两者都占用 445 端口）。"
+ "Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).": "启用/禁用（CS_SMB_INTERNAL）属于服务的启动参数，在 napp-it 菜单 系统 > 服务 > cs-team 中设置，而不是在此处。切勿与 CS_OSACCOUNTS 同时使用（两者都占用 445 端口）。",
+ "Pfad fehlt": "路径不存在",
+ "Pfad ist kein Ordner": "路径不是文件夹",
+ "Pfad nicht lesbar": "路径不可读",
+ "Pfad nicht beschreibbar": "路径不可写",
+ "ACL-Ordner nicht beschreibbar": "ACL 文件夹不可写",
+ "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "移动存储池后，请检查挂载点、所有者和权限。",
+ "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "操作系统 SMB：cs-team 为已导出组的成员创建并更新操作系统账户；密码由 cs-team 在用户登录 cs-team 后设置（修改密码和初始密码时同样如此）。从导出中移除的账户会被锁定，绝不删除。"
 }

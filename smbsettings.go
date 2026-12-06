@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"cs-team/auth"
 	"cs-team/mdns"
@@ -51,6 +52,7 @@ type smbSettings struct {
 	MacModel    string                  `json:"macModel,omitempty"`    // Finder-Symbol: "" = Xserve, Macmini, MacPro, iMac, none
 	Shares      []smbShare              `json:"shares,omitempty"`      // weitere Freigaben (0.79.0), die cs-team-Freigabe steht nicht darin
 	Snaps       bool                    `json:"snaps,omitempty"`       // .zfs in der cs-team-Freigabe anzeigen
+	PrimaryMode string                  `json:"primaryMode,omitempty"` // Modus der cs-team-Freigabe (0.82.1): "" = files, read, root, off (nie guest)
 	Host        map[string]smbHostSaved `json:"host,omitempty"`
 }
 
@@ -157,6 +159,9 @@ type smbCtl struct {
 	mdnsErr   string
 	mdnsPort  int                       // UDP-Port (Tests), 0 = 5353
 	acls      map[string]smb.AclBackend // ACL-Dateien weiterer Freigaben (Name|Pfad)
+	checks    map[string][]string       // Startpruefungen je Freigabe (0.82.0): Warncodes, siehe smbchecks.go
+	checkedAt time.Time
+	checking  bool
 }
 
 var smbC *smbCtl
@@ -239,6 +244,11 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 	k.pushShares()
 	k.syncWSD(c)
 	k.syncMDNS(c)
+	if k.srv == nil {
+		k.checks = nil
+	} else {
+		k.startChecks(c)
+	}
 	if persist && !k.standby {
 		return saveSMBSettings(ctx, k.st, c)
 	}
@@ -268,6 +278,7 @@ func (k *smbCtl) pushShares() {
 	}
 	k.srv.SetShares(l)
 	k.srv.SetPrimarySnaps(k.cfg.Snaps)
+	k.srv.SetPrimaryMode(k.cfg.PrimaryMode)
 	k.srv.SetMac(k.cfg.MacOS, macModelOf(k.cfg), k.cfg.MacOS && k.cfg.TimeMachine)
 }
 
@@ -292,6 +303,16 @@ func (k *smbCtl) shareAction(ctx context.Context, action string, in smbShare) er
 		}
 		c.Shares = append(append([]smbShare{}, c.Shares...), in)
 	case "mode": // Modus nachtraeglich aendern (0.79.0); die ACL-Datei bleibt fuer ein spaeteres Zurueckschalten
+		if pn, _ := primaryShare(); strings.EqualFold(in.Name, pn) { // cs-team-Freigabe (0.82.1): alle Modi ausser guest
+			if !smb.ValidPrimaryMode(in.Mode) {
+				return errors.New("the cs-team share cannot be a guest share (mode files, read, root or off)")
+			}
+			c.PrimaryMode = in.Mode
+			if in.Mode == smb.ShareFiles {
+				c.PrimaryMode = ""
+			}
+			break
+		}
 		if !smb.ValidShareMode(in.Mode) {
 			return errors.New("invalid share mode")
 		}
@@ -362,6 +383,7 @@ func (k *smbCtl) shareAction(ctx context.Context, action string, in smbShare) er
 	}
 	k.cfg = c
 	k.pushShares()
+	k.checkedAt = time.Time{} // Startpruefungen beim naechsten Statusabruf neu (Modus/Pfad geaendert)
 	return saveSMBSettings(ctx, k.st, c)
 }
 
@@ -466,6 +488,7 @@ func (k *smbCtl) status() map[string]any {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	c := k.cfg
+	k.refreshChecks(c)
 	wg := c.Workgroup
 	if wg == "" {
 		wg = "CS-TEAM"
@@ -481,10 +504,14 @@ func (k *smbCtl) status() map[string]any {
 	m["netbios"], _ = smb.Names()
 	pn, pr := primaryShare()
 	zl := zfsFilesystems()
-	sl := []map[string]any{{"name": pn, "path": pr, "mode": smb.ShareFiles, "fixed": true, "zfs": zfsInfo(zfsOf(zl, pr)), "snaps": c.Snaps, "snapsOK": zfsRoot(zl, pr)}}
+	pm := smb.ShareFiles
+	if smb.ValidPrimaryMode(c.PrimaryMode) {
+		pm = c.PrimaryMode
+	}
+	sl := []map[string]any{{"name": pn, "path": pr, "mode": pm, "fixed": true, "zfs": zfsInfo(zfsOf(zl, pr)), "snaps": c.Snaps, "snapsOK": zfsRoot(zl, pr), "warn": k.checks[pn]}}
 	used := map[string]bool{strings.ToLower(pn): true, pr: true}
 	for _, x := range c.Shares {
-		sl = append(sl, map[string]any{"name": x.Name, "path": x.Path, "mode": x.Mode, "zfs": zfsInfo(zfsOf(zl, x.Path)), "snaps": x.Snaps, "tm": x.TM, "snapsOK": zfsRoot(zl, x.Path)})
+		sl = append(sl, map[string]any{"name": x.Name, "path": x.Path, "mode": x.Mode, "zfs": zfsInfo(zfsOf(zl, x.Path)), "snaps": x.Snaps, "tm": x.TM, "snapsOK": zfsRoot(zl, x.Path), "warn": k.checks[x.Name]})
 		used[strings.ToLower(x.Name)], used[x.Path] = true, true
 	}
 	// ZFS-Dateisysteme mit sharesmb=on, die noch keine Freigabe sind: Modus off, Modus waehlen legt sie an

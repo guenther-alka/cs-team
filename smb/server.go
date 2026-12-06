@@ -82,6 +82,7 @@ type Server struct {
 	extra        []*Share
 	primary      *Share
 	primarySnaps bool
+	primaryMode  string // Modus der cs-team-Freigabe (0.82.1): "" = files; nie guest
 	macOn        bool   // macOS-Unterstuetzung: AAPL-Antwort (aapl.go)
 	macModel     string // Modell fuer den Finder
 	macTM        bool   // Time Machine: FULL_SYNC an Freigaben mit TM

@@ -754,7 +754,7 @@
  "Ordner \"{0}\" mit allen Dateien darin in den Papierkorb verschieben?": "Переместить папку «{0}» со всеми файлами в корзину?",
  "\"{0}\" in den Papierkorb verschieben? (Wiederherstellung {1} Tage lang möglich)": "Переместить «{0}» в корзину? (восстановление возможно {1} дн.)",
  "davon {0} im Papierkorb": "из них в корзине: {0}",
- "Papierkorb: Tage bis zum endgültigen Löschen (0 = kein Papierkorb)": "Корзина: дней до окончательного удаления (0 = без корзины)",
+ "Papierkorb (für cs-team, nicht SMB): Tage bis zum endgültigen Löschen (0 = kein Papierkorb)": "Корзина (для cs-team, не SMB): дней до окончательного удаления (0 = без корзины)",
  "Papierkorb: Zahl der Tage (0 = kein Papierkorb).": "Корзина: число дней (0 = без корзины).",
  "Belegt": "Занято",
  "Kontingent": "Квота",
@@ -1310,5 +1310,12 @@
  "Vorschau: beantwortet bisher nur die Protokollaushandlung (Negotiate), noch kein Dateizugriff. Weitere Schritte (Anmeldung, Freigaben, Rechte) folgen.": "Предварительная версия: пока отвечает только на согласование протокола, доступа к файлам ещё нет. Следующие шаги (вход, общие ресурсы, права) последуют позже.",
  "Betriebssystem-eigener SMB-Dienst ({0})": "Собственная SMB-служба ОС ({0})",
  "läuft": "работает",
- "Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).": "Включение/выключение (CS_SMB_INTERNAL) относится к параметрам запуска службы и настраивается в меню napp-it Система > Службы > cs-team, не здесь. Никогда одновременно с CS_OSACCOUNTS (оба используют порт 445)."
+ "Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).": "Включение/выключение (CS_SMB_INTERNAL) относится к параметрам запуска службы и настраивается в меню napp-it Система > Службы > cs-team, не здесь. Никогда одновременно с CS_OSACCOUNTS (оба используют порт 445).",
+ "Pfad fehlt": "Путь отсутствует",
+ "Pfad ist kein Ordner": "Путь не является папкой",
+ "Pfad nicht lesbar": "Путь недоступен для чтения",
+ "Pfad nicht beschreibbar": "Путь недоступен для записи",
+ "ACL-Ordner nicht beschreibbar": "Папка ACL недоступна для записи",
+ "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "После переноса пула проверьте точку монтирования, владельца и права.",
+ "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "SMB операционной системы: cs-team создаёт и обновляет учётные записи ОС для участников экспортируемых групп; пароль задаёт cs-team после входа в cs-team (также при смене пароля и начальном пароле). Учётные записи, исключённые из экспорта, блокируются, но не удаляются."
 }

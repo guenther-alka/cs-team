@@ -70,6 +70,21 @@ func (s *Server) SetPrimarySnaps(b bool) {
 	s.shmu.Unlock()
 }
 
+// ValidPrimaryMode: Modus der cs-team-Freigabe (0.82.1): alle ausser guest (das Konto guest bekommt nur weitere Freigaben)
+func ValidPrimaryMode(m string) bool {
+	return m == ShareFiles || m == ShareRead || m == ShareRoot || m == ShareOff
+}
+
+// SetPrimaryMode: Modus der cs-team-Freigabe setzen ("" oder ungueltig/guest = files, wie bisher)
+func (s *Server) SetPrimaryMode(m string) {
+	if !ValidPrimaryMode(m) {
+		m = ShareFiles
+	}
+	s.shmu.Lock()
+	s.primaryMode = m
+	s.shmu.Unlock()
+}
+
 // isZFSDir: erster Pfadteil ".zfs"?
 // isHiddenRoot: Verwaltungsordner des illumos-Kernel-SMB an der Dataset-Wurzel ($EXTEND, .$EXTEND: Quota-Datei) -
 // fuer Clients unsichtbar und nicht erreichbar (wie beim Kernel-SMB selbst).
@@ -137,8 +152,12 @@ func shareDirNames(sh *Share, p string) ([]string, error) {
 func (s *Server) shareList() []*Share {
 	s.shmu.Lock()
 	defer s.shmu.Unlock()
-	if s.primary == nil || s.primary.Root != s.ShareRoot || s.primary.Name != s.ShareName || s.primary.Acl != s.Acl {
-		s.primary = &Share{Name: s.ShareName, Root: s.ShareRoot, Mode: ShareFiles, Acl: s.Acl}
+	mode := ShareFiles                   // Modus der cs-team-Freigabe (0.82.1); bei einem Wechsel ein neues Share-Objekt, damit bestehende
+	if ValidPrimaryMode(s.primaryMode) { // Verbindungen ihren Baum behalten (wie bei den weiteren Freigaben, keine Rechteausweitung)
+		mode = s.primaryMode
+	}
+	if s.primary == nil || s.primary.Root != s.ShareRoot || s.primary.Name != s.ShareName || s.primary.Acl != s.Acl || s.primary.Mode != mode {
+		s.primary = &Share{Name: s.ShareName, Root: s.ShareRoot, Mode: mode, Acl: s.Acl}
 	}
 	s.primary.Snaps = s.primarySnaps
 	return append([]*Share{s.primary}, s.extra...)

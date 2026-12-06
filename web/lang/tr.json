@@ -754,7 +754,7 @@
  "Ordner \"{0}\" mit allen Dateien darin in den Papierkorb verschieben?": "\"{0}\" klasörü ve içindeki tüm dosyalar çöp kutusuna taşınsın mı?",
  "\"{0}\" in den Papierkorb verschieben? (Wiederherstellung {1} Tage lang möglich)": "\"{0}\" çöp kutusuna taşınsın mı? ({1} gün boyunca geri yüklenebilir)",
  "davon {0} im Papierkorb": "bunun {0} kadarı çöp kutusunda",
- "Papierkorb: Tage bis zum endgültigen Löschen (0 = kein Papierkorb)": "Çöp kutusu: kalıcı silmeye kadar gün (0 = çöp kutusu yok)",
+ "Papierkorb (für cs-team, nicht SMB): Tage bis zum endgültigen Löschen (0 = kein Papierkorb)": "Çöp kutusu (cs-team için, SMB için değil): kalıcı silmeye kadar gün (0 = çöp kutusu yok)",
  "Papierkorb: Zahl der Tage (0 = kein Papierkorb).": "Çöp kutusu: gün sayısı (0 = çöp kutusu yok).",
  "Belegt": "Kullanılan",
  "Kontingent": "Kota",
@@ -1310,5 +1310,12 @@
  "Vorschau: beantwortet bisher nur die Protokollaushandlung (Negotiate), noch kein Dateizugriff. Weitere Schritte (Anmeldung, Freigaben, Rechte) folgen.": "Önizleme: şimdilik yalnızca protokol müzakeresine (Negotiate) yanıt veriyor, henüz dosya erişimi yok. Sonraki adımlar (oturum açma, paylaşımlar, izinler) gelecek.",
  "Betriebssystem-eigener SMB-Dienst ({0})": "İşletim sisteminin kendi SMB hizmeti ({0})",
  "läuft": "çalışıyor",
- "Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).": "Açma/kapatma (CS_SMB_INTERNAL) hizmetin başlangıç parametrelerine aittir ve napp-it menüsünde Sistem > Hizmetler > cs-team altında ayarlanır, burada değil. CS_OSACCOUNTS ile asla aynı anda kullanılmaz (ikisi de 445 portunu kullanır)."
+ "Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).": "Açma/kapatma (CS_SMB_INTERNAL) hizmetin başlangıç parametrelerine aittir ve napp-it menüsünde Sistem > Hizmetler > cs-team altında ayarlanır, burada değil. CS_OSACCOUNTS ile asla aynı anda kullanılmaz (ikisi de 445 portunu kullanır).",
+ "Pfad fehlt": "Yol yok",
+ "Pfad ist kein Ordner": "Yol bir klasör değil",
+ "Pfad nicht lesbar": "Yol okunamıyor",
+ "Pfad nicht beschreibbar": "Yola yazılamıyor",
+ "ACL-Ordner nicht beschreibbar": "ACL klasörüne yazılamıyor",
+ "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "Havuz taşındıktan sonra bağlama noktasını, sahibi ve izinleri kontrol edin.",
+ "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "İşletim sistemi SMB: cs-team, dışa aktarılan grupların üyeleri için işletim sistemi hesapları oluşturur ve günceller; parolayı cs-team'e giriş yapıldıktan sonra cs-team ayarlar (parola değişikliğinde ve ilk parolada da). Dışa aktarımdan çıkan hesaplar kilitlenir, asla silinmez."
 }

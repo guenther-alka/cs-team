@@ -58,3 +58,39 @@ func TestShareModes(t *testing.T) {
 		t.Fatal("guest-Freigabe mit ACL")
 	}
 }
+
+// TestPrimaryMode (0.82.1): Modus der cs-team-Freigabe; guest ist dort nicht moeglich, ein Wechsel erzeugt ein neues
+// Share-Objekt (bestehende Verbindungen behalten ihren Baum, keine Rechteausweitung).
+func TestPrimaryMode(t *testing.T) {
+	srv := NewServer()
+	srv.ShareName, srv.ShareRoot = "share", t.TempDir()
+	srv.IsAdmin = func(n string) bool { return n == "root" }
+	first := srv.lookupShare("share")
+	if first.Mode != ShareFiles {
+		t.Fatalf("default %q", first.Mode)
+	}
+	srv.SetPrimaryMode(ShareGuest) // nicht erlaubt: bleibt files, gleiches Objekt
+	if g := srv.lookupShare("share"); g.Mode != ShareFiles || g != first {
+		t.Fatalf("guest accepted: %+v", g)
+	}
+	for _, c := range []struct {
+		mode               string
+		anna, root, guestU bool
+	}{{ShareRoot, false, true, false}, {ShareRead, true, true, false}, {ShareOff, false, false, false}, {"", true, true, false}} {
+		srv.SetPrimaryMode(c.mode)
+		sh := srv.lookupShare("share")
+		want := c.mode
+		if want == "" {
+			want = ShareFiles
+		}
+		if sh.Mode != want {
+			t.Fatalf("%q: mode %q", c.mode, sh.Mode)
+		}
+		if srv.shareAllowed(sh, "anna") != c.anna || srv.shareAllowed(sh, "root") != c.root || srv.shareAllowed(sh, "guest") != c.guestU {
+			t.Errorf("%q: access wrong", c.mode)
+		}
+	}
+	if first.Mode != ShareFiles {
+		t.Fatal("old share object changed in place")
+	}
+}

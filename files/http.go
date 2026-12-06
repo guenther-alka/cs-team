@@ -32,7 +32,15 @@ func status(err error) int {
 	return http.StatusInternalServerError
 }
 
-func fail(w http.ResponseWriter, err error) { http.Error(w, err.Error(), status(err)) }
+func fail(w http.ResponseWriter, err error) {
+	code := status(err)
+	if code == http.StatusInternalServerError { // S-21: keine internen Texte an den Client
+		log.Printf("files: %v", err)
+		http.Error(w, "internal error", code)
+		return
+	}
+	http.Error(w, err.Error(), code)
+}
 
 type row struct {
 	Name  string   `json:"name"`

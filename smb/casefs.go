@@ -16,6 +16,9 @@ import (
 // Kleinbuchstaben anlegen und in Grossbuchstaben abfragen. Schlaegt das Anlegen fehl (schreibgeschuetzt),
 // gilt "ja" - die strengere Annahme fuer die ACL-Schluessel (eine Schreibweise darf einen Deny nie umgehen).
 func caseInsensitiveFS(root string) bool {
+	if ins, ok := zfsCaseInsensitive(root); ok { // 0.82.6: ZFS-Eigenschaft statt Probe (auch bei gesperrtem/nicht eingehaengtem Dataset)
+		return ins
+	}
 	var r [6]byte
 	rand.Read(r[:])
 	name := ".cs-case-probe-" + hex.EncodeToString(r[:]) // hex: nur Ziffern und a-f
@@ -29,4 +32,26 @@ func caseInsensitiveFS(root string) bool {
 	defer os.Remove(p)
 	_, err = os.Stat(filepath.Join(root, strings.ToUpper(name)))
 	return err == nil
+}
+
+// zfsCaseInsensitive (0.82.6): casesensitivity des Datasets, das root enthaelt. ok=false, wenn root nicht auf ZFS liegt
+// oder zfs fehlt (dann gilt die Probe). insensitive: ja; sensitive und mixed: nein (wie oben). Der Wert gilt
+// auch, wenn das Dataset noch gesperrt (verschluesselt, nicht eingehaengt) ist: die Eigenschaft ist lesbar, die
+// Probe wuerde dann den leeren Ordner im uebergeordneten Dataset messen.
+func zfsCaseInsensitive(root string) (insensitive, ok bool) {
+	ds := datasetOf(root)
+	if ds == "" {
+		return false, false
+	}
+	out, err := quotaRun("get", "-H", "-o", "value", "casesensitivity", ds)
+	if err != nil {
+		return false, false
+	}
+	switch strings.TrimSpace(out) {
+	case "insensitive":
+		return true, true
+	case "sensitive", "mixed":
+		return false, true
+	}
+	return false, false
 }

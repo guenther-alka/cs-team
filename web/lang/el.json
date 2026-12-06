@@ -754,7 +754,7 @@
  "Ordner \"{0}\" mit allen Dateien darin in den Papierkorb verschieben?": "Μετακίνηση του φακέλου \"{0}\" και όλων των αρχείων του στον κάδο απορριμμάτων;",
  "\"{0}\" in den Papierkorb verschieben? (Wiederherstellung {1} Tage lang möglich)": "Μετακίνηση του \"{0}\" στον κάδο απορριμμάτων; (δυνατότητα επαναφοράς για {1} ημέρες)",
  "davon {0} im Papierkorb": "εκ των οποίων {0} στον κάδο απορριμμάτων",
- "Papierkorb: Tage bis zum endgültigen Löschen (0 = kein Papierkorb)": "Κάδος απορριμμάτων: ημέρες έως την οριστική διαγραφή (0 = χωρίς κάδο)",
+ "Papierkorb (für cs-team, nicht SMB): Tage bis zum endgültigen Löschen (0 = kein Papierkorb)": "Κάδος απορριμμάτων (για το cs-team, όχι SMB): ημέρες έως τη μόνιμη διαγραφή (0 = χωρίς κάδο)",
  "Papierkorb: Zahl der Tage (0 = kein Papierkorb).": "Κάδος απορριμμάτων: αριθμός ημερών (0 = χωρίς κάδο).",
  "Belegt": "Σε χρήση",
  "Kontingent": "Ποσόστωση",
@@ -1310,5 +1310,12 @@
  "Vorschau: beantwortet bisher nur die Protokollaushandlung (Negotiate), noch kein Dateizugriff. Weitere Schritte (Anmeldung, Freigaben, Rechte) folgen.": "Προεπισκόπηση: προς το παρόν απαντά μόνο στη διαπραγμάτευση πρωτοκόλλου, χωρίς πρόσβαση σε αρχεία ακόμη. Θα ακολουθήσουν περαιτέρω βήματα (σύνδεση, κοινόχρηστοι πόροι, δικαιώματα).",
  "Betriebssystem-eigener SMB-Dienst ({0})": "Η δική του υπηρεσία SMB του λειτουργικού συστήματος ({0})",
  "läuft": "εκτελείται",
- "Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).": "Η ενεργοποίηση/απενεργοποίηση (CS_SMB_INTERNAL) ανήκει στις παραμέτρους εκκίνησης της υπηρεσίας και ρυθμίζεται στο μενού napp-it Σύστημα > Υπηρεσίες > cs-team, όχι εδώ. Ποτέ μαζί με το CS_OSACCOUNTS (και τα δύο χρησιμοποιούν τη θύρα 445)."
+ "Ein-/Ausschalten (CS_SMB_INTERNAL) gehört zu den Startparametern des Dienstes und wird im napp-it-Menü System > Services > cs-team gesetzt, nicht hier. Nie gleichzeitig mit CS_OSACCOUNTS (beide belegen Port 445).": "Η ενεργοποίηση/απενεργοποίηση (CS_SMB_INTERNAL) ανήκει στις παραμέτρους εκκίνησης της υπηρεσίας και ρυθμίζεται στο μενού napp-it Σύστημα > Υπηρεσίες > cs-team, όχι εδώ. Ποτέ μαζί με το CS_OSACCOUNTS (και τα δύο χρησιμοποιούν τη θύρα 445).",
+ "Pfad fehlt": "Η διαδρομή λείπει",
+ "Pfad ist kein Ordner": "Η διαδρομή δεν είναι φάκελος",
+ "Pfad nicht lesbar": "Η διαδρομή δεν είναι αναγνώσιμη",
+ "Pfad nicht beschreibbar": "Η διαδρομή δεν είναι εγγράψιμη",
+ "ACL-Ordner nicht beschreibbar": "Ο φάκελος ACL δεν είναι εγγράψιμος",
+ "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "Μετά από μετακίνηση pool ελέγξτε το σημείο προσάρτησης, τον ιδιοκτήτη και τα δικαιώματα.",
+ "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "SMB του λειτουργικού συστήματος: το cs-team δημιουργεί και ενημερώνει λογαριασμούς του λειτουργικού για τα μέλη των εξαγόμενων ομάδων· τον κωδικό τον ορίζει το cs-team μετά τη σύνδεση στο cs-team (και κατά την αλλαγή κωδικού και τον αρχικό κωδικό). Λογαριασμοί που βγαίνουν από την εξαγωγή κλειδώνονται, ποτέ δεν διαγράφονται."
 }
