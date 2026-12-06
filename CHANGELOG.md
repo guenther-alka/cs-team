@@ -1,6 +1,6 @@
 cs-team changelog (newest first)
 
-2026-12-06  0.80.3 Durable Reconnect (DH2C): smb/durable.go (Parken beim Verbindungsabbruch, Uebernahme per FileId/CreateGuid, Ablauf), serverweite FileIds, closeAll parkt Durable-Dateien; macOS hat DH2C im Test nicht ausgeloest (nur Unit-Tests). UI: Empfehlung nfsv4/passthrough/passthrough in den Spaltenueberschriften acltype/aclmode/aclinherit, Abweichungen gelb; Sprachen.
+2026-12-06  0.80.3 Durable Reconnect (DH2C): smb/durable.go (Parken beim Verbindungsabbruch, Uebernahme per FileId/CreateGuid, Ablauf), serverweite FileIds, closeAll parkt Durable-Dateien; macOS hat DH2C im Test nicht ausgeloest: smbfs meldet bei Abbruch "Reconnect", verwirft aber sofort alle Schreibzugriffe (Fehler 57), TM-Mounts werden nicht neu verbunden (nur Unit-Tests). UI: Empfehlung nfsv4/passthrough/passthrough in den Spaltenueberschriften acltype/aclmode/aclinherit, Abweichungen gelb; Sprachen.
 
 2026-12-06  0.80.2 macOS Teil 2 + Time Machine: smb/aapl.go (AAPL-Create-Context, Lease RqLs + Durable Handle v2 DH2Q auf TM-Freigaben, Create-Context-Kette), Server.SetMac/MacState, Share.TM, Negotiate-Capability LEASING nur mit Time Machine; smbsettings.go: macos/timeMachine statt bonjour (Migration), tm je Freigabe (Aktion tm), _adisk nur fuer TM-Freigaben; UI: zwei Schalter + Spalte Time Machine, Sprachen. Tests: aapl_test.go, smbsettings_test.go.
 
