@@ -176,8 +176,8 @@ const (
 // macOS verlangt beim Einbinden eines Time-Machine-Ziels Durable-Handle-Unterstuetzung: es legt eine Probe-Datei
 // ".com.apple.timemachine.supported-..." mit DH2Q+RqLs an und prueft, ob DH2Q in der Antwort steht. Der Mac ist
 // der einzige Benutzer seiner Sicherungsfreigabe, daher wird der Lease ohne Bruch-Benachrichtigung gewaehrt.
-// Wiederverbinden (DH2C) wird noch nicht unterstuetzt (Datei-Handle ist nach Trennen weg).
-func tmFileCtxs(msg, body []byte) (ctxs []ctxOut, lease bool) {
+// Wiederverbinden (DH2C): durable.go.
+func tmFileCtxs(msg, body []byte, of *openFile) (ctxs []ctxOut, lease bool) {
 	if body[56]&0x10 != 0 { // Verzeichnis: kein Lease, kein Durable
 		return nil, false
 	}
@@ -208,13 +208,17 @@ func tmFileCtxs(msg, body []byte) (ctxs []ctxOut, lease bool) {
 		}
 		binary.LittleEndian.PutUint32(r[0:4], to)
 		ctxs = append(ctxs, ctxOut{"DH2Q", r})
+		if of != nil {
+			of.durable, of.durMs = true, to
+			copy(of.createGuid[:], dh[16:32])
+		}
 	}
 	return ctxs, lease
 }
 
 // macCreateReply: Contexts an die Create-Antwort haengen: AAPL (macOS-Unterstuetzung, falls der Mac fragt) und
 // Lease/Durable Handle an Dateien einer Time-Machine-Freigabe
-func (c *conn) macCreateReply(msg []byte, root string, sh *Share, body []byte) []byte {
+func (c *conn) macCreateReply(msg []byte, root string, sh *Share, body []byte, of *openFile) []byte {
 	on, model, tm := c.s.MacState()
 	if !on || len(body) != createRespFixed {
 		return body
@@ -229,7 +233,7 @@ func (c *conn) macCreateReply(msg []byte, root string, sh *Share, body []byte) [
 		}
 	}
 	if tm && sh != nil && sh.TM {
-		if x, lease := tmFileCtxs(msg, body); len(x) > 0 {
+		if x, lease := tmFileCtxs(msg, body, of); len(x) > 0 {
 			if trace {
 				log.Printf("smb trace: timemachine create contexts granted: %d (lease %v)", len(x), lease)
 			}

@@ -67,7 +67,7 @@ func TestTMFileCtxs(t *testing.T) {
 	binary.LittleEndian.PutUint32(msg[64+createCtxOffset:], uint32(len(msg)))
 	binary.LittleEndian.PutUint32(msg[64+createCtxOffset+4:], uint32(len(chain)))
 	msg = append(msg, chain...)
-	ctxs, lease := tmFileCtxs(msg, make([]byte, createRespFixed))
+	ctxs, lease := tmFileCtxs(msg, make([]byte, createRespFixed), nil)
 	if !lease || len(ctxs) != 2 || ctxs[0].name != "RqLs" || ctxs[1].name != "DH2Q" || len(ctxs[1].data) != 8 {
 		t.Fatalf("grant: %v %+v", lease, ctxs)
 	}
@@ -79,7 +79,7 @@ func TestTMFileCtxs(t *testing.T) {
 	}
 	dir := make([]byte, createRespFixed)
 	dir[56] = 0x10
-	if c, l := tmFileCtxs(msg, dir); len(c) != 0 || l {
+	if c, l := tmFileCtxs(msg, dir, nil); len(c) != 0 || l {
 		t.Fatal("directory got a lease")
 	}
 	body := withCreateCtxs(make([]byte, createRespFixed), ctxs)

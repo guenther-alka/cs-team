@@ -62,6 +62,12 @@ type openFile struct {
 	sess       *session // Sitzung, die das Handle geoeffnet hat (Zielordner-Pruefung beim Umbenennen)
 	sh         *Share   // Freigabe des Handles (shares.go): ACL-Backend nur bei Modus files
 
+	// Durable Handle v2 (durable.go): vom Client mit DH2Q angefordert und gewaehrt (nur Time-Machine-Freigaben)
+	id         [16]byte
+	durable    bool
+	createGuid [16]byte
+	durMs      uint32
+
 	isPipe bool       // \PIPE\lsarpc (2026-12-05, Schritt 4 - IPC$-Baum, siehe handleCreate/handleRead/handleWrite)
 	pipe   *pipeState // nil ausser bei isPipe (lsarpc.go)
 }
@@ -72,7 +78,6 @@ type conn struct {
 	mu            sync.Mutex
 	nextSessionID uint64
 	nextTreeID    uint32
-	nextFileCtr   uint64
 	sessions      map[uint64]*session
 	trees         map[uint32]*tree
 	files         map[[16]byte]*openFile
@@ -155,9 +160,8 @@ func newConn(s *Server) *conn {
 }
 
 func (c *conn) newFileID() [16]byte {
-	c.nextFileCtr++
 	var id [16]byte
-	binary.LittleEndian.PutUint64(id[8:], c.nextFileCtr) // Persistent-Teil (0:8) bleibt 0 - keine Durable Handles
+	binary.LittleEndian.PutUint64(id[8:], c.s.fileCtr.Add(1)) // Persistent-Teil (0:8) bleibt 0; serverweit eindeutig (Durable Reconnect, durable.go)
 	return id
 }
 
@@ -463,6 +467,9 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	if t.isIPC {
 		return c.createPipe(req.name, h)
 	}
+	if dc, ok := createCtx(msg, "DH2C"); ok { // Durable Reconnect (durable.go)
+		return c.reconnectDurable(msg, h, sess, t, dc)
+	}
 	p, ok := resolvePath(t.root, req.name)
 	if !ok {
 		return fail(cmdCreate, statusAccessDenied, h)
@@ -549,6 +556,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	}
 
 	id := c.newFileID()
+	of.id = id
 	c.mu.Lock()
 	c.files[id] = of
 	c.mu.Unlock()
@@ -572,7 +580,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 		if i := lastIndexByte(name, '\\'); i >= 0 {
 			name = name[i+1:]
 		}
-		return append(header(cmdCreate, statusSuccess, h.messageID, h.treeID, h.sessionID), c.macCreateReply(msg, t.root, t.sh, createBodyFI(name, nfi, action, id))...)
+		return append(header(cmdCreate, statusSuccess, h.messageID, h.treeID, h.sessionID), c.macCreateReply(msg, t.root, t.sh, createBodyFI(name, nfi, action, id), of)...)
 	}
 	return append(header(cmdCreate, statusSuccess, h.messageID, h.treeID, h.sessionID), createBody(of.isDir, size, id)...)
 }

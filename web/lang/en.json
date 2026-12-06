@@ -1,4 +1,6 @@
 {
+ "empfohlen": "recommended",
+ "Empfohlen für SMB mit ACLs: acltype=nfsv4, aclmode=passthrough, aclinherit=passthrough. Damit bleiben Windows- und macOS-ACLs erhalten und werden an neue Dateien vererbt. Abweichende Werte sind gelb markiert.": "Recommended for SMB with ACLs: acltype=nfsv4, aclmode=passthrough, aclinherit=passthrough. This keeps Windows and macOS ACLs intact and inherits them to new files. Deviating values are marked yellow.",
  "macOS-Unterstützung einschalten (Bonjour, Apple-Erweiterung)": "Enable macOS support (Bonjour, Apple extension)",
  "Zusätzlich Time Machine (Sicherungsziel für Macs)": "Also Time Machine (backup target for Macs)",
  "Time Machine": "Time Machine",

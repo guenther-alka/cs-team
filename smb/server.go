@@ -11,6 +11,7 @@ import (
 	"os"
 	"runtime/debug"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"cs-team/store"
@@ -70,6 +71,10 @@ type Server struct {
 	hub     *notifyHub
 	locks   *lockTable
 	shares  *shareTable // Freigabemodi (share.go)
+	liveMu  sync.Mutex
+	live    map[*conn]struct{} // laufende Verbindungen (Durable Reconnect uebernimmt Handles einer noch nicht erkannt toten Verbindung)
+	dur     durables           // geparkte Durable Handles (durable.go)
+	fileCtr atomic.Uint64      // serverweiter Zaehler fuer FileIds (newFileID), damit uebernommene Handles nicht kollidieren
 
 	// weitere Freigaben (shares.go, 0.79.0)
 	shmu         sync.Mutex
@@ -183,6 +188,7 @@ func (s *Server) Close() {
 	s.lmu.Lock()
 	defer s.lmu.Unlock()
 	s.closed = true
+	s.closeDurables()
 	if s.ln != nil {
 		s.ln.Close()
 	}
@@ -242,6 +248,7 @@ func (s *Server) handleConn(c net.Conn) {
 	}
 	cn := newConn(s)   // Zustand (Sitzungen/Baeume/offene Handles) lebt genau so lange wie die TCP-Verbindung
 	cn.ip = hostOf(ra) // Anmeldedrossel (limits.go)
+	s.liveAdd(cn)
 	// Sender in eigener Goroutine: das Schreiben einer 1-MB-Antwort ueberlappt mit dem Lesen und
 	// Bearbeiten der naechsten Anfrage (Windows hat dank Krediten mehrere Anfragen gleichzeitig
 	// unterwegs). Reihenfolge bleibt erhalten; Schreibfehler schliesst die Verbindung, der Leser
@@ -287,7 +294,7 @@ func (s *Server) handleConn(c net.Conn) {
 	// Anfrage kam verschluesselt, dann auch Negotiate/SessionSetup-Antworten verschluesseln
 	send := func(resp []byte, force bool) { sendRaw(cn.seal(resp, force)) }
 	cn.send = func(resp []byte) { send(resp, false) } // asynchrone Antworten (notify.go, lockwait.go)
-	defer func() { wg.Wait(); cn.closeAll(); close(done); <-wdone }()
+	defer func() { wg.Wait(); s.liveDel(cn); cn.closeAll(); close(done); <-wdone }()
 	for {
 		var lenBuf [4]byte
 		if cn.anyAuthed() { // H2: vor der Anmeldung kein Leerlauf (langsame Verbindungen binden sonst Ressourcen)
