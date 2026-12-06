@@ -69,7 +69,7 @@ func (a *Auth) Routes(mux *http.ServeMux) {
 		json.NewEncoder(w).Encode(map[string]any{"lang": u.Lang, "mail": u.Mail, "mail2": u.Mail2, "chat": u.Chat, "notifyOff": u.NotifyOff, "guest": u.Guest, "expires": u.Expires, "must": u.Must, "name": User(r.Context()), "admin": IsAdmin(r.Context()), "areas": ar, "groups": GroupsOf(User(r.Context())), "adminOf": AdminOf(r.Context()), "sys": u.Sys, "version": Version,
 			"realm": realm, "source": src, "idRealm": idc.DisplayRealm(), "idMode": idc.ModeName(), "allowLocal": idc.LocalOK(), "loginForm": LoginForm, "oidc": linkProv(u), "pw": pwState(u), "initExp": u.InitExp,
 			"ack": ackState(u), "ackAddr": ackAddrs(), "privacy": privacyNote(),
-			"twofa": u.TOTP != "", "need2fa": need2FA(u, isLocalKey(User(r.Context()), u))})
+			"twofa": u.TOTP != "", "lmode": meLoginMode(u), "need2fa": need2FA(u, isLocalKey(User(r.Context()), u))})
 	})))
 
 	// eigene Oberflächensprache speichern ("" = automatisch)

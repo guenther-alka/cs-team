@@ -1,4 +1,12 @@
 {
+ "Anmeldung an cs-team": "Anmeldung an cs-team",
+ "Normal (alle Benutzer)": "Normal (alle Benutzer)",
+ "Nur Admins": "Nur Admins",
+ "Nur Benutzermenü": "Nur Benutzermenü",
+ "Nur Admins: nur globale Admins können sich anmelden (auch WebDAV/CalDAV), z.B. kurz für Wartung. Nur Benutzermenü: alle anderen sehen nur ihre Konto-Seite (Passwort, Zwei-Faktor, eigene Daten), z.B. für reinen SMB-Betrieb. SMB-Anmeldungen sind nicht betroffen, Admins nie.": "Nur Admins: nur globale Admins können sich anmelden (auch WebDAV/CalDAV), z.B. kurz für Wartung. Nur Benutzermenü: alle anderen sehen nur ihre Konto-Seite (Passwort, Zwei-Faktor, eigene Daten), z.B. für reinen SMB-Betrieb. SMB-Anmeldungen sind nicht betroffen, Admins nie.",
+ "Alle Nicht-Admins können sich danach nicht mehr wie gewohnt in cs-team anmelden (SMB bleibt möglich). Speichern?": "Alle Nicht-Admins können sich danach nicht mehr wie gewohnt in cs-team anmelden (SMB bleibt möglich). Speichern?",
+ "Die Anmeldung an cs-team ist derzeit nur für Admins möglich.": "Die Anmeldung an cs-team ist derzeit nur für Admins möglich.",
+ "Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).": "Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).",
  "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):": "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):",
  "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)": "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)",
  "ZFS-Snaps": "ZFS-Snaps",

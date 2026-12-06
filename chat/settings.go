@@ -54,6 +54,7 @@ type stored struct {
 	QuotaMB   *int64     `json:"quotaMB,omitempty"`   // Kontingent je Benutzer / Gruppenordner (MB, 0 = unbegrenzt)
 	TrashDays *int       `json:"trashDays,omitempty"` // Papierkorb: Tage (0 = aus)
 	PubDays   *int       `json:"pubDays,omitempty"`   // längste Gültigkeit öffentlicher Datei-Links: Tage (0 = unbegrenzt erlaubt; 0.60)
+	LoginMode *string    `json:"loginMode,omitempty"` // Anmeldung an cs-team: "" = normal, "admins", "usermenu" (0.79.2)
 	Enf2FA    *bool      `json:"enf2fa,omitempty"`    // Zwei-Faktor-Anmeldung für Admin-Konten verlangen (0.60)
 	ClosedDays *int      `json:"closedDays,omitempty"` // Aufbewahrung abgeschlossener Aufgaben: Tage (0 = unbegrenzt)
 	Privacy   string     `json:"privacy,omitempty"`   // zusätzlicher Datenschutzhinweis (an die Hinweise zu KI und Videochat angehängt)
@@ -172,6 +173,35 @@ func (s *Settings) Enforce2FA() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.cur.Enf2FA != nil && *s.cur.Enf2FA
+}
+
+// LoginMode (0.79.2): "" = normal, "admins" = nur globale Admins melden sich an, "usermenu" = alle anderen nur Benutzermenue.
+func (s *Settings) LoginMode() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.cur.LoginMode != nil {
+		return *s.cur.LoginMode
+	}
+	return ""
+}
+
+func (s *Settings) setLoginMode(m string) error {
+	if m == "regular" {
+		m = ""
+	}
+	if m != "" && m != "admins" && m != "usermenu" {
+		return errors.New("login mode: regular, admins or usermenu")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := s.cur
+	n.LoginMode = &m
+	b, _ := json.Marshal(n)
+	if _, err := s.St.Put(context.Background(), settingsKey, b, ""); err != nil {
+		return err
+	}
+	s.cur = n
+	return nil
 }
 
 func (s *Settings) setPub2FA(days *int, enforce *bool) error {
@@ -565,6 +595,7 @@ func (s *Settings) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handl
 			"closedDays": s.ClosedDays(),
 			"pubMaxDays": s.PubMaxDays(),
 			"enforce2fa": s.Enforce2FA(),
+			"loginMode": s.LoginMode(),
 			"privacy":   own.Privacy,
 			"rtc":       map[string]any{"on": rtc.On, "stun": rtc.Stun, "turn": rtc.Turn, "secretSet": rtc.Secret != "", "defStun": DefaultSTUN},
 			"identity": map[string]any{
@@ -607,6 +638,16 @@ func (s *Settings) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handl
 			return
 		}
 		if err := s.setPub2FA(in.PubDays, in.Enforce); err != nil {
+			http.Error(w, err.Error(), 400)
+		}
+	}))
+	mux.Handle("POST /api/settings/loginmode", admin(func(w http.ResponseWriter, r *http.Request) { // 0.79.2: regular / admins / usermenu
+		var in struct{ Mode string }
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&in) != nil {
+			http.Error(w, "bad json", 400)
+			return
+		}
+		if err := s.setLoginMode(in.Mode); err != nil {
 			http.Error(w, err.Error(), 400)
 		}
 	}))

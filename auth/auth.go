@@ -803,6 +803,11 @@ func (a *Auth) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 			http.Error(w, "two-factor setup required", http.StatusForbidden)
 			return
 		}
+		if m := loginRestricted(u, r); m != "" { // Anmeldemodus (Einstellungen > Basis): nur Admins bzw. nur Benutzermenue
+			w.Header().Set("X-Login-Mode", m)
+			http.Error(w, "sign-in to cs-team is restricted ("+m+")", http.StatusForbidden)
+			return
+		}
 		a.touch(id.Key)
 		ctx := context.WithValue(r.Context(), ctxKey{}, id.Key)
 		if p, ok := ctx.Value(slotKey{}).(*string); ok { // Protokoll (logMW) kennt so auch Cookie-Anmeldungen

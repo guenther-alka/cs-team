@@ -1,4 +1,12 @@
 {
+ "Anmeldung an cs-team": "Inicio de sesión en cs-team",
+ "Normal (alle Benutzer)": "Normal (todos los usuarios)",
+ "Nur Admins": "Solo administradores",
+ "Nur Benutzermenü": "Solo menú de usuario",
+ "Nur Admins: nur globale Admins können sich anmelden (auch WebDAV/CalDAV), z.B. kurz für Wartung. Nur Benutzermenü: alle anderen sehen nur ihre Konto-Seite (Passwort, Zwei-Faktor, eigene Daten), z.B. für reinen SMB-Betrieb. SMB-Anmeldungen sind nicht betroffen, Admins nie.": "Solo administradores: solo los administradores globales pueden iniciar sesión (también por WebDAV/CalDAV), p. ej. brevemente para mantenimiento. Solo menú de usuario: los demás ven solo la página de su cuenta (contraseña, doble factor, datos propios), p. ej. para un uso exclusivo de SMB. Los inicios de sesión por SMB no se ven afectados, los administradores nunca.",
+ "Alle Nicht-Admins können sich danach nicht mehr wie gewohnt in cs-team anmelden (SMB bleibt möglich). Speichern?": "Después, los usuarios que no sean administradores ya no podrán iniciar sesión en cs-team como de costumbre (SMB sigue siendo posible). ¿Guardar?",
+ "Die Anmeldung an cs-team ist derzeit nur für Admins möglich.": "Por ahora solo los administradores pueden iniciar sesión en cs-team.",
+ "Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).": "Por ahora el inicio de sesión en cs-team se limita al menú de usuario (contraseña, doble factor, datos propios).",
  "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):": "Introduzca su contraseña para confirmar (con 2FA: añada el código detrás):",
  "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)": "Contraseña para confirmar (con 2FA: añada el código detrás)",
  "ZFS-Snaps": "Instantáneas ZFS",

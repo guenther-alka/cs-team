@@ -1,4 +1,12 @@
 {
+ "Anmeldung an cs-team": "Σύνδεση στο cs-team",
+ "Normal (alle Benutzer)": "Κανονική (όλοι οι χρήστες)",
+ "Nur Admins": "Μόνο διαχειριστές",
+ "Nur Benutzermenü": "Μόνο μενού χρήστη",
+ "Nur Admins: nur globale Admins können sich anmelden (auch WebDAV/CalDAV), z.B. kurz für Wartung. Nur Benutzermenü: alle anderen sehen nur ihre Konto-Seite (Passwort, Zwei-Faktor, eigene Daten), z.B. für reinen SMB-Betrieb. SMB-Anmeldungen sind nicht betroffen, Admins nie.": "Μόνο διαχειριστές: μόνο οι καθολικοί διαχειριστές μπορούν να συνδεθούν (και μέσω WebDAV/CalDAV), π.χ. σύντομα για συντήρηση. Μόνο μενού χρήστη: οι υπόλοιποι βλέπουν μόνο τη σελίδα του λογαριασμού τους (κωδικός, έλεγχος ταυτότητας δύο παραγόντων, δεδομένα), π.χ. για λειτουργία μόνο με SMB. Οι συνδέσεις SMB δεν επηρεάζονται, οι διαχειριστές ποτέ.",
+ "Alle Nicht-Admins können sich danach nicht mehr wie gewohnt in cs-team anmelden (SMB bleibt möglich). Speichern?": "Μετά από αυτό, οι μη διαχειριστές δεν θα μπορούν να συνδεθούν στο cs-team όπως συνήθως (το SMB παραμένει δυνατό). Αποθήκευση;",
+ "Die Anmeldung an cs-team ist derzeit nur für Admins möglich.": "Η σύνδεση στο cs-team είναι προς το παρόν δυνατή μόνο για διαχειριστές.",
+ "Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).": "Η σύνδεση στο cs-team περιορίζεται προς το παρόν στο μενού χρήστη (κωδικός, έλεγχος δύο παραγόντων, δικά σας δεδομένα).",
  "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):": "Εισαγάγετε τον κωδικό σας για επιβεβαίωση (με 2FA: προσθέστε τον κωδικό αμέσως μετά):",
  "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)": "Κωδικός για επιβεβαίωση (με 2FA: προσθέστε τον κωδικό αμέσως μετά)",
  "ZFS-Snaps": "Στιγμιότυπα ZFS",

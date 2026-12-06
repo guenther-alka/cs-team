@@ -1,4 +1,12 @@
 {
+ "Anmeldung an cs-team": "cs-team へのサインイン",
+ "Normal (alle Benutzer)": "通常（全ユーザー）",
+ "Nur Admins": "管理者のみ",
+ "Nur Benutzermenü": "ユーザーメニューのみ",
+ "Nur Admins: nur globale Admins können sich anmelden (auch WebDAV/CalDAV), z.B. kurz für Wartung. Nur Benutzermenü: alle anderen sehen nur ihre Konto-Seite (Passwort, Zwei-Faktor, eigene Daten), z.B. für reinen SMB-Betrieb. SMB-Anmeldungen sind nicht betroffen, Admins nie.": "管理者のみ：グローバル管理者だけがサインインできます（WebDAV/CalDAV を含む）。例：メンテナンス中の短時間。ユーザーメニューのみ：それ以外のユーザーには自分のアカウントページ（パスワード、二要素認証、自分のデータ）だけが表示されます。例：SMB のみの運用。SMB のサインインは影響を受けず、管理者も常に対象外です。",
+ "Alle Nicht-Admins können sich danach nicht mehr wie gewohnt in cs-team anmelden (SMB bleibt möglich). Speichern?": "保存後、管理者以外は通常どおり cs-team にサインインできなくなります（SMB は引き続き利用できます）。保存しますか？",
+ "Die Anmeldung an cs-team ist derzeit nur für Admins möglich.": "現在、cs-team にサインインできるのは管理者のみです。",
+ "Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).": "現在、cs-team へのサインインはユーザーメニュー（パスワード、二要素認証、自分のデータ）に限られています。",
  "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):": "確認のためパスワードを入力（2FA使用時：コードを続けて入力）：",
  "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)": "確認用パスワード（2FA使用時：コードを続けて入力）",
  "ZFS-Snaps": "ZFS スナップショット",

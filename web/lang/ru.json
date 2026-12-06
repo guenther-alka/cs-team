@@ -1,4 +1,12 @@
 {
+ "Anmeldung an cs-team": "Вход в cs-team",
+ "Normal (alle Benutzer)": "Обычный (все пользователи)",
+ "Nur Admins": "Только администраторы",
+ "Nur Benutzermenü": "Только меню пользователя",
+ "Nur Admins: nur globale Admins können sich anmelden (auch WebDAV/CalDAV), z.B. kurz für Wartung. Nur Benutzermenü: alle anderen sehen nur ihre Konto-Seite (Passwort, Zwei-Faktor, eigene Daten), z.B. für reinen SMB-Betrieb. SMB-Anmeldungen sind nicht betroffen, Admins nie.": "Только администраторы: войти могут только глобальные администраторы (включая WebDAV/CalDAV), например ненадолго на время обслуживания. Только меню пользователя: остальные видят лишь страницу своей учётной записи (пароль, двухфакторная аутентификация, собственные данные), например при работе только через SMB. Вход через SMB не затрагивается, администраторы никогда.",
+ "Alle Nicht-Admins können sich danach nicht mehr wie gewohnt in cs-team anmelden (SMB bleibt möglich). Speichern?": "После этого пользователи, не являющиеся администраторами, не смогут входить в cs-team как обычно (SMB остаётся доступным). Сохранить?",
+ "Die Anmeldung an cs-team ist derzeit nur für Admins möglich.": "В настоящее время войти в cs-team могут только администраторы.",
+ "Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).": "В настоящее время вход в cs-team ограничен меню пользователя (пароль, двухфакторная аутентификация, собственные данные).",
  "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):": "Введите пароль для подтверждения (с 2FA: допишите код сразу после него):",
  "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)": "Пароль для подтверждения (с 2FA: допишите код сразу после него)",
  "ZFS-Snaps": "Снимки ZFS",

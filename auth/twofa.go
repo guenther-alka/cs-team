@@ -168,6 +168,43 @@ func appPathOK(p string) bool {
 		strings.HasPrefix(p, "/api/files")
 }
 
+// LoginMode: Anmeldemodus fuer cs-team (von main gesetzt): "" = normal, "admins" = nur globale Admins,
+// "usermenu" = alle anderen nur Benutzermenue (/api/me). SMB und andere Dienste mit eigener Anmeldung sind nicht betroffen.
+var LoginMode func() string
+
+func loginMode() string {
+	if LoginMode == nil {
+		return ""
+	}
+	if m := LoginMode(); m == "admins" || m == "usermenu" {
+		return m
+	}
+	return ""
+}
+
+// meLoginMode: Modus, der fuer dieses Konto gilt (Admins nie eingeschraenkt) - fuer die Oberflaeche.
+func meLoginMode(u Account) string {
+	if u.Admin {
+		return ""
+	}
+	return loginMode()
+}
+
+// loginRestricted: Modus, der diese Anfrage sperrt ("" = erlaubt). Immer frei: die Oberflaeche selbst, /lang/ und /api/me;
+// im Modus usermenu zusaetzlich /api/me/... (Passwort, Zwei-Faktor, App-Passwoerter, eigene Daten).
+func loginRestricted(u Account, r *http.Request) string {
+	m := meLoginMode(u)
+	if m == "" {
+		return ""
+	}
+	p := r.URL.Path
+	if r.Method == "GET" && (p == "/" || p == "/index.html" || p == "/app.js") || strings.HasPrefix(p, "/lang/") || p == "/api/me" ||
+		m == "usermenu" && strings.HasPrefix(p, "/api/me/") {
+		return ""
+	}
+	return m
+}
+
 // need2FA: muss dieses Konto die Einrichtung nachholen (Einstellung "für Admin-Konten verlangen")?
 func need2FA(u Account, local bool) bool {
 	return local && Enforce2FA != nil && Enforce2FA() && u.Admin && u.Link == nil && u.TOTP == "" && u.Source != "dir"

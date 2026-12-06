@@ -4057,6 +4057,9 @@ S.set={
        '<div class="row"><input id="sclosed" type="number" min="0" max="36500" style="width:90px" value="'+(c.closedDays||0)+'"> '+t('Abgeschlossene Aufgaben: Tage bis zum automatischen Löschen (0 = nie)')+'</div>'+
        '<div class="row">'+t('Datenschutzhinweis (zusätzlicher Text)')+'<br><textarea id="spriv" rows="3" maxlength="2000" style="width:100%;box-sizing:border-box">'+esc(c.privacy||'')+'</textarea></div>'+
        '<div class="muted">'+t('Wird an den Hinweis vor der ersten Nutzung von KI-Assistent und externem Videochat angehängt (z.B. Ansprechperson für Datenschutz).')+'</div></div>'+
+       '<div class="panel"><b>'+t('Anmeldung an cs-team')+'</b>'+
+       '<div class="row"><select id="slmode">'+[['regular','Normal (alle Benutzer)'],['admins','Nur Admins'],['usermenu','Nur Benutzermenü']].map(x=>'<option value="'+x[0]+'"'+((c.loginMode||'regular')==x[0]?' selected':'')+'>'+esc(t(x[1]))+'</option>').join('')+'</select></div>'+
+       '<div class="muted">'+t('Nur Admins: nur globale Admins können sich anmelden (auch WebDAV/CalDAV), z.B. kurz für Wartung. Nur Benutzermenü: alle anderen sehen nur ihre Konto-Seite (Passwort, Zwei-Faktor, eigene Daten), z.B. für reinen SMB-Betrieb. SMB-Anmeldungen sind nicht betroffen, Admins nie.')+'</div></div>'+
        '<div class="panel"><b>'+t('Zwei-Faktor-Anmeldung')+'</b>'+
        '<div class="row"><label><input type="checkbox" id="senf2fa"'+(c.enforce2fa?' checked':'')+'> '+t('Zwei-Faktor für Admin-Konten verlangen')+'</label></div>'+
        '<div class="muted">'+t('Admins mit lokalem Konto ohne Zwei-Faktor kommen nach der Anmeldung nur auf die Konto-Seite, bis sie ihn eingerichtet haben. Verzeichniskonten (LDAP/AD) sind ausgenommen.')+'</div></div>'+
@@ -4132,6 +4135,9 @@ S.set={
       const td=Math.round(+$('#strash').value);if(!(td>=0&&td<=3650)){alert(t('Papierkorb: Zahl der Tage (0 = kein Papierkorb).'));return false;}
       if(!await api('POST','/api/settings/trash',{days:td}))return false;
       const pdm=Math.round(+$('#spubmax').value||0);if(!(pdm>=0&&pdm<=3650)){alert(t('Öffentliche Links: Zahl der Tage (0 = unbegrenzt erlaubt).'));return false;}
+      {const lm=$('#slmode').value;if(lm!=(c.loginMode||'regular')){
+        if(lm!='regular'&&!await uiAsk(t('Alle Nicht-Admins können sich danach nicht mehr wie gewohnt in cs-team anmelden (SMB bleibt möglich). Speichern?')))return false;
+        if(!await api('POST','/api/settings/loginmode',{mode:lm}))return false;}}
       if($('#senf2fa').checked&&!c.enforce2fa&&!await uiAsk(t('Admin-Konten (auch das Sysadmin-Konto) ohne Zwei-Faktor kommen danach nur noch auf die Konto-Seite, bis sie ihn eingerichtet haben. Einschalten?')))return false;
       if(!await api('POST','/api/settings/pub2fa',{pubDays:pdm,enforce:$('#senf2fa').checked}))return false;
       const cdd=Math.round(+$('#sclosed').value||0);if(!(cdd>=0&&cdd<=36500)){alert(t('Abgeschlossene Aufgaben: Zahl der Tage (0 = nie löschen).'));return false;}
@@ -4378,6 +4384,17 @@ async function showLogin(){
       '<button id="pgo">'+t('Speichern')+'</button></div>'+(me.loginForm&&!me.sys&&OI&&OI.oidc&&OI.oidc.length?'<div class="panel" style="max-width:420px"><b>'+esc(t('Oder mit einem Anbieter verknüpfen'))+'</b><div class="muted row">'+esc(t('Danach hat das Konto kein Passwort mehr: Anmeldung nur noch über den Anbieter. Zurücksetzen kann nur ein Admin.'))+'</div><div class="row">'+provBtns('link')+'</div></div>':'');
     $('#pgo').onclick=async()=>{if($('#pn').value!=$('#pn2').value){alert(t('Die Passwörter sind nicht gleich.'));return;}
       if(await api('POST','/api/me/password',{old:'',new:$('#pn').value})){uiAlert(t('Passwort geändert – bitte neu anmelden.')).then(()=>location.reload());}};
+    return;
+  }
+  if(me.lmode=='admins'){   // Anmeldemodus: nur Admins - Nicht-Admins sehen nur diesen Hinweis
+    document.querySelectorAll('#nav button').forEach(b=>b.style.display='none');$('#left').style.display='none';
+    $('#main').innerHTML='<div class="panel" style="border-color:#c5221f;max-width:520px">'+t('Die Anmeldung an cs-team ist derzeit nur für Admins möglich.')+'</div>';
+    return;
+  }
+  if(me.lmode=='usermenu'){   // Anmeldemodus: nur Benutzermenue (Konto-Seite)
+    document.querySelectorAll('#nav button').forEach(b=>b.style.display='none');$('#left').style.display='none';
+    S.users.home();
+    $('#main').insertAdjacentHTML('afterbegin','<div class="panel" style="border-color:#c5221f">'+t('Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).')+'</div>');
     return;
   }
   if(me.need2fa){   // Admin-Konto ohne Zwei-Faktor bei gesetzter Pflicht: nur die Konto-Seite, bis es eingerichtet ist

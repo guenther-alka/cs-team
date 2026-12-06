@@ -134,7 +134,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.79.1" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.79.2" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -440,6 +440,7 @@ func routes(st store.Store, a *auth.Auth) http.Handler {
 	fsvc.Quota = cfg.Quota          // Dateikontingent aus den Einstellungen
 	fsvc.TrashDays = cfg.TrashDays
 	fsvc.PubMax = cfg.PubMaxDays     // ÃƒÂ¶ffentliche Links: lÃƒÂ¤ngste GÃƒÂ¼ltigkeit (globale Einstellung, 0 = unbegrenzt erlaubt)
+	auth.LoginMode = cfg.LoginMode   // Anmeldung nur Admins / nur Benutzermenue (globale Einstellung, 0.79.2)
 	auth.Enforce2FA = cfg.Enforce2FA // Zwei-Faktor-Pflicht fÃƒÂ¼r globale Admins (globale Einstellung)
 	if !haStandby {
 		go fsvc.RunTrash(context.Background())

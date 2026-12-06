@@ -1,4 +1,12 @@
 {
+ "Anmeldung an cs-team": "Sign-in to cs-team",
+ "Normal (alle Benutzer)": "Regular (all users)",
+ "Nur Admins": "Admins only",
+ "Nur Benutzermenü": "User menu only",
+ "Nur Admins: nur globale Admins können sich anmelden (auch WebDAV/CalDAV), z.B. kurz für Wartung. Nur Benutzermenü: alle anderen sehen nur ihre Konto-Seite (Passwort, Zwei-Faktor, eigene Daten), z.B. für reinen SMB-Betrieb. SMB-Anmeldungen sind nicht betroffen, Admins nie.": "Admins only: only global admins can sign in (including WebDAV/CalDAV), e.g. briefly for maintenance. User menu only: everyone else sees just their account page (password, two-factor, own data), e.g. for SMB-only operation. SMB sign-ins are not affected, admins never.",
+ "Alle Nicht-Admins können sich danach nicht mehr wie gewohnt in cs-team anmelden (SMB bleibt möglich). Speichern?": "After this, non-admins can no longer sign in to cs-team as usual (SMB stays possible). Save?",
+ "Die Anmeldung an cs-team ist derzeit nur für Admins möglich.": "Signing in to cs-team is currently possible for admins only.",
+ "Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).": "Signing in to cs-team is currently limited to the user menu (password, two-factor, own data).",
  "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):": "Enter your password to confirm (with 2FA: append the code):",
  "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)": "Password to confirm (with 2FA: append the code)",
  "ZFS-Snaps": "ZFS snaps",

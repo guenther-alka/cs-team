@@ -1,4 +1,12 @@
 {
+ "Anmeldung an cs-team": "登录 cs-team",
+ "Normal (alle Benutzer)": "正常（所有用户）",
+ "Nur Admins": "仅管理员",
+ "Nur Benutzermenü": "仅用户菜单",
+ "Nur Admins: nur globale Admins können sich anmelden (auch WebDAV/CalDAV), z.B. kurz für Wartung. Nur Benutzermenü: alle anderen sehen nur ihre Konto-Seite (Passwort, Zwei-Faktor, eigene Daten), z.B. für reinen SMB-Betrieb. SMB-Anmeldungen sind nicht betroffen, Admins nie.": "仅管理员：只有全局管理员可以登录（包括 WebDAV/CalDAV），例如维护期间短暂使用。仅用户菜单：其他用户只能看到自己的账户页面（密码、双因素、个人数据），例如纯 SMB 运行。SMB 登录不受影响，管理员始终不受影响。",
+ "Alle Nicht-Admins können sich danach nicht mehr wie gewohnt in cs-team anmelden (SMB bleibt möglich). Speichern?": "保存后，非管理员将无法像往常一样登录 cs-team（SMB 仍可使用）。是否保存？",
+ "Die Anmeldung an cs-team ist derzeit nur für Admins möglich.": "目前只有管理员可以登录 cs-team。",
+ "Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).": "目前登录 cs-team 仅限用户菜单（密码、双因素、个人数据）。",
  "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):": "请输入密码以确认（启用双重验证时：直接在后面加上验证码）：",
  "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)": "确认密码（启用双重验证时：直接在后面加上验证码）",
  "ZFS-Snaps": "ZFS 快照",

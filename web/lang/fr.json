@@ -1,4 +1,12 @@
 {
+ "Anmeldung an cs-team": "Connexion à cs-team",
+ "Normal (alle Benutzer)": "Normal (tous les utilisateurs)",
+ "Nur Admins": "Administrateurs uniquement",
+ "Nur Benutzermenü": "Menu utilisateur uniquement",
+ "Nur Admins: nur globale Admins können sich anmelden (auch WebDAV/CalDAV), z.B. kurz für Wartung. Nur Benutzermenü: alle anderen sehen nur ihre Konto-Seite (Passwort, Zwei-Faktor, eigene Daten), z.B. für reinen SMB-Betrieb. SMB-Anmeldungen sind nicht betroffen, Admins nie.": "Administrateurs uniquement : seuls les administrateurs globaux peuvent se connecter (WebDAV/CalDAV compris), par ex. brièvement pour la maintenance. Menu utilisateur uniquement : les autres ne voient que la page de leur compte (mot de passe, double authentification, données personnelles), par ex. pour un fonctionnement SMB seul. Les connexions SMB ne sont pas concernées, les administrateurs jamais.",
+ "Alle Nicht-Admins können sich danach nicht mehr wie gewohnt in cs-team anmelden (SMB bleibt möglich). Speichern?": "Ensuite, les non-administrateurs ne pourront plus se connecter à cs-team comme d'habitude (SMB reste possible). Enregistrer ?",
+ "Die Anmeldung an cs-team ist derzeit nur für Admins möglich.": "La connexion à cs-team est actuellement réservée aux administrateurs.",
+ "Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).": "La connexion à cs-team est actuellement limitée au menu utilisateur (mot de passe, double authentification, données personnelles).",
  "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):": "Saisissez votre mot de passe pour confirmer (avec 2FA : ajoutez le code à la suite) :",
  "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)": "Mot de passe pour confirmer (avec 2FA : ajoutez le code à la suite)",
  "ZFS-Snaps": "Instantanés ZFS",

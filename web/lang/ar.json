@@ -1,4 +1,12 @@
 {
+ "Anmeldung an cs-team": "تسجيل الدخول إلى cs-team",
+ "Normal (alle Benutzer)": "عادي (جميع المستخدمين)",
+ "Nur Admins": "المسؤولون فقط",
+ "Nur Benutzermenü": "قائمة المستخدم فقط",
+ "Nur Admins: nur globale Admins können sich anmelden (auch WebDAV/CalDAV), z.B. kurz für Wartung. Nur Benutzermenü: alle anderen sehen nur ihre Konto-Seite (Passwort, Zwei-Faktor, eigene Daten), z.B. für reinen SMB-Betrieb. SMB-Anmeldungen sind nicht betroffen, Admins nie.": "المسؤولون فقط: يمكن للمسؤولين العامين فقط تسجيل الدخول (بما في ذلك WebDAV/CalDAV)، مثلًا لفترة قصيرة للصيانة. قائمة المستخدم فقط: يرى الآخرون صفحة حسابهم فقط (كلمة المرور، المصادقة الثنائية، بياناتهم)، مثلًا للعمل عبر SMB فقط. لا يتأثر تسجيل الدخول عبر SMB ولا المسؤولون أبدًا.",
+ "Alle Nicht-Admins können sich danach nicht mehr wie gewohnt in cs-team anmelden (SMB bleibt möglich). Speichern?": "بعد ذلك لن يتمكن غير المسؤولين من تسجيل الدخول إلى cs-team كالمعتاد (يبقى SMB ممكنًا). حفظ؟",
+ "Die Anmeldung an cs-team ist derzeit nur für Admins möglich.": "تسجيل الدخول إلى cs-team متاح حاليًا للمسؤولين فقط.",
+ "Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).": "تسجيل الدخول إلى cs-team مقتصر حاليًا على قائمة المستخدم (كلمة المرور، المصادقة الثنائية، البيانات الخاصة).",
  "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):": "أدخل كلمة المرور للتأكيد (مع المصادقة الثنائية: أضف الرمز مباشرة):",
  "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)": "كلمة المرور للتأكيد (مع المصادقة الثنائية: أضف الرمز مباشرة)",
  "ZFS-Snaps": "لقطات ZFS",
