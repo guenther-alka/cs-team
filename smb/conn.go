@@ -629,10 +629,14 @@ func (c *conn) createPipe(name string, h parsedHeader) []byte {
 		log.Printf("smb trace: pipe open %q", name)
 	}
 	srv := equalFold(n, "srvsvc") // Freigabeliste fuer Explorer/net view (srvsvc.go, 0.78.1)
-	if !srv && !equalFold(n, "lsarpc") {
+	mds := false
+	if on, _, _ := c.s.MacState(); on && equalFold(n, "mdssvc") { // Spotlight (mdssvc.go, 0.81.0), nur mit macOS-Unterstuetzung
+		mds = true
+	}
+	if !srv && !mds && !equalFold(n, "lsarpc") {
 		return fail(cmdCreate, statusObjectNameNotFound, h)
 	}
-	of := &openFile{isPipe: true, pipe: &pipeState{srvsvc: srv}}
+	of := &openFile{isPipe: true, pipe: &pipeState{srvsvc: srv, mds: mds}}
 	id := c.newFileID()
 	c.mu.Lock()
 	c.files[id] = of
@@ -672,6 +676,9 @@ func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
 	}
 	if of.f != nil {
 		of.f.Close()
+	}
+	if of.isPipe && of.pipe != nil {
+		of.pipe.mdsClose() // laufende Spotlight-Suchen beenden
 	}
 	c.s.notifier()            // initialisiert locks
 	c.cancelLockWaitersOf(of) // wartende Sperren dieses Handles: STATUS_CANCELLED (lockwait.go)

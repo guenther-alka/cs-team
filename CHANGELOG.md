@@ -1,5 +1,7 @@
 cs-team changelog (newest first)
 
+2026-12-06  0.81.0 Spotlight-Dateinamensuche ueber SMB (mdssvc-RPC auf IPC$, nur mit macOS-Unterstuetzung): smb/spotlight.go (S-RPC), smb/mdsquery.go (Parser), smb/mdssvc.go (Dienst, Suche mit Grenzen 100000/2 Mio./90 s, Leserechtepruefung je Benutzer). Keine Inhaltssuche. Test: mdssvc_test.go, mdfind gegen Mac-VM.
+
 2026-12-06  0.80.5 Leases fuer alle Freigaben (smb/leases.go plainLease: nur R, nicht neben fremdem Schreiber, Break ohne Ack, LEASING immer im Negotiate), NFC/NFD-Namensaufloesung (smb/path.go unicodeName, golang.org/x/text/unicode/norm). Tests: leases_plain_test.go, path_unicode_test.go.
 
 2026-12-06  0.80.4 Quota-Anzeige (smb/quota.go: ZFS userquota in FileFsSize/FullSize), Lease-Break (smb/leases.go: Break-Meldung, Ack, 35 s Timeout, nur TM-Freigaben), benannte Datenstroeme fuer macOS (smb/streams.go: .cs_streams, FILE_NAMED_STREAMS, Rename/Delete folgen), ACL-Empfehlung je Plattform in der Freigabentabelle (Linux: posix), Sprachen. Tests: quota_test.go, leases_test.go, streams_test.go.

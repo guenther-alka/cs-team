@@ -367,6 +367,9 @@ func (c *conn) closeAll() {
 	c.files = map[[16]byte]*openFile{}
 	c.mu.Unlock()
 	for _, of := range files {
+		if of.isPipe && of.pipe != nil {
+			of.pipe.mdsClose()
+		}
 		if of.durable && of.f != nil && !of.deleteOnClose { // Verbindung abgerissen: Durable Handle aufheben (durable.go)
 			c.s.parkDurable(of)
 			continue

@@ -19,6 +19,10 @@ import (
 // LsarClose loescht sie wieder.
 type pipeState struct {
 	srvsvc     bool // \PIPE\srvsvc statt lsarpc (srvsvc.go)
+	mds        bool // \PIPE\mdssvc: Spotlight (mdssvc.go)
+	mdsH       map[[20]byte]*mdsCtx
+	blobInline bool // mdssvc_cmd: Blob ohne Zeiger-Kennung (so hat der Client die Anfrage geschickt)
+	maxRecv    int  // max_recv_frag aus dem Bind: groesste Antwort-PDU
 	bound      bool
 	out        []byte
 	handle     [20]byte
