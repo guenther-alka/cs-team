@@ -74,6 +74,7 @@ type Server struct {
 	liveMu  sync.Mutex
 	live    map[*conn]struct{} // laufende Verbindungen (Durable Reconnect uebernimmt Handles einer noch nicht erkannt toten Verbindung)
 	dur     durables           // geparkte Durable Handles (durable.go)
+	leases  leaseTab           // gewaehrte Leases (leases.go)
 	fileCtr atomic.Uint64      // serverweiter Zaehler fuer FileIds (newFileID), damit uebernommene Handles nicht kollidieren
 
 	// weitere Freigaben (shares.go, 0.79.0)

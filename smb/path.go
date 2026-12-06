@@ -25,7 +25,7 @@ var winReserved = map[string]bool{
 // validateComponent prueft einen einzelnen Pfadbestandteil (noch unuebersetzt), BEVOR er in einen
 // echten Pfad einfliesst.
 func validateComponent(name string) bool {
-	if name == "" || name == "." || name == ".." || len(name) > 255 {
+	if name == "" || name == "." || name == ".." || len(name) > 255 || strings.EqualFold(name, streamDirName) {
 		return false
 	}
 	if strings.ContainsAny(name, "/\\") || strings.IndexByte(name, 0) >= 0 {

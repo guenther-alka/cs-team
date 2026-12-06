@@ -45,11 +45,11 @@ func TestFileAndFsInfo(t *testing.T) {
 		t.Fatalf("FileAllInformation Laenge %d", len(all))
 	}
 	for _, cl := range []byte{1, 3, 4, 5, 7, 11} {
-		if _, ok := fsInfo(cl, dir, "share"); !ok {
+		if _, ok := fsInfo(cl, dir, "share", ""); !ok {
 			t.Errorf("fs class %d", cl)
 		}
 	}
-	attr, _ := fsInfo(5, dir, "share")
+	attr, _ := fsInfo(5, dir, "share", "")
 	if n := binary.LittleEndian.Uint32(attr[8:12]); n != 8 || len(attr) != 20 {
 		t.Fatalf("FsAttribute: namelen %d len %d", n, len(attr))
 	}

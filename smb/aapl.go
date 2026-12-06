@@ -26,6 +26,7 @@ const (
 func (s *Server) SetMac(on bool, model string, tm bool) {
 	s.shmu.Lock()
 	s.macOn, s.macModel, s.macTM = on, model, tm
+	namedStreams.Store(on)
 	s.shmu.Unlock()
 }
 
@@ -188,6 +189,10 @@ func tmFileCtxs(msg, body []byte, of *openFile) (ctxs []ctxOut, lease bool) {
 			log.Printf("smb trace: RqLs len %d state 0x%x flags 0x%x", len(rq), binary.LittleEndian.Uint32(rq[16:20]), binary.LittleEndian.Uint32(rq[20:24]))
 		}
 		if granted != 0 {
+			if of != nil {
+				copy(of.leaseKey[:], rq[0:16])
+				of.leaseState = granted
+			}
 			r := make([]byte, len(rq))
 			copy(r[0:16], rq[0:16])
 			binary.LittleEndian.PutUint32(r[16:20], granted)
@@ -238,6 +243,7 @@ func (c *conn) macCreateReply(msg []byte, root string, sh *Share, body []byte, o
 				log.Printf("smb trace: timemachine create contexts granted: %d (lease %v)", len(x), lease)
 			}
 			if lease {
+				c.s.leaseGrant(c, of)
 				body[2] = oplockLease
 			}
 			list = append(list, x...)

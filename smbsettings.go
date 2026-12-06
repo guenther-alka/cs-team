@@ -496,6 +496,7 @@ func (k *smbCtl) status() map[string]any {
 	}
 	m["shares"] = sl
 	m["zfsValues"] = zfsPropValues
+	m["zfsRec"] = zfsRecommended()
 	if k.srv != nil {
 		m["conns"] = k.srv.Conns()
 	}

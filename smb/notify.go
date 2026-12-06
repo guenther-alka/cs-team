@@ -359,6 +359,7 @@ func (c *conn) notifyCleanup(id [16]byte) {
 func (c *conn) closeAll() {
 	c.takePending(func(*watch, *pendingReq) bool { return true }, true)
 	c.s.notifier()
+	c.s.leaseConnGone(c)
 	c.s.locks.takeWaiters(func(w *lockWaiter) bool { return w.cn == c }) // ohne Antwort verwerfen
 	defer c.s.wakeLocks()                                                // freigegebene Sperren: Wartende anderer Verbindungen
 	c.mu.Lock()
@@ -375,5 +376,6 @@ func (c *conn) closeAll() {
 		}
 		c.s.locks.releaseOwner(of)
 		c.s.shares.release(of)
+		c.s.leaseRelease(of)
 	}
 }

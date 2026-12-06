@@ -45,7 +45,7 @@ func TestObjectID(t *testing.T) {
 			t.Fatal("erweiterte Felder nicht 0")
 		}
 	}
-	fs, ok := fsInfo(8, d, "share") // FileFsObjectIdInformation: ID der Wurzel
+	fs, ok := fsInfo(8, d, "share", "") // FileFsObjectIdInformation: ID der Wurzel
 	if !ok || len(fs) != objectIDBufferLen || [16]byte(fs[:16]) != objectIDFor(d) {
 		t.Fatal("FS-Klasse 8 liefert nicht die Objekt-ID der Wurzel")
 	}

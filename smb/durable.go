@@ -35,11 +35,18 @@ func (s *Server) dropOpen(of *openFile) {
 	s.locks.releaseOwner(of)
 	s.wakeLocks()
 	s.shares.release(of)
+	s.leaseRelease(of)
 	if of.written.Load() {
 		s.notifyModified(of.path, false)
 	}
 	if of.deleteOnClose && of.path != "" && of.relPath != "" {
+		if of.isDir && !of.stream {
+			dropDirStreamDir(of.path)
+		}
 		if os.Remove(of.path) == nil {
+			if !of.stream {
+				removeStreams(of.path, of.isDir)
+			}
 			s.notifyRemoved(of.path, of.isDir)
 		}
 	}

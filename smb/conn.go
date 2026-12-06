@@ -68,6 +68,15 @@ type openFile struct {
 	createGuid [16]byte
 	durMs      uint32
 
+	// benannter Datenstrom (streams.go): path ist dann die Datei in .cs_streams
+	stream     bool
+	streamName string
+
+	// Lease (leases.go): beim Create gewaehrt (nur Time-Machine-Freigaben)
+	hasLease   bool
+	leaseKey   [16]byte
+	leaseState uint32
+
 	isPipe bool       // \PIPE\lsarpc (2026-12-05, Schritt 4 - IPC$-Baum, siehe handleCreate/handleRead/handleWrite)
 	pipe   *pipeState // nil ausser bei isPipe (lsarpc.go)
 }
@@ -204,6 +213,8 @@ func (c *conn) handle(msg []byte, h parsedHeader) []byte {
 		return c.handleFlush(msg, h)
 	case cmdLock:
 		return c.handleLock(msg, h)
+	case cmdOplockBreak:
+		return c.handleOplockBreak(msg, h)
 	case cmdEcho:
 		return append(header(cmdEcho, statusSuccess, h.messageID, h.treeID, h.sessionID), smallBody()...)
 	case cmdChangeNotify:
@@ -470,6 +481,18 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	if dc, ok := createCtx(msg, "DH2C"); ok { // Durable Reconnect (durable.go)
 		return c.reconnectDurable(msg, h, sess, t, dc)
 	}
+	if on, _, _ := c.s.MacState(); on { // benannte Datenstroeme (streams.go)
+		base, sname, has, ok := splitStream(req.name)
+		if has && !ok {
+			return fail(cmdCreate, statusObjectNameNotFound, h)
+		}
+		if has && sname != "" {
+			return c.createStream(h, sess, t, req, base, sname)
+		}
+		if has { // "datei::$DATA" = die Datei selbst
+			req.name = base
+		}
+	}
 	p, ok := resolvePath(t.root, req.name)
 	if !ok {
 		return fail(cmdCreate, statusAccessDenied, h)
@@ -534,6 +557,14 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	} else {
 		// Freigabemodi vor O_TRUNC pruefen und eintragen (share.go) - sonst kuerzt ein abgelehntes
 		// Ueberschreiben die Datei eines anderen Benutzers.
+		if exists { // fremde Leases auf diese Datei brechen (leases.go)
+			var own [16]byte
+			rq, hasOwn := createCtx(msg, "RqLs")
+			if hasOwn = hasOwn && len(rq) >= 16; hasOwn {
+				copy(own[:], rq[:16])
+			}
+			c.s.breakLeases(c, p, own, hasOwn)
+		}
 		c.s.notifier()
 		if !c.s.shares.add(of, p, req.access, req.share) {
 			return fail(cmdCreate, statusSharingViolation, h)
@@ -647,6 +678,7 @@ func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
 	c.s.locks.releaseOwner(of)
 	c.s.wakeLocks() // Wartende anderer Handles, die jetzt frei sind
 	c.s.shares.release(of)
+	c.s.leaseRelease(of)
 	if of.isDir {
 		c.notifyCleanup(id)
 	}
@@ -654,7 +686,13 @@ func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
 		c.s.notifyModified(of.path, false)
 	}
 	if of.deleteOnClose && of.path != "" && of.relPath != "" {
+		if of.isDir && !of.stream {
+			dropDirStreamDir(of.path)
+		}
 		if os.Remove(of.path) == nil { // Verzeichnis nur, wenn leer (os.Remove schlaegt sonst fehl)
+			if !of.stream {
+				removeStreams(of.path, of.isDir)
+			}
 			c.s.notifyRemoved(of.path, of.isDir)
 			if b := of.sh.acl(); b != nil {
 				_ = b.Delete(of.relPath) // sonst erbt eine neue Datei gleichen Namens die alte ACL
@@ -884,7 +922,7 @@ func (c *conn) handleQueryInfo(msg []byte, h parsedHeader) []byte {
 			if t, ok := c.treeOf(h.treeID); ok && t.sh != nil {
 				root, name = t.root, t.sh.Name
 			}
-			if data, ok = fsInfo(req.class, root, name); !ok {
+			if data, ok = fsInfo(req.class, root, name, sess.user); !ok {
 				if trace {
 					log.Printf("smb trace: queryinfo FS class %d not supported", req.class)
 				}

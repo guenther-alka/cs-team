@@ -3955,10 +3955,11 @@ function smbPanel(o,s){
   if(s.shares){
     const ml={files:t('dateibasiert (ACL)'),read:t('nur lesen'),root:t('nur globaladmins'),guest:t('Gast (alle inkl. Konto guest)'),off:t('aus (nicht angeboten)')};
     const zv=s.zfsValues||{};
-    const zrec={acltype:'nfsv4',aclmode:'passthrough',aclinherit:'passthrough'};
-    const zhd=p=>p+'<br><small style="font-weight:normal" title="'+esc(t('Empfohlen für SMB mit ACLs: acltype=nfsv4, aclmode=passthrough, aclinherit=passthrough. Damit bleiben Windows- und macOS-ACLs erhalten und werden an neue Dateien vererbt. Abweichende Werte sind gelb markiert.'))+'">('+t('empfohlen')+': '+zrec[p]+')</small>';
+    const zrec=s.zfsRec||{acltype:'nfsv4',aclmode:'passthrough',aclinherit:'passthrough'};
+    const ztip=zrec.acltype=='nfsv4'?t('Empfohlen für SMB mit ACLs: acltype=nfsv4, aclmode=passthrough, aclinherit=passthrough. Damit bleiben Windows- und macOS-ACLs erhalten und werden an neue Dateien vererbt. Abweichende Werte sind gelb markiert.'):t('Empfohlen unter Linux: acltype=posix. NFSv4-ACLs kennt ZFS unter Linux nicht (der Wert wirkt dort wie off); aclmode und aclinherit betreffen nur NFSv4-ACLs. Abweichende Werte sind gelb markiert.');
+    const zhd=p=>p+'<br><small style="font-weight:normal" title="'+esc(ztip)+'">('+(zrec[p]?t('empfohlen')+': '+zrec[p]:t('nur bei nfsv4-ACLs'))+')</small>';
     const zsel=(x,p)=>{const z=x.zfs;if(!z)return '';const v=z[p];if(v=='-'||!zv[p]||p=='acltype'&&z.acltypeFixed)return esc(v);const l=zv[p].includes(v)?zv[p]:[v].concat(zv[p]);
-      return '<select class="smbzfs" data-ds="'+esc(z.dataset)+'" data-p="'+p+'"'+(v!=zrec[p]?' style="background:#fff3a0"':'')+'>'+l.map(k=>'<option'+(k==v?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>';};
+      return '<select class="smbzfs" data-ds="'+esc(z.dataset)+'" data-p="'+p+'"'+(zrec[p]&&v!=zrec[p]?' style="background:#fff3a0"':'')+'>'+l.map(k=>'<option'+(k==v?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>';};
     const td=h=>'<td style="padding-right:14px">'+h+'</td>';
     shr='<div class="panel"><b>'+t('Freigaben')+'</b><table style="border-collapse:collapse"><tr>'+[t('Name'),t('Pfad'),t('Modus'),zhd('acltype'),zhd('aclmode'),zhd('aclinherit'),t('ZFS-Snaps')].concat(s.macos&&s.timeMachine?[t('Time Machine')]:[],['']).map(h=>'<th align="left">'+h+'</th>').join('')+'</tr>'+
     s.shares.map(x=>'<tr>'+td(esc(x.name))+td(esc(x.path))+td(x.fixed?esc(ml[x.mode]||x.mode):'<select class="smbshmode" data-n="'+esc(x.name)+'" data-p="'+esc(x.path)+'" data-new="'+(x.new?1:'')+'">'+Object.keys(ml).map(k=>'<option value="'+k+'"'+(k==x.mode?' selected':'')+'>'+esc(ml[k])+'</option>').join('')+'</select>')+

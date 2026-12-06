@@ -1,4 +1,6 @@
 {
+ "nur bei nfsv4-ACLs": "nfsv4 ACL のみ",
+ "Empfohlen unter Linux: acltype=posix. NFSv4-ACLs kennt ZFS unter Linux nicht (der Wert wirkt dort wie off); aclmode und aclinherit betreffen nur NFSv4-ACLs. Abweichende Werte sind gelb markiert.": "Linux での推奨: acltype=posix。Linux 上の ZFS は NFSv4 ACL をサポートしません（この値は off と同じ動作になります）。aclmode と aclinherit は NFSv4 ACL にのみ影響します。推奨値と異なる値は黄色で表示されます。",
  "empfohlen": "推奨",
  "Empfohlen für SMB mit ACLs: acltype=nfsv4, aclmode=passthrough, aclinherit=passthrough. Damit bleiben Windows- und macOS-ACLs erhalten und werden an neue Dateien vererbt. Abweichende Werte sind gelb markiert.": "ACL を使う SMB の推奨設定: acltype=nfsv4、aclmode=passthrough、aclinherit=passthrough。Windows と macOS の ACL が保持され、新しいファイルに継承されます。推奨値と異なる値は黄色で表示されます。",
  "macOS-Unterstützung einschalten (Bonjour, Apple-Erweiterung)": "macOS サポートを有効にする（Bonjour、Apple 拡張）",

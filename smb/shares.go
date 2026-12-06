@@ -102,6 +102,15 @@ func snapPath(root, rel string) string {
 // nicht in readdir, aber per Pfad erreichbar - nur an der Wurzel eines Datasets vorhanden)
 func shareDirNames(sh *Share, p string) ([]string, error) {
 	names, err := readDirNames(p)
+	if err == nil { // Stromablage (streams.go) nie anzeigen
+		l := names[:0]
+		for _, n := range names {
+			if n != streamDirName {
+				l = append(l, n)
+			}
+		}
+		names = l
+	}
 	if err != nil || sh == nil || p != filepath.Clean(sh.Root) {
 		return names, err
 	}

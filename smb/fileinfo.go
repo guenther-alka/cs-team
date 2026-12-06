@@ -133,15 +133,11 @@ func fileInfo(class byte, of *openFile, fi os.FileInfo) ([]byte, bool) {
 		b = append(b, u32(uint32(len(n)))...)
 		return append(b, n...), true
 	case 22: // FileStreamInformation: Dateien haben genau den unbenannten Datenstrom, Verzeichnisse keinen
-		if fi.IsDir() {
-			return []byte{}, true
+		b := streamList(of, fi) // Hauptstrom (nur Dateien) und benannte Stroeme (streams.go)
+		if b == nil {
+			b = []byte{}
 		}
-		sn := utf16le("::$DATA")
-		b := make([]byte, 24, 24+len(sn))
-		binary.LittleEndian.PutUint32(b[4:8], uint32(len(sn)))
-		binary.LittleEndian.PutUint64(b[8:16], eof(fi))
-		binary.LittleEndian.PutUint64(b[16:24], allocSize(fi))
-		return append(b, sn...), true
+		return b, true
 	case 34: // FileNetworkOpenInformation, 56 Byte
 		b := make([]byte, 56)
 		putTimes(b, fi)
@@ -168,13 +164,15 @@ func volumeSerial(root string) uint32 {
 }
 
 // fsInfo: InfoType FILESYSTEM. ok=false = Klasse nicht unterstuetzt.
-func fsInfo(class byte, root, label string) ([]byte, bool) {
+func fsInfo(class byte, root, label, user string) ([]byte, bool) {
 	const bps, spu = 512, 8 // BytesPerSector, SectorsPerAllocationUnit -> 4K-Einheiten
 	const unit = bps * spu
 	total, free, ok := diskFree(root)
 	if !ok {
 		total, free = 1<<40, 1<<39 // unbekannt: Platzhalter statt Fehler (Explorer zeigt dann diese Werte)
 	}
+	actual := free
+	total, free = applyUserQuota(root, user, total, free) // Benutzer-Quota begrenzt Gesamt und verfuegbar fuer den Aufrufer
 	switch class {
 	case 1: // FileFsVolumeInformation
 		l := utf16le(label)
@@ -201,7 +199,11 @@ func fsInfo(class byte, root, label string) ([]byte, bool) {
 		n := utf16le("NTFS")
 		b := make([]byte, 12, 12+len(n))
 		// CASE_SENSITIVE_SEARCH|CASE_PRESERVED_NAMES|UNICODE_ON_DISK|PERSISTENT_ACLS
-		binary.LittleEndian.PutUint32(b[0:4], 0x0000000F)
+		attr := uint32(0x0000000F)
+		if namedStreams.Load() {
+			attr |= 0x00040000 // FILE_NAMED_STREAMS
+		}
+		binary.LittleEndian.PutUint32(b[0:4], attr)
 		binary.LittleEndian.PutUint32(b[4:8], 255)
 		binary.LittleEndian.PutUint32(b[8:12], uint32(len(n)))
 		return append(b, n...), true
@@ -209,7 +211,7 @@ func fsInfo(class byte, root, label string) ([]byte, bool) {
 		b := make([]byte, 32)
 		binary.LittleEndian.PutUint64(b[0:8], total/unit)
 		binary.LittleEndian.PutUint64(b[8:16], free/unit)
-		binary.LittleEndian.PutUint64(b[16:24], free/unit)
+		binary.LittleEndian.PutUint64(b[16:24], actual/unit)
 		binary.LittleEndian.PutUint32(b[24:28], spu)
 		binary.LittleEndian.PutUint32(b[28:32], bps)
 		return b, true

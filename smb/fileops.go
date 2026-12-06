@@ -78,8 +78,8 @@ func dirEmpty(p string) bool {
 		return false
 	}
 	defer f.Close()
-	names, _ := f.Readdirnames(1)
-	return len(names) == 0
+	names, _ := f.Readdirnames(2)
+	return len(names) == 0 || len(names) == 1 && names[0] == streamDirName // Stromablage zaehlt nicht (streams.go)
 }
 
 // setFileInfo: SetInfo mit InfoType FILE. Liefert den Status.
@@ -187,6 +187,9 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 			if err != nil {
 				return statusAccessDenied
 			}
+		}
+		if !of.stream {
+			moveStreams(of.path, dst, of.isDir) // benannte Stroeme folgen der Datei (streams.go)
 		}
 		oldRel := of.relPath
 		c.mu.Lock()

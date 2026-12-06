@@ -57,6 +57,16 @@ func zfsFilesystems() []zfsFS {
 	return append([]zfsFS(nil), zfsMem...)
 }
 
+// zfsRecommended: empfohlene ACL-Eigenschaften je Plattform fuer Freigaben mit ACLs (Spaltenueberschriften der
+// Freigabentabelle). illumos/FreeBSD: NFSv4-ACLs mit passthrough. Linux: OpenZFS kennt dort nur posix (nfsv4 wirkt
+// wie off); aclmode/aclinherit betreffen nur NFSv4-ACLs, daher keine Empfehlung (leer).
+func zfsRecommended() map[string]string {
+	if runtime.GOOS == "linux" {
+		return map[string]string{"acltype": "posix", "aclmode": "", "aclinherit": ""}
+	}
+	return map[string]string{"acltype": "nfsv4", "aclmode": "passthrough", "aclinherit": "passthrough"}
+}
+
 func zfsCacheReset() {
 	zfsMu.Lock()
 	zfsAt = time.Time{}
