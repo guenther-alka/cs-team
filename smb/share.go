@@ -95,6 +95,19 @@ func (t *shareTable) add(owner *openFile, p string, access, share uint32) bool {
 	return true
 }
 
+// otherWriters: haelt ein anderes Handle den Pfad mit Schreibzugriff offen? (Lease-Vergabe, leases.go)
+func (t *shareTable) otherWriters(owner *openFile, p string) bool {
+	k := shareKey(p)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for o, e := range t.m {
+		if o != owner && e.key == k && e.access&accWrite != 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func (t *shareTable) release(owner *openFile) {
 	t.mu.Lock()
 	delete(t.m, owner)

@@ -1,6 +1,7 @@
 package smb
 
-// Lease-Break (0.80.4, nur Time-Machine-Freigaben, siehe aapl.go tmFileCtxs): Ein Lease (RqLs) erlaubt dem
+// Lease-Break (0.80.4 Time-Machine-Freigaben mit R/W/H, siehe aapl.go tmFileCtxs; seit 0.80.5 auch alle anderen
+// Freigaben mit R, siehe plainLease): Ein Lease (RqLs) erlaubt dem
 // Client, Daten zu puffern. Oeffnet ein anderer Client (anderer Lease-Schluessel) dieselbe Datei, muss der
 // Server dem Halter vorher einen Lease Break melden (MS-SMB2 3.3.4.7), auf dessen Bestaetigung (Acknowledgment,
 // 3.3.5.22.2) warten - hoechstens leaseBreakWait - und erst dann den neuen Zugriff zulassen.
@@ -33,6 +34,54 @@ type leaseEnt struct {
 type leaseTab struct {
 	mu sync.Mutex
 	m  map[string][]*leaseEnt // Schluessel: Dateipfad
+}
+
+// leaseCtx: RqLs-Kontext der Create-Anfrage beantworten. Gewaehrt wird der angefragte Zustand, begrenzt auf
+// mask; of bekommt Schluessel und Zustand (leaseGrant traegt ihn ein). Ohne RqLs oder ohne gewaehrbaren
+// Zustand: ok == false.
+func leaseCtx(msg []byte, of *openFile, mask uint32) (ctxOut, bool) {
+	rq, ok := createCtx(msg, "RqLs")
+	if !ok || (len(rq) != 32 && len(rq) != 52) {
+		return ctxOut{}, false
+	}
+	want := binary.LittleEndian.Uint32(rq[16:20])
+	granted := want & mask
+	if trace {
+		log.Printf("smb trace: RqLs len %d state 0x%x flags 0x%x granted 0x%x", len(rq), want, binary.LittleEndian.Uint32(rq[20:24]), granted)
+	}
+	if granted == 0 {
+		return ctxOut{}, false
+	}
+	if of != nil {
+		copy(of.leaseKey[:], rq[0:16])
+		of.leaseState = granted
+	}
+	r := make([]byte, len(rq))
+	copy(r[0:16], rq[0:16])
+	binary.LittleEndian.PutUint32(r[16:20], granted)
+	if len(rq) == 52 {
+		binary.LittleEndian.PutUint16(r[48:50], 1) // Epoch
+	}
+	return ctxOut{"RqLs", r}, true
+}
+
+// plainLease (0.80.5): Leases auch fuer Freigaben ohne Time Machine (Windows, Linux, macOS ohne TM). Gewaehrt wird
+// nur Lesen (R): der Client darf Lesedaten puffern, aber nichts Ungeschriebenes halten und kein Handle ueber
+// Close hinaus offen lassen (kein W/H) - dann kann ein Bruch nie Daten kosten und braucht keine Bestaetigung.
+// Bedingungen: nur Dateien (keine Verzeichnisse, keine Streams) und kein anderes Handle mit Schreibzugriff, sonst
+// koennte der Cache veralten, ohne dass ein Bruch ihn ankuendigt (gebrochen wird beim Oeffnen, siehe breakLeases).
+func (c *conn) plainLease(msg, body []byte, of *openFile) (ctxOut, bool) {
+	if of == nil || of.isDir || of.stream || of.path == "" || len(body) < 3 {
+		return ctxOut{}, false
+	}
+	if c.s.shares.otherWriters(of, of.path) {
+		return ctxOut{}, false
+	}
+	x, ok := leaseCtx(msg, of, leaseRead)
+	if ok {
+		c.s.leaseGrant(c, of)
+	}
+	return x, ok
 }
 
 // leaseGrant: den beim Create gewaehrten Lease (of.leaseKey/of.leaseState) eintragen

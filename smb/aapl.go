@@ -182,25 +182,8 @@ func tmFileCtxs(msg, body []byte, of *openFile) (ctxs []ctxOut, lease bool) {
 	if body[56]&0x10 != 0 { // Verzeichnis: kein Lease, kein Durable
 		return nil, false
 	}
-	var granted uint32
-	if rq, ok := createCtx(msg, "RqLs"); ok && (len(rq) == 32 || len(rq) == 52) {
-		granted = binary.LittleEndian.Uint32(rq[16:20]) & leaseAll
-		if trace {
-			log.Printf("smb trace: RqLs len %d state 0x%x flags 0x%x", len(rq), binary.LittleEndian.Uint32(rq[16:20]), binary.LittleEndian.Uint32(rq[20:24]))
-		}
-		if granted != 0 {
-			if of != nil {
-				copy(of.leaseKey[:], rq[0:16])
-				of.leaseState = granted
-			}
-			r := make([]byte, len(rq))
-			copy(r[0:16], rq[0:16])
-			binary.LittleEndian.PutUint32(r[16:20], granted)
-			if len(rq) == 52 {
-				binary.LittleEndian.PutUint16(r[48:50], 1) // Epoch
-			}
-			ctxs, lease = append(ctxs, ctxOut{"RqLs", r}), true
-		}
+	if x, ok := leaseCtx(msg, of, leaseAll); ok {
+		ctxs, lease = append(ctxs, x), true
 	}
 	if dh, ok := createCtx(msg, "DH2Q"); ok && trace {
 		log.Printf("smb trace: DH2Q len %d timeout %d flags 0x%x", len(dh), binary.LittleEndian.Uint32(dh[0:4]), binary.LittleEndian.Uint32(dh[4:8]))
@@ -224,11 +207,23 @@ func tmFileCtxs(msg, body []byte, of *openFile) (ctxs []ctxOut, lease bool) {
 // macCreateReply: Contexts an die Create-Antwort haengen: AAPL (macOS-Unterstuetzung, falls der Mac fragt) und
 // Lease/Durable Handle an Dateien einer Time-Machine-Freigabe
 func (c *conn) macCreateReply(msg []byte, root string, sh *Share, body []byte, of *openFile) []byte {
-	on, model, tm := c.s.MacState()
-	if !on || len(body) != createRespFixed {
+	if len(body) != createRespFixed {
 		return body
 	}
+	on, model, tm := c.s.MacState()
 	var list []ctxOut
+	if !on || !tm || sh == nil || !sh.TM { // alle anderen Freigaben: Lesecache-Lease (leases.go plainLease)
+		if x, ok := c.plainLease(msg, body, of); ok {
+			list = append(list, x)
+			body[2] = oplockLease
+		}
+	}
+	if !on {
+		if len(list) == 0 {
+			return body
+		}
+		return withCreateCtxs(body, list)
+	}
 	if req, ok := createCtx(msg, "AAPL"); ok {
 		if data := aaplData(req, model, !caseInsensitiveFS(root), tm && sh != nil && sh.TM); data != nil {
 			if trace {

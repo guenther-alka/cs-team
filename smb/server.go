@@ -582,9 +582,7 @@ func (s *Server) smb1Negotiate(msg []byte) []byte {
 		}
 		if string(msg[p:q]) == "SMB 2.???" {
 			b := negotiateBody(s.guid)
-			if _, _, tm := s.MacState(); tm {
-				b[24] |= capLeasing // macOS fragt Durable Handles (Time Machine) nur bei LEASING und sendet dann RqLs/DH2Q (aapl.go)
-			}
+			b[24] |= capLeasing // Leases immer anbieten (0.80.5): Time Machine R/W/H, sonst nur R (leases.go plainLease)
 			binary.LittleEndian.PutUint16(b[4:6], 0x02FF)
 			return append(header(cmdNegotiate, statusSuccess, 0, 0, 0), b...)
 		}
@@ -609,9 +607,7 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 		}
 	}
 	b := negotiateBody(s.guid)
-	if _, _, tm := s.MacState(); tm {
-		b[24] |= capLeasing // macOS fragt Durable Handles (Time Machine) nur bei LEASING und sendet dann RqLs/DH2Q (aapl.go)
-	}
+	b[24] |= capLeasing // Leases immer anbieten (0.80.5): Time Machine R/W/H, sonst nur R (leases.go plainLease)
 	if !want311 {
 		cn.mu.Lock()
 		cn.dialect = dialect210

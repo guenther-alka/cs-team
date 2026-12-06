@@ -1,5 +1,7 @@
 cs-team changelog (newest first)
 
+2026-12-06  0.80.5 Leases fuer alle Freigaben (smb/leases.go plainLease: nur R, nicht neben fremdem Schreiber, Break ohne Ack, LEASING immer im Negotiate), NFC/NFD-Namensaufloesung (smb/path.go unicodeName, golang.org/x/text/unicode/norm). Tests: leases_plain_test.go, path_unicode_test.go.
+
 2026-12-06  0.80.4 Quota-Anzeige (smb/quota.go: ZFS userquota in FileFsSize/FullSize), Lease-Break (smb/leases.go: Break-Meldung, Ack, 35 s Timeout, nur TM-Freigaben), benannte Datenstroeme fuer macOS (smb/streams.go: .cs_streams, FILE_NAMED_STREAMS, Rename/Delete folgen), ACL-Empfehlung je Plattform in der Freigabentabelle (Linux: posix), Sprachen. Tests: quota_test.go, leases_test.go, streams_test.go.
 
 2026-12-06  0.80.3 Durable Reconnect (DH2C): smb/durable.go (Parken beim Verbindungsabbruch, Uebernahme per FileId/CreateGuid, Ablauf), serverweite FileIds, closeAll parkt Durable-Dateien; macOS hat DH2C im Test nicht ausgeloest: smbfs meldet bei Abbruch "Reconnect", verwirft aber sofort alle Schreibzugriffe (Fehler 57), TM-Mounts werden nicht neu verbunden (nur Unit-Tests). UI: Empfehlung nfsv4/passthrough/passthrough in den Spaltenueberschriften acltype/aclmode/aclinherit, Abweichungen gelb; Sprachen.

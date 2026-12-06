@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // winReserved: Windows-reservierte Geraetenamen (Groß-/Kleinschreibung egal, mit oder ohne
@@ -57,7 +59,7 @@ func resolvePath(root, smbPath string) (string, bool) {
 			if !validateComponent(seg) {
 				return "", false
 			}
-			p = filepath.Join(p, seg)
+			p = filepath.Join(p, unicodeName(p, seg))
 		}
 	}
 	p = filepath.Clean(p)
@@ -68,6 +70,44 @@ func resolvePath(root, smbPath string) (string, bool) {
 		return "", false
 	}
 	return p, true
+}
+
+// unicodeName (0.80.5): macOS schickt Namen mit Umlauten zerlegt (NFD: "a" + U+0308), Windows und Linux zusammengesetzt
+// (NFC: U+00E4). Dasselbe sichtbare Wort ist dann zwei verschiedene Dateinamen. Gibt es seg in dir nicht so, wie es
+// geschickt wurde, aber einen Eintrag, der nach NFC-Normalisierung gleich ist, wird dessen gespeicherter Name
+// verwendet - so findet jeder Client die Datei, egal wie sie angelegt wurde, und ein "neu anlegen" kollidiert mit
+// der vorhandenen. Reine ASCII-Namen kosten nichts. Gespeichert wird weiterhin, was der Client schickt.
+func unicodeName(dir, seg string) string {
+	ascii := true
+	for i := 0; i < len(seg); i++ {
+		if seg[i] >= 0x80 {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		return seg
+	}
+	if _, err := os.Lstat(filepath.Join(dir, seg)); err == nil {
+		return seg
+	}
+	f, err := os.Open(dir)
+	if err != nil {
+		return seg
+	}
+	defer f.Close()
+	want := norm.NFC.String(seg)
+	for {
+		names, err := f.Readdirnames(256)
+		for _, n := range names {
+			if n != seg && norm.NFC.String(n) == want {
+				return n
+			}
+		}
+		if err != nil {
+			return seg
+		}
+	}
 }
 
 // noSymlinkInPath: lehnt ab, wenn root selbst oder ein Zwischensegment zwischen root und p ein
