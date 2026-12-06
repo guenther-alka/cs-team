@@ -134,7 +134,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.79.0" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.79.1" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -616,6 +616,21 @@ func cspHost(host string) string {
 	return host
 }
 
+// wsHost: Host-Header (Name[:Port]) fuer connect-src, nur mit gueltigem Namen und numerischem Port (sonst leer).
+func wsHost(host string) string {
+	name, port := host, ""
+	if i := strings.LastIndex(host, ":"); i > 0 {
+		name, port = host[:i], host[i+1:]
+		if port == "" || len(port) > 5 || strings.Trim(port, "0123456789") != "" {
+			return ""
+		}
+	}
+	if cspHost(name) == "" {
+		return ""
+	}
+	return host
+}
+
 // secHeaders: Sicherheits-Header fÃƒÂ¼r alle Antworten (Clickjacking, MIME-Sniffing, Referrer, Skript-Quellen).
 // Das Skript liegt in web/app.js (eingebettet per go:embed), deshalb script-src 'self' ohne 'unsafe-inline': eingeschleustes
 // Markup kann kein Skript ausfÃƒÂ¼hren. Stil bleibt 'unsafe-inline' (style=-Attribute der OberflÃƒÂ¤che); fremde Quellen sind gesperrt.
@@ -645,10 +660,14 @@ func secHeaders(next http.Handler) http.Handler {
 		if fh := cspHost(r.Host); fh != "" {
 			fsrc += " https://" + fh + " https://" + fh + ":*"
 		}
+		ws := "" // Host-Header nur geprueft uebernehmen (sonst reicht 'self')
+		if wh := wsHost(r.Host); wh != "" {
+			ws = " ws://" + wh + " wss://" + wh
+		}
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "+
-			"img-src 'self' data: blob:; frame-src "+fsrc+"; connect-src 'self' ws://"+r.Host+" wss://"+r.Host+strings.TrimPrefix(fsrc, "'self'")+"; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'")
+			"img-src 'self' data: blob:; frame-src "+fsrc+"; connect-src 'self'"+ws+strings.TrimPrefix(fsrc, "'self'")+"; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'")
 		if r.TLS != nil {
 			h.Set("Strict-Transport-Security", "max-age=15552000")
 		}

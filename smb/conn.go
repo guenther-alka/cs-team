@@ -463,6 +463,9 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	if !ok {
 		return fail(cmdCreate, statusAccessDenied, h)
 	}
+	if isHiddenRoot(req.name) {
+		return fail(cmdCreate, statusObjectNameNotFound, h)
+	}
 	if isZFSDir(req.name) { // Snapshots nur, wenn fuer die Freigabe eingeschaltet; .zfs zeigt direkt auf .zfs/snapshot
 		if t.sh == nil || !t.sh.Snaps {
 			return fail(cmdCreate, statusObjectNameNotFound, h)

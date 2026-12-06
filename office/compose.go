@@ -84,13 +84,15 @@ func (s *Svc) load(ctx context.Context, me string, src srcRef, budget *int64) (l
 			return loaded{}, errNotFound
 		}
 		defer rc.Close()
-		if *budget -= m.Size; *budget < 0 {
+		if m.Size > *budget {
 			return loaded{}, errTooLarge
 		}
-		b, err := io.ReadAll(io.LimitReader(rc, maxImport+1))
-		if err != nil || len(b) > maxImport {
+		// Budget nach den tatsaechlich gelesenen Bytes (die Metadaten-Groesse kann abweichen): alle Quellen zusammen max. maxImport
+		b, err := io.ReadAll(io.LimitReader(rc, *budget+1))
+		if err != nil || int64(len(b)) > *budget {
 			return loaded{}, errTooLarge
 		}
+		*budget -= int64(len(b))
 		l := loaded{title: strings.TrimSuffix(files.Base(src.Name), path.Ext(src.Name))}
 		switch ext {
 		case ".pdf":

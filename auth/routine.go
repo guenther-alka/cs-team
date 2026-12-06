@@ -493,9 +493,28 @@ func (a *Auth) confirm(r *http.Request, pass string) (int, string) {
 	if a.locked(key) {
 		return http.StatusTooManyRequests, "too many attempts"
 	}
-	if _, ok := a.verify(r.Context(), name, pass); !ok {
+	u, _ := a.get(r.Context(), name)
+	twofa := u.TOTP != "" && u.Source != "dir"
+	pw, code, kind := pass, "", byte(0)
+	if twofa { // Konto mit 2FA: wie bei der Anmeldung Passwort + Code (TOTP oder Wiederherstellungscode) in einem Feld
+		pw, code, kind = splitCode(pass)
+		if kind == 0 {
+			a.failed(key)
+			return http.StatusForbidden, "password + 2FA code required"
+		}
+	}
+	if _, ok := a.verify(r.Context(), name, pw); !ok {
 		a.failed(key)
 		return http.StatusForbidden, "wrong password"
+	}
+	if twofa {
+		a.tmu.Lock()
+		ok := a.codeOK(r.Context(), u, name, code)
+		a.tmu.Unlock()
+		if !ok {
+			a.failed(key)
+			return http.StatusForbidden, "wrong 2FA code"
+		}
 	}
 	a.ok(key)
 	return 0, ""

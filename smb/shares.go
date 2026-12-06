@@ -70,6 +70,15 @@ func (s *Server) SetPrimarySnaps(b bool) {
 }
 
 // isZFSDir: erster Pfadteil ".zfs"?
+// isHiddenRoot: Verwaltungsordner des illumos-Kernel-SMB an der Dataset-Wurzel ($EXTEND, .$EXTEND: Quota-Datei) -
+// fuer Clients unsichtbar und nicht erreichbar (wie beim Kernel-SMB selbst).
+func isHiddenRoot(rel string) bool {
+	if i := strings.IndexByte(rel, '\\'); i >= 0 {
+		rel = rel[:i]
+	}
+	return strings.EqualFold(rel, "$EXTEND") || strings.EqualFold(rel, ".$EXTEND")
+}
+
 func isZFSDir(rel string) bool {
 	if i := strings.IndexByte(rel, '\\'); i >= 0 {
 		rel = rel[:i]
@@ -95,19 +104,18 @@ func shareDirNames(sh *Share, p string) ([]string, error) {
 	if err != nil || sh == nil || p != filepath.Clean(sh.Root) {
 		return names, err
 	}
-	if !sh.Snaps {
-		l := names[:0]
-		for _, n := range names {
-			if !strings.EqualFold(n, ".zfs") {
-				l = append(l, n)
-			}
-		}
-		return l, nil
-	}
+	l := names[:0]
+	hasZFS := false
 	for _, n := range names {
-		if n == ".zfs" {
-			return names, nil
+		if isHiddenRoot(n) || (!sh.Snaps && strings.EqualFold(n, ".zfs")) {
+			continue
 		}
+		hasZFS = hasZFS || n == ".zfs"
+		l = append(l, n)
+	}
+	names = l
+	if !sh.Snaps || hasZFS {
+		return names, nil
 	}
 	if fi, e := os.Stat(filepath.Join(p, ".zfs", "snapshot")); e == nil && fi.IsDir() {
 		names = append(names, ".zfs")

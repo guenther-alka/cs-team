@@ -8,6 +8,7 @@ package news
 import (
 	"context"
 	"encoding/json"
+	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -72,7 +73,9 @@ func New(st store.Store) *Svc {
 
 func (s *Svc) save(it *Item) {
 	b, _ := json.Marshal(it)
-	s.St.Put(context.Background(), key(it.ID), b, "")
+	if _, err := s.St.Put(context.Background(), key(it.ID), b, ""); err != nil {
+		log.Printf("news: save %s: %v", it.ID, err)
+	}
 }
 
 func (s *Svc) newID() string {
@@ -124,11 +127,12 @@ func (s *Svc) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 		all, groups := targets(r.Context())
 		s.mu.Lock()
 		out := []view{}
+		var gone []string
 		for id, it := range s.items {
 			if expired(it, today) {
 				if d, err := time.Parse(layout, it.Until); err == nil && now.Sub(d) > keepDays*24*time.Hour { // lange abgelaufen: entfernen
 					delete(s.items, id)
-					s.St.Delete(context.Background(), key(id))
+					gone = append(gone, id)
 				}
 				continue
 			}
@@ -137,6 +141,9 @@ func (s *Svc) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 			}
 		}
 		s.mu.Unlock()
+		for _, id := range gone { // Speicherzugriff ausserhalb der globalen Sperre
+			s.St.Delete(context.Background(), key(id))
+		}
 		sort.Slice(out, func(i, j int) bool { // neueste zuerst; gleiche Sekunde: die spaeter angelegte (Nummer = Mikrosekunden in Basis 36, gleich lang)
 			if out[i].Created != out[j].Created {
 				return out[i].Created > out[j].Created

@@ -380,6 +380,10 @@ func (a *Auth) ensureDir(ctx context.Context, id loginID, du DirUser, pass strin
 		log.Printf("auth: %s@%s refused: %s is the name of a system account", id.Name, id.Realm, id.Key)
 		return Account{}, ErrBadDir
 	}
+	if have && cur.Disabled { // vom Admin (oder Jahreswechsel) deaktiviert: die Verzeichnis-Anmeldung reaktiviert nicht
+		log.Printf("auth: %s@%s refused: account %s is disabled in cs-team", id.Name, id.Realm, id.Key)
+		return Account{}, ErrBadDir
+	}
 	if have && cur.Realm != "" && cur.Realm != id.Realm {
 		log.Printf("auth: %s@%s refused: the name %s belongs to a user of the directory %s", id.Name, id.Realm, id.Key, cur.Realm)
 		return Account{}, ErrBadDir
@@ -394,7 +398,7 @@ func (a *Auth) ensureDir(ctx context.Context, id loginID, du DirUser, pass strin
 	}
 	err := a.mutate(ctx, func(m map[string]Account) error {
 		u := m[id.Key]
-		u.Hash, u.Disabled, u.Must = hash, false, false
+		u.Hash, u.Must = hash, false
 		u.DirSeen = seen
 		u.Realm, u.Source = id.Realm, "dir"
 		u.Groups = []string{grp}

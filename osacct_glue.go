@@ -41,9 +41,14 @@ func osSrc(a *auth.Auth) func(context.Context) ([]osacct.User, []osacct.Group, o
 			}
 		}
 		prim := osacct.Group{Name: auth.DefaultGroup}
+		for _, g := range gs { // Gid der Standardgruppe aus der Gruppenliste, nicht vom zuletzt gelesenen Konto
+			if g.Name == auth.DefaultGroup && g.Gid > 0 {
+				prim.Gid = g.Gid
+			}
+		}
 		var users []osacct.User
 		for _, u := range us {
-			if u.Gid > 0 {
+			if prim.Gid == 0 && u.Gid > 0 { // Rueckfall: erstes Konto mit primaerer Gid
 				prim.Gid = u.Gid
 			}
 			if len(member[u.Name]) == 0 { // nur Mitglieder exportierter Gruppen

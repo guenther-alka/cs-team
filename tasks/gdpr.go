@@ -92,8 +92,11 @@ func (s *Svc) ExportUser(ctx context.Context, user string, zw *zip.Writer) error
 	s.mu.Lock()
 	var list []Task
 	for _, t := range s.tasks {
-		if t.By == user || t.Assignee == user {
-			list = append(list, *t)
+		if t.By == user || t.Assignee == user { // tiefe Kopie (Verlauf/Listen) unter der Sperre: Marshal danach ohne Race
+			var c Task
+			if b, err := json.Marshal(t); err == nil && json.Unmarshal(b, &c) == nil {
+				list = append(list, c)
+			}
 		}
 	}
 	s.mu.Unlock()

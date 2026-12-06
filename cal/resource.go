@@ -74,8 +74,8 @@ func (b *Backend) conflict(ctx context.Context, ci *calRef, c *ical.Calendar, sk
 		}
 	}
 	objs, err := b.ListCalendarObjects(ctx, davPath(auth.User(ctx), ci.cid, ""), nil)
-	if err != nil {
-		return ""
+	if err != nil { // Belegung nicht pruefbar: nicht buchen (sonst Doppelbuchung moeglich)
+		return "resource calendar cannot be checked right now, try again"
 	}
 	for _, o := range objs {
 		if skipObj != "" && strings.HasSuffix(o.Path, "/"+skipObj) {

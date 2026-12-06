@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -39,8 +40,31 @@ var zfsRun = func(args ...string) (string, error) {
 	return string(out), nil
 }
 
-// zfsFilesystems: alle gemounteten Dateisysteme; acltype fehlt auf Systemen ohne diese Eigenschaft ("-")
+var (
+	zfsMu  sync.Mutex
+	zfsAt  time.Time
+	zfsMem []zfsFS
+)
+
+// zfsFilesystems: zfs list fuer wenige Sekunden zwischengespeichert (Statusabfragen der Oberflaeche),
+// zfsSetProp leert den Cache.
 func zfsFilesystems() []zfsFS {
+	zfsMu.Lock()
+	defer zfsMu.Unlock()
+	if time.Since(zfsAt) > 5*time.Second {
+		zfsMem, zfsAt = zfsListFresh(), time.Now()
+	}
+	return append([]zfsFS(nil), zfsMem...)
+}
+
+func zfsCacheReset() {
+	zfsMu.Lock()
+	zfsAt = time.Time{}
+	zfsMu.Unlock()
+}
+
+// zfsListFresh: alle gemounteten Dateisysteme; acltype fehlt auf Systemen ohne diese Eigenschaft ("-")
+func zfsListFresh() []zfsFS {
 	cols := "name,mountpoint,sharesmb,acltype,aclmode,aclinherit"
 	out, err := zfsRun("list", "-H", "-t", "filesystem", "-o", cols)
 	if err != nil {
@@ -118,6 +142,7 @@ func zfsSetProp(ds, prop, val string) error {
 	for _, z := range zfsFilesystems() {
 		if z.Name == ds {
 			_, err := zfsRun("set", prop+"="+val, ds)
+			zfsCacheReset()
 			return err
 		}
 	}

@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -49,6 +50,45 @@ func (s *Svc) raw(r *http.Request, method, p string) *httptest.ResponseRecorder 
 		req.Header.Set("X-Forwarded-For", f)
 	}
 	rec := httptest.NewRecorder()
+	s.H.ServeHTTP(rec, req)
+	return rec
+}
+
+// capRec: Antwort-Puffer mit Obergrenze (rawCap); darueber bricht der Handler mit Schreibfehler ab.
+type capRec struct {
+	h    http.Header
+	code int
+	b    bytes.Buffer
+	max  int
+	over bool
+}
+
+func (c *capRec) Header() http.Header { return c.h }
+func (c *capRec) WriteHeader(code int) {
+	if c.code == 0 {
+		c.code = code
+	}
+}
+func (c *capRec) Write(p []byte) (int, error) {
+	if c.code == 0 {
+		c.code = 200
+	}
+	if c.over || c.b.Len()+len(p) > c.max {
+		c.over = true
+		return 0, errors.New("response too large")
+	}
+	return c.b.Write(p)
+}
+
+// rawCap: wie raw, puffert aber hoechstens max Bytes.
+func (s *Svc) rawCap(r *http.Request, method, p string, max int) *capRec {
+	req := httptest.NewRequest(method, p, nil)
+	req.Header.Set("Authorization", r.Header.Get("Authorization"))
+	req.RemoteAddr = r.RemoteAddr
+	if f := r.Header.Get("X-Forwarded-For"); f != "" {
+		req.Header.Set("X-Forwarded-For", f)
+	}
+	rec := &capRec{h: http.Header{}, max: max}
 	s.H.ServeHTTP(rec, req)
 	return rec
 }
@@ -103,12 +143,12 @@ func (s *Svc) readFile(r *http.Request, f fileRef, vision bool) (*fileText, *ima
 			return nil, nil, fmt.Errorf("file too large (max %d MB): %s", limit>>20, f.Name)
 		}
 	}
-	g := s.raw(r, http.MethodGet, p)
-	if g.Code != 200 {
+	g := s.rawCap(r, http.MethodGet, p, int(limit)+1) // ohne Content-Length nie mehr als limit puffern
+	if g.code != 200 && !g.over {
 		return nil, nil, errors.New("file not found or no access: " + f.Name)
 	}
-	b := g.Body.Bytes()
-	if int64(len(b)) > limit {
+	b := g.b.Bytes()
+	if g.over || int64(len(b)) > limit {
 		return nil, nil, fmt.Errorf("file too large (max %d MB): %s", limit>>20, f.Name)
 	}
 	label := f.Name

@@ -13,6 +13,9 @@ func (b *Backend) RenameUser(ctx context.Context, from, to string) error {
 	if from == "" || to == "" || strings.ContainsAny(from+to, "/~") || strings.HasPrefix(from, "@") || strings.HasPrefix(from, "_") {
 		return nil
 	}
+	if strings.EqualFold(from, to) { // gleicher Name: Kopieren und Loeschen wuerde den Kalender loeschen
+		return nil
+	}
 	op, np := "cal/"+from+"/", "cal/"+to+"/"
 	infos, err := b.St.List(ctx, op)
 	if err != nil {

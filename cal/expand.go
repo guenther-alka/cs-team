@@ -161,6 +161,9 @@ func ruleSet(ev *ical.Event, start time.Time) *rrule.Set {
 	if err != nil {
 		return nil
 	}
+	if opt.Freq > rrule.DAILY { // feiner als taeglich (PUT lehnt das ab, hasFineRRule): alte/importierte Daten nicht aufblaehen (CPU)
+		return nil
+	}
 	opt.Dtstart = start
 	r, err := rrule.NewRRule(*opt)
 	if err != nil {

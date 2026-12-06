@@ -344,7 +344,10 @@ func (s *Svc) complete1(ctx context.Context, c Config, system string, ms []msg) 
 func (s *Svc) call(ctx context.Context, c Config, system string, ms []msg, noThink bool) (string, error) {
 	cl := chat.SafeClient(c.Private, 120*time.Second)
 	var body []byte
-	req, _ := http.NewRequestWithContext(ctx, "POST", c.endpoint(), nil)
+	req, rerr := http.NewRequestWithContext(ctx, "POST", c.endpoint(), nil)
+	if rerr != nil { // ungueltige Adresse: Fehler statt nil-Zugriff
+		return "", rerr
+	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "cs-team")
 	if c.Provider == "anthropic" {

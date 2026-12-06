@@ -17,7 +17,7 @@ const fsctlPipeTransceive uint32 = 0x0011C017
 func (c *conn) handleIoctl(msg []byte, h parsedHeader) []byte {
 	b := msg[64:]
 	if len(b) < 56 {
-		return nil
+		return nil // dispatch antwortet NOT_SUPPORTED, die Verbindung bleibt bestehen
 	}
 	ctl := binary.LittleEndian.Uint32(b[4:8])
 	if ctl != fsctlPipeTransceive {

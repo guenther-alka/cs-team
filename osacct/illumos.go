@@ -3,6 +3,7 @@
 package osacct
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -38,7 +39,9 @@ func (b *illumos) OS() string { return runtime.GOOS } // illumos oder solaris (S
 func (b *illumos) ValidName(n string) bool { return len(n) <= maxNameLen && illumosName.MatchString(n) }
 
 func run(name string, args ...string) (string, error) {
-	out, err := exec.Command(name, args...).CombinedOutput()
+	ctx, cancel := context.WithTimeout(context.Background(), execTimeout) // haengender Systembefehl blockiert sonst den Passwort-Abgleich
+	defer cancel()
+	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
 	s := strings.TrimSpace(string(out))
 	if err != nil {
 		return s, fmt.Errorf("%s %s: %v: %s", name, strings.Join(args, " "), err, s)
@@ -48,7 +51,9 @@ func run(name string, args ...string) (string, error) {
 
 // getent liefert die Felder eines passwd-/group-Eintrags oder nil.
 func getent(db, name string) []string {
-	out, err := exec.Command("getent", db, name).Output()
+	ctx, cancel := context.WithTimeout(context.Background(), execTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "getent", db, name).Output()
 	if err != nil {
 		return nil
 	}

@@ -107,7 +107,10 @@ type modelInfo struct {
 // listModels fragt die Modell-Liste des Anbieters ab (mit dem gemerkten bzw. eingegebenen Schlüssel; Server-Adressprüfung wie beim Chat).
 func (s *Svc) listModels(ctx context.Context, c Config) ([]modelInfo, error) {
 	cl := chat.SafeClient(c.Private, 20*time.Second)
-	req, _ := http.NewRequestWithContext(ctx, "GET", modelsURL(c), nil)
+	req, rerr := http.NewRequestWithContext(ctx, "GET", modelsURL(c), nil)
+	if rerr != nil { // ungueltige Adresse: Fehler statt nil-Zugriff
+		return nil, rerr
+	}
 	req.Header.Set("User-Agent", "cs-team")
 	if c.Provider == "anthropic" {
 		req.Header.Set("x-api-key", c.Key)

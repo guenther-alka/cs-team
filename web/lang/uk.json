@@ -1,4 +1,6 @@
 {
+ "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):": "Введіть пароль для підтвердження (з 2FA: допишіть код одразу після нього):",
+ "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)": "Пароль для підтвердження (з 2FA: допишіть код одразу після нього)",
  "ZFS-Snaps": "Знімки ZFS",
  "wieder aktivieren (letzter Zustand)": "увімкнути знову (останній стан)",
  "nur globaladmins": "лише globaladmins",

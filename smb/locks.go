@@ -27,6 +27,7 @@ const (
 	statusRangeNotLocked   uint32 = 0xC000007E
 
 	maxLocksPerRequest = 64
+	maxLocksTotal      = 100000 // alle Byte-Range-Sperren des Servers (Speicherschutz)
 )
 
 type brl struct {
@@ -39,6 +40,7 @@ type brl struct {
 type lockTable struct {
 	mu      sync.Mutex
 	m       map[string][]brl
+	n       int // Anzahl Sperren in m
 	waiters []*lockWaiter // wartende Sperranfragen (lockwait.go)
 }
 
@@ -77,6 +79,7 @@ func (t *lockTable) unlock(path string, owner *openFile, off, end uint64) bool {
 	ls := t.m[path]
 	for i, l := range ls {
 		if l.owner == owner && l.off == off && l.end == end {
+			t.n--
 			ls = append(ls[:i], ls[i+1:]...)
 			if len(ls) == 0 {
 				delete(t.m, path)
@@ -102,6 +105,8 @@ func (t *lockTable) releaseOwner(owner *openFile) {
 		for _, l := range ls {
 			if l.owner != owner {
 				keep = append(keep, l)
+			} else {
+				t.n--
 			}
 		}
 		if len(keep) == 0 {

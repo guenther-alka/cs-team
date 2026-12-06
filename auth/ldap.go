@@ -140,7 +140,7 @@ func simpleBind(ctx context.Context, c ldapCheck, user, pass string) (*ldap.Conn
 	names := bindNames(c.realm, user)
 	if c.bindDN != "" { // manche Verzeichnisse können keinen UPN-Bind: den DN über das Dienstkonto suchen
 		if dn := userDN(ctx, conn, c, user); dn != "" {
-			names = append([]string{dn}, names...)
+			names = []string{dn} // DN bekannt: nur ein Bind (jeder Fehlversuch zaehlt im AD fuer die Kontosperre)
 		}
 	}
 	last := error(ErrBadDir)
@@ -149,8 +149,8 @@ func simpleBind(ctx context.Context, c ldapCheck, user, pass string) (*ldap.Conn
 		if err == nil {
 			return conn, nil
 		}
-		if last = dirErr(err); errors.Is(last, ErrDirDown) {
-			break
+		if last = dirErr(err); errors.Is(last, ErrDirDown) || strings.Contains(err.Error(), "data 52e") {
+			break // AD "data 52e": Konto gefunden, Passwort falsch - weitere Namensformen waeren nur weitere Fehlversuche
 		}
 	}
 	conn.Close()

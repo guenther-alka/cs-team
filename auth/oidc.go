@@ -66,7 +66,12 @@ var oidcCfg struct {
 
 var (
 	oidcAllowHTTP bool // nur Tests: http-Adressen des Anbieters zulassen
-	oidcClient    = &http.Client{Timeout: 10 * time.Second}
+	oidcClient    = &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 3 { // Weiterleitungen nur wenige und nur auf https (wie die eingetragene Adresse)
+			return errors.New("too many redirects")
+		}
+		return oidcCheckURL(req.URL.String())
+	}}
 	oidcMu        sync.Mutex
 	oidcStates    = map[string]oidcState{}
 )

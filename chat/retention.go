@@ -25,13 +25,14 @@ func (s *Svc) purgeOld(ctx context.Context, g string, days int, now time.Time) i
 		c.mu.Lock()
 		keep := c.msgs[:0:0]
 		gone := 0
+		var atts []string
 		for _, m := range c.msgs {
 			if m.ID >= cut {
 				keep = append(keep, m)
 				continue
 			}
 			if m.Att != nil {
-				s.St.Delete(ctx, fileKey(g, cn, m.Att.ID))
+				atts = append(atts, fileKey(g, cn, m.Att.ID))
 			}
 			gone++
 		}
@@ -39,9 +40,13 @@ func (s *Svc) purgeOld(ctx context.Context, g string, days int, now time.Time) i
 			old := c.msgs
 			c.msgs = keep
 			if err := s.save(ctx, c); err != nil {
+				atts = nil
 				c.msgs = old // Speichern gescheitert: Stand behalten, nächster Lauf versucht es erneut
 				gone = 0
 			}
+		}
+		for _, k := range atts { // Anhaenge erst nach erfolgreichem Speichern loeschen
+			s.St.Delete(ctx, k)
 		}
 		c.mu.Unlock()
 		n += gone

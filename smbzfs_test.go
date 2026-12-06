@@ -9,7 +9,8 @@ import (
 
 func TestSMBZFS(t *testing.T) {
 	old := zfsRun
-	defer func() { zfsRun = old }()
+	defer func() { zfsRun = old; zfsCacheReset() }()
+	zfsCacheReset() // zfs list ist zwischengespeichert (0.79.1)
 	var set []string
 	zfsRun = func(a ...string) (string, error) {
 		if a[0] == "set" {

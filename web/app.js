@@ -549,7 +549,7 @@ S.users={
     m+='\n\n'+(pv.snapshot=='none'?t('Es ist kein Snapshot möglich: die Daten sind danach unwiederbringlich weg.'):t('Vorher wird ein Snapshot angelegt.'));
     m+='\n\n'+t('Zusätzlich werden gelöscht: {0} 1:1-Kanäle und eigene Chat-Anhänge.',c.chat||0);const an=pv.anon||{};m+='\n\n'+t('Wird anonymisiert: {0} Chat-Einträge, {1} Aufgaben, {2} Termine anderer Kalender.',an.chat||0,an.tasks||0,an.events||0);
     const dr=await uiDlg(m,{cancel:1,chk:t('Namen in Chat, Aufgaben und Terminen durch „{0}“ ersetzen (anonymisieren)',pv.replacement||''),chkv:true});if(!dr)return;
-    const p=await uiPrompt(t('Zur Bestätigung dein Passwort eingeben:'),'',1);if(!p)return;
+    const p=await uiPrompt(t('Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):'),'',1);if(!p)return;
     let ns=false;
     if(pv.snapshot=='none'){if(!await uiAsk(t('Ohne Snapshot löschen?')))return;ns=true;}
     if(await api('POST','/api/users/'+encodeURIComponent(k)+'/delete',{password:p,noSnapshot:ns,anonymize:dr.checked,hardDelete:hard})){sel=null;await this.load();this.home();upd();}
@@ -779,7 +779,7 @@ async function wzDraw(){
     const rd=()=>{if($('#wcc'))WZ.P.carry={cal:$('#wcc').checked,chat:$('#wch').checked,tasks:$('#wct').checked};if($('#wna'))WZ.P.newAdmins=$('#wna').checked;if($('#wlp'))WZ.P.pattern=$('#wlp').value.trim();if($('#wla'))WZ.P.archive=$('#wla').value.trim();};
     b.querySelectorAll('input[type=checkbox],#wlp,#wla').forEach(i=>i.onchange=rd);
     b.querySelectorAll('a[data-u]').forEach(a=>a.onclick=async e=>{e.preventDefault();
-      const pw=await uiPrompt(t('Rückgängig machen? Änderungen an diesen Konten seit dem Wechsel gehen verloren.')+'\n\n'+t('Passwort zur Bestätigung'),'',1);if(!pw)return;
+      const pw=await uiPrompt(t('Rückgängig machen? Änderungen an diesen Konten seit dem Wechsel gehen verloren.')+'\n\n'+t('Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)'),'',1);if(!pw)return;
       if(await api('POST','/api/routines/undo/'+encodeURIComponent(a.dataset.u),{password:pw})){await S.groups.load();wzDraw();}});
     f.innerHTML='<button id="wzt0">'+esc(t('Vorlagen'))+'</button><span style="flex:1"></span><button class="pr" id="wzn">'+esc(t('Vorschau berechnen'))+'</button>';
     $('#wzt0').onclick=()=>{WZ.tpl=null;wzDraw();};
@@ -811,7 +811,7 @@ async function wzDraw(){
      pl.groups.filter(g=>g.kind!='skip'&&g.kind!='blocked').map(g=>'<div class="row">'+wzKind(g)+' &nbsp;<span class="muted">'+esc(rn?t('{0} wandern mit, {1} bleiben (Wiederholer)',g.move,g.stay):t('{0} wechseln, {1} bleiben',g.move,g.stay))+'</span></div>').join('')+
      (WZ.info.snapshot=='none'?'<div class="wwarn">'+esc(t('Kein Snapshot möglich (kein ZFS-Dataset erkannt und CS_SNAPSHOT_CMD nicht gesetzt).'))+'<br><label><input type="checkbox" id="wzns"> '+esc(t('Ohne Snapshot ausführen (auf eigene Verantwortung)'))+'</label></div>':'<p class="muted">'+esc(WZ.info.snapshot=='auto'?t('Vor dem Lauf wird ein ZFS-Snapshot angelegt: {0}',WZ.info.dataset):t('Vor dem Lauf wird ein Snapshot angelegt (Befehl vom Server eingestellt).'))+'</p>')+
      '<p class="muted">'+esc(t('Vor dem Ausführen wird eine Sicherung der betroffenen Konten und Merklisten angelegt. Rückgängig ist danach im Verlauf möglich.'))+'</p>'+
-     '<div class="row"><input id="wzp" type="password" autocomplete="current-password" placeholder="'+esc(t('Passwort zur Bestätigung'))+'" style="width:260px"></div><div id="wzr"></div>';
+     '<div class="row"><input id="wzp" type="password" autocomplete="current-password" placeholder="'+esc(t('Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)'))+'" style="width:260px"></div><div id="wzr"></div>';
     f.innerHTML='<button id="wzb">'+esc(t('Zurück'))+'</button><span style="flex:1"></span><button class="pr" id="wzn">'+esc(t('Jetzt ausführen'))+'</button>';
     $('#wzb').onclick=()=>{WZ.step=2;wzDraw();};
     $('#wzn').onclick=async()=>{const pw=$('#wzp').value;if(!pw)return;if(WZ.info.snapshot=='none'&&!$('#wzns').checked){alert(t('Kein Snapshot möglich (kein ZFS-Dataset erkannt und CS_SNAPSHOT_CMD nicht gesetzt).'));return;}$('#wzn').disabled=true;
@@ -866,7 +866,7 @@ function ctShow(){
       h+='<div class="row" style="display:flex;gap:8px;align-items:flex-start;'+(x.ctx?'color:#889':'')+'">'+(x.ctx?'<span style="width:16px"></span>':'<input type="checkbox" data-h="'+esc(ctKey(x))+'"'+(CT.sel[ctKey(x)]?' checked':'')+'>')+
         '<span style="white-space:nowrap;font-size:12px">'+esc(new Date(x.time).toLocaleString(LOC,{dateStyle:'short',timeStyle:'short'}))+'</span><b>'+esc(x.by)+'</b><span style="white-space:pre-wrap;word-break:break-word">'+esc(x.t||'')+(x.att?' <span class="muted">&#128206; '+esc(x.att.name)+'</span>':'')+'</span></div>';});
     h+='<div class="wg" style="margin-top:12px"><b>'+esc(t('{0} Nachrichten ausgewählt',nsel))+'</b>'+
-      '<div class="row"><input id="ctp" type="password" autocomplete="current-password" placeholder="'+esc(t('Passwort zur Bestätigung'))+'" style="width:240px"> '+
+      '<div class="row"><input id="ctp" type="password" autocomplete="current-password" placeholder="'+esc(t('Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)'))+'" style="width:240px"> '+
       '<button id="ctex"'+(nsel?'':' disabled')+'>'+esc(t('Beweis sichern (ZIP)'))+'</button> '+(CT.info.ai?'<button id="ctai"'+(nsel?'':' disabled')+'>'+esc(t('KI-Auswertung…'))+'</button> ':'')+'<button id="ctdl"'+(nsel?'':' disabled')+' style="color:#b00020">'+esc(t('Löschen…'))+'</button></div>'+
       '<div id="ctout"></div></div>';
   }

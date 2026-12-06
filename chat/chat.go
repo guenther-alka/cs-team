@@ -210,9 +210,10 @@ func (s *Svc) save(ctx context.Context, c *channel) error {
 	if c.gone {
 		return ErrNoChan
 	}
+	var drop []string // Anhaenge der abgeschnittenen Nachrichten erst nach erfolgreichem Speichern loeschen
 	for len(c.msgs) > maxKeep {
 		if a := c.msgs[0].Att; a != nil {
-			s.St.Delete(ctx, fileKey(c.g, c.c, a.ID))
+			drop = append(drop, fileKey(c.g, c.c, a.ID))
 		}
 		c.msgs = c.msgs[1:]
 	}
@@ -220,6 +221,9 @@ func (s *Svc) save(ctx context.Context, c *channel) error {
 	if _, err := s.St.Put(ctx, chatKey(c.g, c.c), b, ""); err != nil { // C-08: Fehler nicht verschlucken
 		log.Printf("chat: save %s/%s: %v", c.g, c.c, err)
 		return errors.New("storage error")
+	}
+	for _, k := range drop {
+		s.St.Delete(ctx, k)
 	}
 	return nil
 }

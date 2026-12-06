@@ -578,6 +578,7 @@ func (s *Svc) applyDelete(ctx context.Context, mode string, hits []Hit) int {
 		l := by[k]
 		c := s.ch(ctx, l[0].G, l[0].C)
 		var upd []Msg
+		var atts []string // Anhaenge erst nach erfolgreichem Speichern loeschen
 		c.mu.Lock()
 		for _, h := range l {
 			i := find(c, h.ID)
@@ -585,7 +586,7 @@ func (s *Svc) applyDelete(ctx context.Context, mode string, hits []Hit) int {
 				continue
 			}
 			if a := c.msgs[i].Att; a != nil {
-				s.St.Delete(ctx, fileKey(c.g, c.c, a.ID))
+				atts = append(atts, fileKey(c.g, c.c, a.ID))
 			}
 			c.msgs[i] = Msg{ID: h.ID, By: c.msgs[i].By, Del: true}
 			upd = append(upd, c.msgs[i])
@@ -606,6 +607,10 @@ func (s *Svc) applyDelete(ctx context.Context, mode string, hits []Hit) int {
 		}
 		if err := s.save(ctx, c); err != nil {
 			log.Printf("chat: audit save: %v", err)
+		} else {
+			for _, k := range atts {
+				s.St.Delete(ctx, k)
+			}
 		}
 		c.mu.Unlock()
 		for _, m := range upd {

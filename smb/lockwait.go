@@ -32,7 +32,11 @@ func (t *lockTable) lockLocked(path string, owner *openFile, off, end uint64, ex
 			return false
 		}
 	}
+	if t.n >= maxLocksTotal {
+		return false
+	}
 	t.m[path] = append(t.m[path], brl{owner: owner, off: off, end: end, excl: excl})
+	t.n++
 	return true
 }
 

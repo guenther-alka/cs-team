@@ -31,7 +31,7 @@ func davLog(h http.Handler) http.Handler {
 				return // erste Anfrage ohne Anmeldung: normal, der Client meldet sich danach an
 			}
 			ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-			log.Printf("caldav: %d %s %s user=%q ip=%s agent=%q", sw.code, r.Method, r.URL.Path, user, ip, r.UserAgent())
+			log.Printf("caldav: %d %s %q user=%q ip=%s agent=%q", sw.code, r.Method, r.URL.Path, user, ip, r.UserAgent())
 		}
 	})
 }

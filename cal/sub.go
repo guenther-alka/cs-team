@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -179,10 +180,18 @@ func (b *Backend) autoRefresh(ctx context.Context, c *calRef) {
 	if time.Since(time.Unix(last, 0)) < wait {
 		return
 	}
+	k := c.owner + "/" + c.kal
+	if _, busy := subBusy.LoadOrStore(k, true); busy { // laeuft schon (parallele Anfragen): nicht mehrfach abholen
+		return
+	}
+	defer subBusy.Delete(k)
 	if err := b.refresh(ctx, c.owner, c.kal, c.m); err != nil {
 		b.subFailed(ctx, c.owner, c.kal, c.m, err)
 	}
 }
+
+// subBusy: Abos, die gerade abgeholt werden (autoRefresh)
+var subBusy sync.Map
 
 func (b *Backend) apiRefresh(w http.ResponseWriter, r *http.Request) {
 	c, err := b.open(r.Context(), r.PathValue("kal"))

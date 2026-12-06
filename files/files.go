@@ -156,10 +156,14 @@ func (s *Svc) all(ctx context.Context) ([]Meta, error) {
 			for i := range next {
 				b, _, err := s.St.Get(ctx, keys[i])
 				if err != nil {
+					if !errors.Is(err, store.ErrNotFound) { // inzwischen geloescht ist normal, alles andere melden
+						log.Printf("files: meta %s: %v", keys[i], err)
+					}
 					continue
 				}
 				var m Meta
-				if json.Unmarshal(b, &m) != nil || m.Name == "" {
+				if err := json.Unmarshal(b, &m); err != nil || m.Name == "" {
+					log.Printf("files: meta %s unreadable: %v", keys[i], err)
 					continue
 				}
 				res[i] = &m
@@ -337,8 +341,35 @@ func (s *Svc) Meta(ctx context.Context, owner, name string) (*Meta, error) {
 func (s *Svc) saveMeta(ctx context.Context, m *Meta) error {
 	b, _ := json.Marshal(m)
 	_, err := s.St.Put(ctx, metaKey(m.Owner, m.Name), b, "")
-	s.invalidate()
-	return err
+	if err != nil {
+		s.invalidate()
+		return err
+	}
+	s.cachePut(*m)
+	return nil
+}
+
+// cachePut: geschriebenen Eintrag in den Zwischenspeicher uebernehmen statt alles neu zu laden (Massen-Upload war
+// sonst O(N^2): jede Quota-Pruefung las den ganzen Metadatenbaum). Kopie, weil Leser die alte Liste noch benutzen.
+func (s *Svc) cachePut(m Meta) {
+	s.cmu.Lock()
+	defer s.cmu.Unlock()
+	s.cgen++ // laufende Ladevorgaenge verwerfen ihr Ergebnis
+	if s.cload.IsZero() {
+		return
+	}
+	n := make([]Meta, 0, len(s.cache)+1)
+	found := false
+	for _, x := range s.cache {
+		if x.Owner == m.Owner && x.Name == m.Name {
+			x, found = m, true
+		}
+		n = append(n, x)
+	}
+	if !found {
+		n = append(n, m)
+	}
+	s.cache = n
 }
 
 // List: eigene Dateien und die mit user geteilten (inkl. lesbarer Gruppenordner).
@@ -394,6 +425,7 @@ func (s *Svc) Put(ctx context.Context, actor, owner, name string, r io.Reader, s
 		return nil, ErrDenied
 	}
 	old, err := s.Meta(ctx, owner, name)
+	isNew := false
 	switch {
 	case errors.Is(err, ErrNotFound):
 		if g, isG := GroupOf(owner); isG {
@@ -403,7 +435,7 @@ func (s *Svc) Put(ctx context.Context, actor, owner, name string, r io.Reader, s
 		} else if actor != owner {
 			return nil, ErrDenied // neue Dateien legt nur der Owner an
 		}
-		old = &Meta{Name: name, Owner: owner}
+		old, isNew = &Meta{Name: name, Owner: owner}, true
 	case err != nil:
 		return nil, err
 	default:
@@ -445,7 +477,13 @@ func (s *Svc) Put(ctx context.Context, actor, owner, name string, r io.Reader, s
 	}
 	old.Size, old.Type = lr.n, ct
 	old.Mod = time.Now().UnixNano()
-	return old, s.saveMeta(ctx, old)
+	if err := s.saveMeta(ctx, old); err != nil {
+		if isNew { // neue Datei ohne Metadaten waere unsichtbar und zaehlte nicht zur Quota: Inhalt wieder entfernen
+			s.St.Delete(ctx, dataKey(owner, name))
+		}
+		return nil, err
+	}
+	return old, nil
 }
 
 // treeConflict: kein Ordner darf wie eine Datei heißen und umgekehrt (auch im lokalen Ordner-Speicher nötig).

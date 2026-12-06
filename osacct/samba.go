@@ -3,6 +3,7 @@
 package osacct
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
 	"regexp"
@@ -28,7 +29,9 @@ func (b *samba) OS() string { return runtime.GOOS }
 func (b *samba) ValidName(n string) bool { return len(n) <= unixMaxName && unixName.MatchString(n) }
 
 func urun(name string, stdin string, args ...string) (string, error) {
-	c := exec.Command(name, args...)
+	ctx, cancel := context.WithTimeout(context.Background(), execTimeout) // haengender Systembefehl blockiert sonst den Passwort-Abgleich
+	defer cancel()
+	c := exec.CommandContext(ctx, name, args...)
 	if stdin != "" {
 		c.Stdin = strings.NewReader(stdin)
 	}
@@ -41,7 +44,9 @@ func urun(name string, stdin string, args ...string) (string, error) {
 }
 
 func ugetent(db, name string) []string {
-	out, err := exec.Command("getent", db, name).Output()
+	ctx, cancel := context.WithTimeout(context.Background(), execTimeout)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "getent", db, name).Output()
 	if err != nil {
 		return nil
 	}

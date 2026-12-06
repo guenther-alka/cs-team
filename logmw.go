@@ -9,6 +9,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"cs-team/auth"
 )
 
 // logMW (0.58.1): Protokoll für den Betrieb.
@@ -22,6 +24,13 @@ func logMW(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sw := &statusWriter{ResponseWriter: w, code: 200}
 		start := time.Now()
+		r, slot := auth.WithUserSlot(r)
+		logUser := func(r *http.Request) string { // Basic oder (ueber den Platz aus Wrap) Cookie-Sitzung
+			if u := logUserBasic(r); u != "" {
+				return u
+			}
+			return cleanLog(*slot)
+		}
 		defer func() {
 			if e := recover(); e != nil {
 				if e == http.ErrAbortHandler {
@@ -65,7 +74,7 @@ func audited(r *http.Request) bool {
 		p == "/api/me/password" || strings.HasPrefix(p, "/api/me/2fa") || strings.HasPrefix(p, "/api/me/apppass") || strings.HasPrefix(p, "/api/filesshare") || strings.HasPrefix(p, "/api/filesrestore") || strings.HasPrefix(p, "/api/year") || strings.HasPrefix(p, "/api/routine")
 }
 
-func logUser(r *http.Request) string {
+func logUserBasic(r *http.Request) string {
 	if u, _, ok := r.BasicAuth(); ok {
 		return cleanLog(u)
 	}

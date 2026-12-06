@@ -129,7 +129,10 @@ func (s *srcSet) final() []webSource {
 // postProvider schickt einen JSON-Aufruf an den Anbieter (mit denselben Fehlermeldungen wie complete1).
 func postProvider(ctx context.Context, c Config, body []byte, headers map[string]string) ([]byte, error) {
 	cl := chat.SafeClient(c.Private, 170*time.Second)
-	req, _ := http.NewRequestWithContext(ctx, "POST", c.endpoint(), bytes.NewReader(body))
+	req, rerr := http.NewRequestWithContext(ctx, "POST", c.endpoint(), bytes.NewReader(body))
+	if rerr != nil { // ungueltige Adresse: Fehler statt nil-Zugriff
+		return nil, rerr
+	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "cs-team")
 	for k, v := range headers {

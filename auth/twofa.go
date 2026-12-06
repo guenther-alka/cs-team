@@ -252,25 +252,32 @@ func (a *Auth) loginLocal(ctx context.Context, name, pass, ip, path string) (Acc
 		g := !app || appPathOK(path)
 		return u, g, !g
 	}
+	// bcrypt (teuer) vor tmu: sonst serialisiert ein Angreifer mit Fehlversuchen alle 2FA-Anmeldungen
+	app := appFind(u, pass)
+	if app != nil && bcrypt.CompareHashAndPassword([]byte(app.Hash), []byte(pass)) != nil {
+		app = nil
+	}
+	pw, code, kind := splitCode(pass)
+	if app == nil {
+		if kind == 0 { // Passwort ohne Code genügt nie; gleiche Rechenzeit wie ein falsches Passwort
+			bcrypt.CompareHashAndPassword([]byte(u.Hash), []byte(pass))
+			return Account{}, false, false
+		}
+		if bcrypt.CompareHashAndPassword([]byte(u.Hash), []byte(pw)) != nil {
+			return Account{}, false, false
+		}
+	}
 	a.tmu.Lock()
 	defer a.tmu.Unlock()
 	if ok, app := a.sessGood(u, key); ok {
 		g := !app || appPathOK(path)
 		return u, g, !g
 	}
-	if p := appFind(u, pass); p != nil && bcrypt.CompareHashAndPassword([]byte(p.Hash), []byte(pass)) == nil {
-		a.sessPut(key, sessEnt{h: appHash(u, *p), exp: time.Now().Add(appSessTTL), app: p.ID, user: name})
-		a.touchApp(ctx, name, p.ID)
+	if app != nil {
+		a.sessPut(key, sessEnt{h: appHash(u, *app), exp: time.Now().Add(appSessTTL), app: app.ID, user: name})
+		a.touchApp(ctx, name, app.ID)
 		g := appPathOK(path)
 		return u, g, !g
-	}
-	pw, code, kind := splitCode(pass)
-	if kind == 0 { // Passwort ohne Code genügt nie; gleiche Rechenzeit wie ein falsches Passwort
-		bcrypt.CompareHashAndPassword([]byte(u.Hash), []byte(pass))
-		return Account{}, false, false
-	}
-	if bcrypt.CompareHashAndPassword([]byte(u.Hash), []byte(pw)) != nil {
-		return Account{}, false, false
 	}
 	if kind == 't' {
 		step, ok := totpCheck(u.TOTP, code, totpNow(), a.step[name])

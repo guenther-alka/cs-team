@@ -81,6 +81,9 @@ func bindResult(msg []byte) (int, error) {
 		return 0, errors.New("no BindResponse")
 	}
 	i++
+	if i >= len(msg) { // abgeschnittene Antwort: Fehler statt Index-Panic
+		return 0, errors.New("short BindResponse")
+	}
 	if msg[i]&0x80 != 0 {
 		i += 1 + int(msg[i]&0x7f)
 	} else {

@@ -805,6 +805,9 @@ func (a *Auth) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		}
 		a.touch(id.Key)
 		ctx := context.WithValue(r.Context(), ctxKey{}, id.Key)
+		if p, ok := ctx.Value(slotKey{}).(*string); ok { // Protokoll (logMW) kennt so auch Cookie-Anmeldungen
+			*p = id.Key
+		}
 		ctx = context.WithValue(ctx, ctxAdmin{}, u.Admin)
 		all, wr := a.areas(u)
 		ctx = context.WithValue(ctx, ctxAreas{}, all)
@@ -812,6 +815,14 @@ func (a *Auth) serve(w http.ResponseWriter, r *http.Request, next http.Handler, 
 		ctx = context.WithValue(ctx, ctxAdminOf{}, a.adminOf(id.Key))
 		next.ServeHTTP(w, r.WithContext(ctx))
 	}
+}
+
+type slotKey struct{}
+
+// WithUserSlot: Platz fuer den angemeldeten Benutzer, den Wrap fuellt - fuer Middleware ausserhalb von Wrap (Audit-Log).
+func WithUserSlot(r *http.Request) (*http.Request, *string) {
+	p := new(string)
+	return r.WithContext(context.WithValue(r.Context(), slotKey{}, p)), p
 }
 
 func User(ctx context.Context) string { s, _ := ctx.Value(ctxKey{}).(string); return s }

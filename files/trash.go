@@ -230,6 +230,7 @@ func (s *Svc) Restore(ctx context.Context, actor, owner, id string) (string, err
 	}
 	nm := &Meta{Name: name, Owner: owner, Size: m.Size, Type: contentType(name), Mod: m.Mod}
 	if err := s.saveMeta(ctx, nm); err != nil {
+		store.Move(ctx, s.St, dataKey(owner, name), dataKey(owner, m.Name)) // Inhalt zurueck in den Papierkorb (Eintrag bleibt gueltig)
 		return "", err
 	}
 	s.St.Delete(ctx, metaKey(owner, m.Name))

@@ -193,7 +193,10 @@ func (s *Svc) webSearch(ctx context.Context, c SearchCfg, q, lang string) []hitT
 }
 
 func getJSONX(ctx context.Context, u string, hdr map[string]string, private bool, v any) error {
-	req, _ := http.NewRequestWithContext(ctx, "GET", u, nil)
+	req, rerr := http.NewRequestWithContext(ctx, "GET", u, nil)
+	if rerr != nil { // ungueltige Adresse: Fehler statt nil-Zugriff
+		return rerr
+	}
 	req.Header.Set("User-Agent", "cs-team research (server-side; no user data)")
 	req.Header.Set("Accept", "application/json")
 	for k, x := range hdr {

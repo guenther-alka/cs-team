@@ -404,6 +404,13 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 		return resp, ""
 	}
 	if len(msg) >= 64 && binary.LittleEndian.Uint16(msg[12:14]) == cmdCancel && binary.LittleEndian.Uint32(msg[20:24]) == 0 {
+		sess := binary.LittleEndian.Uint64(msg[40:48]) // wie im Compound-Pfad: Signatur/Verschluesselung pruefen, sonst still verwerfen
+		if !enc && cn.encrypted(sess) {
+			return []byte{}, ""
+		}
+		if key := cn.signKey(sess); key != nil && !enc && (binary.LittleEndian.Uint32(msg[16:20])&flagsSigned == 0 || !verifyMsg(msg, key)) {
+			return []byte{}, ""
+		}
 		cn.cancel(msg) // einzelnes CANCEL: wartende ChangeNotify beenden, selbst keine Antwort
 		return []byte{}, ""
 	}

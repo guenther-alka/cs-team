@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"sync"
 	"time"
 
 	"cs-team/safe"
@@ -42,6 +43,23 @@ type Server struct {
 	Logf     func(format string, args ...any)
 
 	sem chan struct{}
+
+	emu   sync.Mutex // Verzeichnis-Zwischenspeicher (cachedEntries)
+	eAt   time.Time
+	eList []*entry
+}
+
+// entryTTL: so lange gilt das aufgebaute Verzeichnis; sssd/nslcd suchen sehr oft, Aenderungen erscheinen nach hoechstens entryTTL.
+const entryTTL = 5 * time.Second
+
+// cachedEntries: entries, aber hoechstens alle entryTTL neu aufgebaut (die Eintraege werden nur gelesen).
+func (s *Server) cachedEntries(ctx context.Context) []*entry {
+	s.emu.Lock()
+	defer s.emu.Unlock()
+	if s.eList == nil || time.Since(s.eAt) > entryTTL {
+		s.eList, s.eAt = s.entries(ctx), time.Now()
+	}
+	return s.eList
 }
 
 const (
@@ -364,7 +382,7 @@ func (s *Server) search(ctx context.Context, c net.Conn, id int, v []byte, bound
 			done(rNoSuchObject, "")
 			return true
 		}
-		all := s.entries(ctx)
+		all := s.cachedEntries(ctx)
 		found := false
 		for _, e := range all {
 			if e.dn == base {

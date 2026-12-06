@@ -7,7 +7,7 @@ B="$D/cs-ldapclient-freebsd"
 T=$(mktemp /tmp/cs-ldapclient.XXXXXX) || exit 1
 cp "$B" "$T" && chmod +x "$T" || exit 1
 if [ "$(id -u)" -eq 0 ]; then "$T" -cfg "$D/ldap.cfg" "$@"
-else su root -c "$T -cfg $D/ldap.cfg $*"; fi
+else su root -c "'$T' -cfg '$D/ldap.cfg' $*"; fi  # Pfade gequotet (Leerzeichen im Stick-Namen)
 R=$?
 rm -f "$T"
 exit $R

@@ -1,4 +1,6 @@
 {
+ "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):": "أدخل كلمة المرور للتأكيد (مع المصادقة الثنائية: أضف الرمز مباشرة):",
+ "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)": "كلمة المرور للتأكيد (مع المصادقة الثنائية: أضف الرمز مباشرة)",
  "ZFS-Snaps": "لقطات ZFS",
  "wieder aktivieren (letzter Zustand)": "إعادة التفعيل (آخر حالة)",
  "nur globaladmins": "globaladmins فقط",

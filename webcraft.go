@@ -67,15 +67,27 @@ type gzEntry struct {
 var (
 	gzMu    sync.Mutex
 	gzCache = map[string]*gzEntry{}
+	gzBytes int64
 )
 
-// gzFor: gzip-Form einer Datei, einmal je Groesse+Zeitstempel komprimiert (Sperre waehrend des Komprimierens,
-// damit gleichzeitige erste Abrufe nicht doppelt komprimieren).
+// Obergrenzen des gzip-Caches: wird eine ueberschritten, wird der Cache geleert (KISS statt LRU).
+const (
+	gzMaxEntries = 512
+	gzMaxBytes   = 64 << 20
+	gzMaxFile    = 32 << 20 // groessere Dateien werden nicht komprimiert
+)
+
+// gzFor: gzip-Form einer Datei, einmal je Groesse+Zeitstempel komprimiert. Komprimiert wird ausserhalb
+// der Sperre; gleichzeitige erste Abrufe komprimieren schlimmstenfalls doppelt (harmlos).
 func gzFor(full string, fi os.FileInfo) *gzEntry {
 	gzMu.Lock()
-	defer gzMu.Unlock()
 	if e, ok := gzCache[full]; ok && e.size == fi.Size() && e.modTime.Equal(fi.ModTime()) {
+		gzMu.Unlock()
 		return e
+	}
+	gzMu.Unlock()
+	if fi.Size() > gzMaxFile {
+		return nil
 	}
 	data, err := os.ReadFile(full)
 	if err != nil {
@@ -90,7 +102,16 @@ func gzFor(full string, fi os.FileInfo) *gzEntry {
 		return nil
 	}
 	e := &gzEntry{data: buf.Bytes(), size: fi.Size(), modTime: fi.ModTime()}
+	gzMu.Lock()
+	if old, ok := gzCache[full]; ok {
+		gzBytes -= int64(len(old.data))
+	}
+	if len(gzCache) >= gzMaxEntries || gzBytes+int64(len(e.data)) > gzMaxBytes {
+		gzCache, gzBytes = map[string]*gzEntry{}, 0
+	}
 	gzCache[full] = e
+	gzBytes += int64(len(e.data))
+	gzMu.Unlock()
 	return e
 }
 
