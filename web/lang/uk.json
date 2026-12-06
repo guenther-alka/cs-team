@@ -1317,5 +1317,7 @@
  "Pfad nicht beschreibbar": "Шлях недоступний для запису",
  "ACL-Ordner nicht beschreibbar": "Тека ACL недоступна для запису",
  "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "Після перенесення пулу перевірте точку монтування, власника та права.",
- "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "SMB операційної системи: cs-team створює й оновлює облікові записи ОС для учасників експортованих груп; пароль встановлює cs-team після входу в cs-team (також під час зміни пароля та початкового пароля). Облікові записи, які випали з експорту, блокуються, але не видаляються."
+ "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "SMB операційної системи: cs-team створює й оновлює облікові записи ОС для учасників експортованих груп; пароль встановлює cs-team після входу в cs-team (також під час зміни пароля та початкового пароля). Облікові записи, які випали з експорту, блокуються, але не видаляються.",
+ "lesen/schreiben": "читання/запис",
+ "Gast": "гість"
 }

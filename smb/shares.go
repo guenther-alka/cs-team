@@ -92,7 +92,7 @@ func isHiddenRoot(rel string) bool {
 	if i := strings.IndexByte(rel, '\\'); i >= 0 {
 		rel = rel[:i]
 	}
-	return strings.EqualFold(rel, "$EXTEND") || strings.EqualFold(rel, ".$EXTEND")
+	return strings.EqualFold(rel, "$EXTEND") || strings.EqualFold(rel, ".$EXTEND") || strings.EqualFold(rel, ".csteam") // .csteam: Datenordner von cs-team (0.82.8, Freigabe liegt jetzt vorgabemaessig auf CS_DIR)
 }
 
 func isZFSDir(rel string) bool {

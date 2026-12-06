@@ -1317,5 +1317,7 @@
  "Pfad nicht beschreibbar": "Ścieżka bez możliwości zapisu",
  "ACL-Ordner nicht beschreibbar": "Folder ACL bez możliwości zapisu",
  "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "Po przeniesieniu puli sprawdź punkt montowania, właściciela i uprawnienia.",
- "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "SMB systemu operacyjnego: cs-team tworzy i aktualizuje konta systemowe dla członków eksportowanych grup; hasło ustawia cs-team po zalogowaniu do cs-team (także przy zmianie hasła i haśle początkowym). Konta wypadające z eksportu są blokowane, nigdy usuwane."
+ "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "SMB systemu operacyjnego: cs-team tworzy i aktualizuje konta systemowe dla członków eksportowanych grup; hasło ustawia cs-team po zalogowaniu do cs-team (także przy zmianie hasła i haśle początkowym). Konta wypadające z eksportu są blokowane, nigdy usuwane.",
+ "lesen/schreiben": "odczyt/zapis",
+ "Gast": "gość"
 }

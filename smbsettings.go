@@ -71,7 +71,8 @@ var shareNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$`)
 
 // primaryShare: cs-team-Freigabe aus den Startparametern (Name, absoluter Pfad)
 func primaryShare() (string, string) {
-	root := env("CS_SMB_SHARE_ROOT", filepath.Join(".", "smb-share"))
+	// ohne CS_SMB_SHARE_ROOT das Datenverzeichnis CS_DIR (0.82.8), nicht ./smb-share relativ zum Arbeitsverzeichnis
+	root := env("CS_SMB_SHARE_ROOT", env("CS_DIR", filepath.Join(".", "smb-share")))
 	if abs, err := filepath.Abs(root); err == nil {
 		root = abs
 	}
@@ -507,6 +508,25 @@ func (k *smbCtl) status() map[string]any {
 	pm := smb.ShareFiles
 	if smb.ValidPrimaryMode(c.PrimaryMode) {
 		pm = c.PrimaryMode
+	}
+	if c.Mode == smb.ModeOSAccounts || k.startMode == smb.ModeOSAccounts {
+		// Host-SMB bedient die Freigaben (0.82.8): deren Liste zeigen, nicht die hier nicht aktive cs-team-Freigabe
+		hl := []map[string]any{}
+		for _, x := range hostShares() {
+			mode := "rw"
+			if x.ReadOnly {
+				mode = "read"
+			}
+			if x.Guest {
+				mode += "+guest"
+			}
+			hl = append(hl, map[string]any{"name": x.Name, "path": x.Path, "mode": mode, "host": true, "zfs": zfsInfo(zfsOf(zl, x.Path))})
+		}
+		m["shares"], m["zfsValues"], m["zfsRec"] = hl, zfsPropValues, zfsRecommended()
+		if h, err := smb.DetectHostSMB(); err == nil && h.Known {
+			m["hostKnown"], m["hostName"], m["hostRunning"] = true, h.Name, h.Running
+		}
+		return m
 	}
 	sl := []map[string]any{{"name": pn, "path": pr, "mode": pm, "fixed": true, "zfs": zfsInfo(zfsOf(zl, pr)), "snaps": c.Snaps, "snapsOK": zfsRoot(zl, pr), "warn": k.checks[pn]}}
 	used := map[string]bool{strings.ToLower(pn): true, pr: true}

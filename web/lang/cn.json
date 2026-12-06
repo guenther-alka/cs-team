@@ -1317,5 +1317,7 @@
  "Pfad nicht beschreibbar": "路径不可写",
  "ACL-Ordner nicht beschreibbar": "ACL 文件夹不可写",
  "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "移动存储池后，请检查挂载点、所有者和权限。",
- "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "操作系统 SMB：cs-team 为已导出组的成员创建并更新操作系统账户；密码由 cs-team 在用户登录 cs-team 后设置（修改密码和初始密码时同样如此）。从导出中移除的账户会被锁定，绝不删除。"
+ "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "操作系统 SMB：cs-team 为已导出组的成员创建并更新操作系统账户；密码由 cs-team 在用户登录 cs-team 后设置（修改密码和初始密码时同样如此）。从导出中移除的账户会被锁定，绝不删除。",
+ "lesen/schreiben": "读/写",
+ "Gast": "访客"
 }

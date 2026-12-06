@@ -1317,5 +1317,7 @@
  "Pfad nicht beschreibbar": "Yola yazılamıyor",
  "ACL-Ordner nicht beschreibbar": "ACL klasörüne yazılamıyor",
  "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "Havuz taşındıktan sonra bağlama noktasını, sahibi ve izinleri kontrol edin.",
- "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "İşletim sistemi SMB: cs-team, dışa aktarılan grupların üyeleri için işletim sistemi hesapları oluşturur ve günceller; parolayı cs-team'e giriş yapıldıktan sonra cs-team ayarlar (parola değişikliğinde ve ilk parolada da). Dışa aktarımdan çıkan hesaplar kilitlenir, asla silinmez."
+ "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "İşletim sistemi SMB: cs-team, dışa aktarılan grupların üyeleri için işletim sistemi hesapları oluşturur ve günceller; parolayı cs-team'e giriş yapıldıktan sonra cs-team ayarlar (parola değişikliğinde ve ilk parolada da). Dışa aktarımdan çıkan hesaplar kilitlenir, asla silinmez.",
+ "lesen/schreiben": "okuma/yazma",
+ "Gast": "misafir"
 }

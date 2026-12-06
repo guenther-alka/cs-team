@@ -1317,5 +1317,7 @@
  "Pfad nicht beschreibbar": "Η διαδρομή δεν είναι εγγράψιμη",
  "ACL-Ordner nicht beschreibbar": "Ο φάκελος ACL δεν είναι εγγράψιμος",
  "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "Μετά από μετακίνηση pool ελέγξτε το σημείο προσάρτησης, τον ιδιοκτήτη και τα δικαιώματα.",
- "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "SMB του λειτουργικού συστήματος: το cs-team δημιουργεί και ενημερώνει λογαριασμούς του λειτουργικού για τα μέλη των εξαγόμενων ομάδων· τον κωδικό τον ορίζει το cs-team μετά τη σύνδεση στο cs-team (και κατά την αλλαγή κωδικού και τον αρχικό κωδικό). Λογαριασμοί που βγαίνουν από την εξαγωγή κλειδώνονται, ποτέ δεν διαγράφονται."
+ "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "SMB του λειτουργικού συστήματος: το cs-team δημιουργεί και ενημερώνει λογαριασμούς του λειτουργικού για τα μέλη των εξαγόμενων ομάδων· τον κωδικό τον ορίζει το cs-team μετά τη σύνδεση στο cs-team (και κατά την αλλαγή κωδικού και τον αρχικό κωδικό). Λογαριασμοί που βγαίνουν από την εξαγωγή κλειδώνονται, ποτέ δεν διαγράφονται.",
+ "lesen/schreiben": "ανάγνωση/εγγραφή",
+ "Gast": "επισκέπτης"
 }

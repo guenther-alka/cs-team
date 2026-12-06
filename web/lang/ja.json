@@ -1317,5 +1317,7 @@
  "Pfad nicht beschreibbar": "パスに書き込めません",
  "ACL-Ordner nicht beschreibbar": "ACLフォルダに書き込めません",
  "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "プールの移動後は、マウントポイント、所有者、権限を確認してください。",
- "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "OS の SMB：cs-team はエクスポートされたグループのメンバーの OS アカウントを作成・更新し、パスワードは cs-team へのサインイン後に cs-team が設定します（パスワード変更時と初期パスワードでも同様）。エクスポートから外れたアカウントはロックされ、削除されません。"
+ "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "OS の SMB：cs-team はエクスポートされたグループのメンバーの OS アカウントを作成・更新し、パスワードは cs-team へのサインイン後に cs-team が設定します（パスワード変更時と初期パスワードでも同様）。エクスポートから外れたアカウントはロックされ、削除されません。",
+ "lesen/schreiben": "読み書き",
+ "Gast": "ゲスト"
 }
