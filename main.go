@@ -134,7 +134,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.83.2" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.83.3" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -284,7 +284,7 @@ func main() {
 	// Einstellungen > SMB) und wirken sofort. Faengt den Betriebssystem-eigenen SMB-Dienst NICHT
 	// automatisch ab - das bleibt eine ausdruecklich bestaetigte Aktion (smb/osctl.go); belegt der native
 	// Dienst Port 445, schlaegt der Start fehl und erscheint in der Oberflaeche.
-	smbC = &smbCtl{st: st, addr: env("CS_SMB_LISTEN", ":445"), standby: haStandby, startMode: smbCfg.Mode}
+	smbC = &smbCtl{st: st, addr: env("CS_SMB_LISTEN", ":445"), standby: haStandby, startMode: smbCfg.Mode, guardHost: true}
 	smbC.build = func() (*smb.Server, error) { return newInternalSMB(st, a) }
 	if osm == nil {
 		// NT-Hash bei der Anmeldung repliziert in auth.Account.NTHash (kein "erst beim naechsten Login

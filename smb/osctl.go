@@ -52,11 +52,14 @@ func DetectHostSMB() (HostSMBStatus, error) {
 		}
 		return HostSMBStatus{Name: illumosSMBSvc, Running: strings.TrimSpace(out) == "online", Known: true}, nil
 	case "windows":
-		out, err := run("sc.exe", "query", "LanmanServer")
-		if err != nil {
-			return HostSMBStatus{Name: "LanmanServer", Known: true}, nil
+		// the service LanmanServer and the kernel SMB drivers srv2/srvnet: with the service stopped the drivers can still hold port 445
+		running := false
+		for _, svc := range []string{"LanmanServer", "srv2"} {
+			if out, err := run("sc.exe", "query", svc); err == nil && strings.Contains(out, "RUNNING") {
+				running = true
+			}
 		}
-		return HostSMBStatus{Name: "LanmanServer", Running: strings.Contains(out, "RUNNING"), Known: true}, nil
+		return HostSMBStatus{Name: "LanmanServer", Running: running, Known: true}, nil
 	case "darwin":
 		out, err := run("launchctl", "print", "system/com.apple.smbd")
 		if err != nil {
@@ -101,13 +104,18 @@ func StopHostSMB(persist bool) (HostSMBStatus, error) {
 			return before, err
 		}
 	case "windows":
-		if _, err := run("sc.exe", "stop", "LanmanServer"); err != nil && !strings.Contains(err.Error(), "1062") {
-			return before, err // 1062 = Dienst war bereits gestoppt, kein Fehler
+		// "sc stop" fails with 1051 when other services depend on LanmanServer (e.g. pGina): "net stop /y" stops them too.
+		// Then the drivers srv2 and srvnet, which keep port 445 even with the service stopped (checked on Windows 11).
+		run("net.exe", "stop", "LanmanServer", "/y")
+		run("net.exe", "stop", "srv2", "/y")
+		run("net.exe", "stop", "srvnet", "/y")
+		if after, _ := DetectHostSMB(); after.Running {
+			return before, fmt.Errorf("could not stop the Windows SMB server (LanmanServer, srv2)")
 		}
-		if persist {
-			_, err := run("sc.exe", "config", "LanmanServer", "start=", "disabled")
-			return before, err
-		}
+		// always disable it (persist or not): Windows starts the stopped service again by itself as soon as a client
+		// connects (service triggers: RPC/named pipe srvsvc, port 445 in the firewall) - checked on Windows 11
+		_, err := run("sc.exe", "config", "LanmanServer", "start=", "disabled")
+		return before, err
 	case "darwin":
 		if _, err := run("launchctl", "bootout", "system/com.apple.smbd"); err != nil {
 			return before, err
@@ -156,11 +164,9 @@ func RestoreHostSMB(saved HostSMBStatus, persist bool) error {
 	case "illumos", "solaris":
 		_, err := run("svcadm", "enable", saved.Name)
 		return err
-	case "windows":
-		if persist {
-			if _, err := run("sc.exe", "config", saved.Name, "start=", "auto"); err != nil {
-				return err
-			}
+	case "windows": // the stop always disabled the service (see StopHostSMB)
+		if _, err := run("sc.exe", "config", saved.Name, "start=", "auto"); err != nil {
+			return err
 		}
 		_, err := run("sc.exe", "start", saved.Name)
 		return err

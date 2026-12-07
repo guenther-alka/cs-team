@@ -147,6 +147,9 @@ type smbCtl struct {
 	addr      string
 	standby   bool
 	startMode smb.Mode // Betriebsart beim Start (osaccounts wird nur beim Start eingerichtet)
+	guardHost bool     // 0.83.3: nie zwei SMB-Server: der Betriebssystem-SMB wird gestoppt, solange der eigene laeuft (main.go setzt es)
+	hostDet   func() (smb.HostSMBStatus, error)       // Tests: statt smb.DetectHostSMB
+	hostStp   func(bool) (smb.HostSMBStatus, error)   // Tests: statt smb.StopHostSMB
 	cfg       smbSettings
 	srv       *smb.Server
 	srvEnc    bool
@@ -177,7 +180,9 @@ func loadSMBSettings(ctx context.Context, st store.Store, standby bool) (smbSett
 	c, err := loadSMBSettingsRaw(ctx, st, standby)
 	if err == nil && !standby && c.Mode == "" && os.Getenv("CS_SMB_AUTO") == "1" {
 		addr := env("CS_SMB_LISTEN", ":445")
-		if smbPortFree(addr) {
+		if h, err := smb.DetectHostSMB(); err == nil && h.Running {
+			log.Printf("smb: CS_SMB_AUTO: the host SMB server %s is running, the internal SMB server stays off (only one SMB server may run)", h.Name)
+		} else if smbPortFree(addr) {
 			log.Printf("smb: CS_SMB_AUTO: %s is free, starting the internal SMB server", addr)
 			c.Mode = smb.ModeInternal
 		} else {
@@ -240,6 +245,61 @@ func (k *smbCtl) apply(ctx context.Context, c smbSettings) error {
 	return k.applyLocked(ctx, c, true)
 }
 
+// hostNoAutoStop: Windows - LanmanServer wird nie automatisch gestoppt
+var hostNoAutoStop = runtime.GOOS == "windows"
+
+func (k *smbCtl) hostDetect() (smb.HostSMBStatus, error) {
+	if k.hostDet != nil {
+		return k.hostDet()
+	}
+	return smb.DetectHostSMB()
+}
+
+func (k *smbCtl) hostStop(persist bool) (smb.HostSMBStatus, error) {
+	if k.hostStp != nil {
+		return k.hostStp(persist)
+	}
+	return smb.StopHostSMB(persist)
+}
+
+// stopHostInto: stoppt den Betriebssystem-SMB (falls er laeuft) und merkt den Zustand in c.Host (zum Wiederherstellen);
+// changed = er lief. Speichern ist Sache des Aufrufers.
+func (k *smbCtl) stopHostInto(c *smbSettings, persist bool) (changed bool, err error) {
+	before, err := k.hostStop(persist)
+	if before.Running {
+		hm := map[string]smbHostSaved{}
+		for n, v := range c.Host {
+			hm[n] = v
+		}
+		hm[smbHostKey()] = smbHostSaved{Status: before, Persist: persist}
+		c.Host = hm
+	}
+	return before.Running, err
+}
+
+// hostGuardLocked (0.83.3): es darf nur ein SMB-Server laufen, Betriebssystem oder cs-team, nie beide (auch nicht auf
+// IPv4/IPv6 getrennt). Laeuft der OS-SMB, wird er gestoppt (nur bis zum Neustart; unter Windows nicht, dort traegt
+// LanmanServer auch Datei-/Druckerfreigabe: Fehler statt Stopp). In den Einstellungen wieder einschaltbar, wenn der
+// eigene Server aus ist.
+func (k *smbCtl) hostGuardLocked(c *smbSettings) (changed bool, err error) {
+	if !k.guardHost {
+		return false, nil
+	}
+	h, derr := k.hostDetect()
+	if derr != nil || !h.Running {
+		return false, nil
+	}
+	if hostNoAutoStop {
+		return false, errors.New("the host SMB server (" + h.Name + ") is running: stop it first (only one SMB server may run)")
+	}
+	changed, err = k.stopHostInto(c, false)
+	if err != nil {
+		return changed, errors.New("the host SMB server (" + h.Name + ") is running and could not be stopped: " + err.Error())
+	}
+	log.Printf("smb: the host SMB server %s was running and is stopped (only one SMB server may run)", h.Name)
+	return changed, nil
+}
+
 func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) error {
 	smb.SetOptions(c.options())
 	want := c.Mode == smb.ModeInternal && !k.standby && k.startMode != smb.ModeOSAccounts && k.build != nil
@@ -251,8 +311,14 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 		log.Println("smb (internal): stopped")
 	}
 	k.lastErr = ""
+	hostChanged := false
 	if want && k.srv == nil {
-		srv, err := k.build()
+		var err error
+		hostChanged, err = k.hostGuardLocked(&c)
+		var srv *smb.Server
+		if err == nil {
+			srv, err = k.build()
+		}
 		if err == nil {
 			srv.Encrypt = enc
 			err = srv.Start(k.addr)
@@ -280,7 +346,7 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 	} else {
 		k.startChecks(k.withZFS(c))
 	}
-	if persist && !k.standby {
+	if (persist || hostChanged) && !k.standby {
 		return saveSMBSettings(ctx, k.st, c)
 	}
 	return nil
@@ -640,14 +706,8 @@ func (k *smbCtl) hostAction(ctx context.Context, action string, persist bool) er
 		if c.Mode == smb.ModeOSAccounts || k.startMode == smb.ModeOSAccounts {
 			return errors.New("mode osaccounts uses the host SMB server")
 		}
-		before, err := smb.StopHostSMB(persist)
-		if before.Running {
-			hm := map[string]smbHostSaved{}
-			for n, v := range c.Host {
-				hm[n] = v
-			}
-			hm[key] = smbHostSaved{Status: before, Persist: persist}
-			c.Host = hm
+		changed, err := k.stopHostInto(&c, persist)
+		if changed {
 			k.cfg = c
 			if e := saveSMBSettings(ctx, k.st, c); e != nil && err == nil {
 				err = e

@@ -143,6 +143,15 @@ func (k *smbCtl) zfsLoop() {
 		k.mu.Lock()
 		zfsCacheReset()
 		k.syncZFS()
+		if k.srv != nil { // 0.83.3: wurde der OS-SMB inzwischen (wieder) gestartet? Dann nie beide: ihn stoppen
+			c := k.cfg
+			if ch, err := k.hostGuardLocked(&c); err != nil {
+				log.Println("smb:", err)
+			} else if ch {
+				k.cfg = c
+				saveSMBSettings(context.Background(), k.st, c)
+			}
+		}
 		k.mu.Unlock()
 	}
 }
