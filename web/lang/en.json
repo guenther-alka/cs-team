@@ -1321,5 +1321,6 @@
  "Freigaben aus ZFS sharesmb übernehmen (wie der Kernel-SMB)": "Take over shares from ZFS sharesmb (like the kernel SMB)",
  "ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung": "ZFS share not taken over: name or path in use, folder missing or overlap",
  "Übernahme aus ZFS ist ausgeschaltet": "Taking over from ZFS is switched off",
- "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "Delete ZFS share {0}? This sets sharesmb=off on the dataset, the files are kept."
+ "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "Delete ZFS share {0}? This sets sharesmb=off on the dataset, the files are kept.",
+ "Es gibt Gast-Freigaben, aber das Konto guest ist ausgeschaltet (unter Benutzer einschalten).": "There are guest shares, but the account guest is switched off (enable it under Users)."
 }

@@ -3971,6 +3971,7 @@ function smbPanel(o,s){
       '<div id="smbshnew" style="display:none"><div class="row">'+t('Name')+': <input id="smbshn" maxlength="32" style="width:120px"> '+t('Pfad')+': <input id="smbshp" style="width:260px" placeholder="/pool/ordner"> '+t('Modus')+': <select id="smbshm">'+Object.keys(ml).map(k=>'<option value="'+k+'">'+esc(ml[k])+'</option>').join('')+'</select> <button type="button" id="smbshsave">'+t('Anlegen')+'</button></div>'+
       '<div class="muted row">'+t('Sofort wirksam. Der Ordner muss vorhanden sein; dateibasierte Freigaben dürfen sich nicht überlappen. Das Konto guest kommt nur an Gast-Freigaben.')+'</div></div></div>';
   }
+  if(shr&&s.guestOff)shr+='<div class="panel" style="color:#b00020">'+esc(t('Es gibt Gast-Freigaben, aber das Konto guest ist ausgeschaltet (unter Benutzer einschalten).'))+'</div>';
   if(shr&&(s.mode=='osaccounts'||(s.shares||[]).some(x=>x.host)))shr=shr.slice(0,shr.indexOf('<div class="row"><a href="#" id="smbshadd"'))+'</div>';   // Host-SMB: Liste nur anzeigen (0.82.8)
   let osa='';
   if(s.mode=='osaccounts'&&o.enabled){

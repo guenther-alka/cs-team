@@ -171,7 +171,33 @@ type smbCtl struct {
 var smbC *smbCtl
 
 // loadSMBSettings: system/smb.json oder (erster Start) Vorgabe aus den Startparametern, dann gespeichert
+// loadSMBSettings: settings from the store; with CS_SMB_AUTO=1 (0.83.1) the internal SMB server is started when it is off and
+// its port is free (not persisted: the next start decides again, a busy port 445 leaves it off)
 func loadSMBSettings(ctx context.Context, st store.Store, standby bool) (smbSettings, error) {
+	c, err := loadSMBSettingsRaw(ctx, st, standby)
+	if err == nil && !standby && c.Mode == "" && os.Getenv("CS_SMB_AUTO") == "1" {
+		addr := env("CS_SMB_LISTEN", ":445")
+		if smbPortFree(addr) {
+			log.Printf("smb: CS_SMB_AUTO: %s is free, starting the internal SMB server", addr)
+			c.Mode = smb.ModeInternal
+		} else {
+			log.Printf("smb: CS_SMB_AUTO: %s is in use, the internal SMB server stays off", addr)
+		}
+	}
+	return c, err
+}
+
+// smbPortFree: can we listen on addr (tcp)?
+func smbPortFree(addr string) bool {
+	l, err := net.Listen("tcp", addr)
+	if err != nil {
+		return false
+	}
+	l.Close()
+	return true
+}
+
+func loadSMBSettingsRaw(ctx context.Context, st store.Store, standby bool) (smbSettings, error) {
 	var c smbSettings
 	b, _, err := st.Get(ctx, smbSettingsKey)
 	if err == nil {
@@ -497,6 +523,25 @@ func (k *smbCtl) startup(c smbSettings) {
 	go k.zfsLoop()
 }
 
+// guestOff: is there a share in mode guest while the SMB account guest cannot log on (it is off by default)?
+func (k *smbCtl) guestOff(c smbSettings) bool {
+	if k.srv == nil || k.srv.NTHashOf == nil {
+		return false
+	}
+	g := false
+	for _, x := range c.Shares {
+		g = g || x.Mode == smb.ShareGuest
+	}
+	for _, d := range k.zfsSh {
+		g = g || d.Share.Mode == smb.ShareGuest
+	}
+	if !g {
+		return false
+	}
+	_, ok := k.srv.NTHashOf(context.Background(), "guest")
+	return !ok
+}
+
 func (k *smbCtl) status() map[string]any {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -515,6 +560,7 @@ func (k *smbCtl) status() map[string]any {
 		"zfsOff": c.ZFSOff, "macos": c.MacOS, "timeMachine": c.TimeMachine, "macModel": c.MacModel, "bonjourRunning": k.mdns != nil, "bonjourError": k.mdnsErr,
 	}
 	m["netbios"], _ = smb.Names()
+	m["guestOff"] = k.guestOff(c) // 0.83.1: guest shares exist but the account guest is switched off
 	pn, pr := primaryShare()
 	zl := zfsFilesystems()
 	pm := smb.ShareFiles

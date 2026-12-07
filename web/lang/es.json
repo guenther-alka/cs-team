@@ -1323,5 +1323,6 @@
  "Freigaben aus ZFS sharesmb übernehmen (wie der Kernel-SMB)": "Adoptar recursos compartidos de ZFS sharesmb (como el SMB del kernel)",
  "ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung": "Recurso ZFS no adoptado: nombre o ruta en uso, carpeta ausente o solapamiento",
  "Übernahme aus ZFS ist ausgeschaltet": "La adopción desde ZFS está desactivada",
- "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "¿Eliminar el recurso ZFS {0}? Establece sharesmb=off en el dataset, los archivos se conservan."
+ "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "¿Eliminar el recurso ZFS {0}? Establece sharesmb=off en el dataset, los archivos se conservan.",
+ "Es gibt Gast-Freigaben, aber das Konto guest ist ausgeschaltet (unter Benutzer einschalten).": "Hay recursos compartidos para invitados, pero la cuenta guest está desactivada (actívela en Usuarios)."
 }

@@ -1323,5 +1323,6 @@
  "Freigaben aus ZFS sharesmb übernehmen (wie der Kernel-SMB)": "Przejmuj udziały z ZFS sharesmb (jak SMB jądra)",
  "ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung": "Udział ZFS nie został przejęty: nazwa lub ścieżka zajęta, brak folderu lub nakładanie",
  "Übernahme aus ZFS ist ausgeschaltet": "Przejmowanie z ZFS jest wyłączone",
- "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "Usunąć udział ZFS {0}? Ustawia sharesmb=off na datasecie, pliki pozostają."
+ "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "Usunąć udział ZFS {0}? Ustawia sharesmb=off na datasecie, pliki pozostają.",
+ "Es gibt Gast-Freigaben, aber das Konto guest ist ausgeschaltet (unter Benutzer einschalten).": "Są udziały gościnne, ale konto guest jest wyłączone (włącz je w sekcji Użytkownicy)."
 }

@@ -1323,5 +1323,6 @@
  "Freigaben aus ZFS sharesmb übernehmen (wie der Kernel-SMB)": "Reprendre les partages depuis ZFS sharesmb (comme le SMB du noyau)",
  "ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung": "Partage ZFS non repris : nom ou chemin déjà utilisé, dossier absent ou chevauchement",
  "Übernahme aus ZFS ist ausgeschaltet": "La reprise depuis ZFS est désactivée",
- "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "Supprimer le partage ZFS {0} ? Cela met sharesmb=off sur le dataset, les fichiers sont conservés."
+ "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "Supprimer le partage ZFS {0} ? Cela met sharesmb=off sur le dataset, les fichiers sont conservés.",
+ "Es gibt Gast-Freigaben, aber das Konto guest ist ausgeschaltet (unter Benutzer einschalten).": "Il existe des partages invités, mais le compte guest est désactivé (activez-le sous Utilisateurs)."
 }

@@ -51,7 +51,7 @@ Alles Weitere (Benutzer, Gruppen, SMB, Mail, KI, HA) wird in der Weboberfläche 
 | SMB-Server | Port 445, einschalten unter *Einstellungen > SMB*; SMB 3.1.1, Signierung, AES-128-GCM; Freigaben aus ZFS `sharesmb` (`on`, `<Name>`, `name=X,guestok=true,ro`) und `cs:smbmode` oder einfache Ordner; **cs-team als root starten** (unter Windows als Administrator) für Port 445 und ZFS |
 | Speicher | `CS_DIR` (Ordner, Daten in `<dir>/.csteam`) oder `S3_ENDPOINT` `S3_KEY` `S3_SECRET` `S3_BUCKET`; Demo im RAM: `CS_MEM=1` |
 | Befehle | `cs-team adduser NAME PASS [admin]` · `sysadmin NAME` · `osaccounts status` · `setup` · `version` |
-| Startparameter | `CS_LISTEN` (`:8080`) · `CS_TLS_CERT`/`CS_TLS_KEY` · `CS_ADMIN_USER`/`CS_ADMIN_PASS` · `CS_LOGIN_FORM` · `CS_TRUST_PROXY` · `CS_IDENTITY_*` · `CS_OIDC*` · `CS_LDAP*` · `CS_OSACCOUNTS` · `CS_FAILOVER` · `CS_LANG`/`CS_LANGDIR` · `CS_MAX_UPLOAD_MB` · `CS_QUOTA_MB` · `CS_TRASH_DAYS` |
+| Startparameter | `CS_LISTEN` (`:8080`) · `CS_TLS_CERT`/`CS_TLS_KEY` · `CS_ADMIN_USER`/`CS_ADMIN_PASS` · `CS_LOGIN_FORM` · `CS_TRUST_PROXY` · `CS_IDENTITY_*` · `CS_OIDC*` · `CS_LDAP*` · `CS_OSACCOUNTS` · `CS_SMB_AUTO` · `CS_FAILOVER` · `CS_LANG`/`CS_LANGDIR` · `CS_MAX_UPLOAD_MB` · `CS_QUOTA_MB` · `CS_TRASH_DAYS` |
 | Clients | Thunderbird, iOS, DAVx5 (CalDAV); rclone, WinSCP, Finder, Windows-Laufwerk (WebDAV); Android: Firefox + DAVx5 |
 | Regel | nie direkt in `.csteam` oder den S3-Bucket schreiben; SMB, WebDAV oder die Oberfläche nutzen |
 

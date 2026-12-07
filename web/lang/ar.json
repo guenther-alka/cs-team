@@ -1323,5 +1323,6 @@
  "Freigaben aus ZFS sharesmb übernehmen (wie der Kernel-SMB)": "استلام المشاركات من ZFS sharesmb (مثل SMB النواة)",
  "ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung": "لم تُستلم مشاركة ZFS: الاسم أو المسار مستخدم، المجلد مفقود أو تداخل",
  "Übernahme aus ZFS ist ausgeschaltet": "الاستلام من ZFS معطّل",
- "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "حذف مشاركة ZFS {0}؟ يضبط sharesmb=off على مجموعة البيانات وتبقى الملفات."
+ "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "حذف مشاركة ZFS {0}؟ يضبط sharesmb=off على مجموعة البيانات وتبقى الملفات.",
+ "Es gibt Gast-Freigaben, aber das Konto guest ist ausgeschaltet (unter Benutzer einschalten).": "توجد مشاركات للضيوف، لكن حساب guest معطّل (قم بتفعيله من قسم المستخدمين)."
 }

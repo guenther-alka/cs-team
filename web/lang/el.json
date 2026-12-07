@@ -1323,5 +1323,6 @@
  "Freigaben aus ZFS sharesmb übernehmen (wie der Kernel-SMB)": "Αποδοχή κοινής χρήσης από ZFS sharesmb (όπως το SMB του πυρήνα)",
  "ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung": "Δεν αποδέχτηκε κοινόχρηστο ZFS: όνομα ή διαδρομή σε χρήση, λείπει ο φάκελος ή επικάλυψη",
  "Übernahme aus ZFS ist ausgeschaltet": "Η αποδοχή από ZFS είναι απενεργοποιημένη",
- "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "Διαγραφή του ZFS κοινόχρηστου {0}; Θέτει sharesmb=off στο dataset, τα αρχεία διατηρούνται."
+ "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "Διαγραφή του ZFS κοινόχρηστου {0}; Θέτει sharesmb=off στο dataset, τα αρχεία διατηρούνται.",
+ "Es gibt Gast-Freigaben, aber das Konto guest ist ausgeschaltet (unter Benutzer einschalten).": "Υπάρχουν κοινόχρηστοι φάκελοι επισκεπτών, αλλά ο λογαριασμός guest είναι απενεργοποιημένος (ενεργοποιήστε τον στους Χρήστες)."
 }

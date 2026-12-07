@@ -1323,5 +1323,6 @@
  "Freigaben aus ZFS sharesmb übernehmen (wie der Kernel-SMB)": "Приймати ресурси з ZFS sharesmb (як SMB ядра)",
  "ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung": "Ресурс ZFS не прийнято: ім’я або шлях зайняті, теки немає або накладання",
  "Übernahme aus ZFS ist ausgeschaltet": "Прийом з ZFS вимкнено",
- "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "Видалити ресурс ZFS {0}? Встановлюється sharesmb=off у набора даних, файли зберігаються."
+ "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "Видалити ресурс ZFS {0}? Встановлюється sharesmb=off у набора даних, файли зберігаються.",
+ "Es gibt Gast-Freigaben, aber das Konto guest ist ausgeschaltet (unter Benutzer einschalten).": "Є гістьові спільні ресурси, але обліковий запис guest вимкнено (увімкніть його в розділі «Користувачі»)."
 }

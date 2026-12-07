@@ -86,13 +86,25 @@ func (s *Server) SetPrimaryMode(m string) {
 }
 
 // isZFSDir: erster Pfadteil ".zfs"?
+// hiddenRoots: names hidden at the share root: illumos kernel SMB ($EXTEND), cs-team data (.csteam, 0.82.8) and the system
+// folders macOS keeps on every volume (0.83.1: Spotlight, fseventsd, Trashes, VolumeIcon, DocumentRevisions)
+var hiddenRoots = []string{"$EXTEND", ".$EXTEND", ".csteam", ".Spotlight-V100", ".fseventsd", ".Trashes", ".VolumeIcon.icns", ".DocumentRevisions-V100"}
+
 // isHiddenRoot: Verwaltungsordner des illumos-Kernel-SMB an der Dataset-Wurzel ($EXTEND, .$EXTEND: Quota-Datei) -
 // fuer Clients unsichtbar und nicht erreichbar (wie beim Kernel-SMB selbst).
 func isHiddenRoot(rel string) bool {
 	if i := strings.IndexByte(rel, '\\'); i >= 0 {
 		rel = rel[:i]
 	}
-	return strings.EqualFold(rel, "$EXTEND") || strings.EqualFold(rel, ".$EXTEND") || strings.EqualFold(rel, ".csteam") // .csteam: Datenordner von cs-team (0.82.8, Freigabe liegt jetzt vorgabemaessig auf CS_DIR)
+	if rel == "" {
+		return false
+	}
+	for _, h := range hiddenRoots {
+		if strings.EqualFold(rel, h) {
+			return true
+		}
+	}
+	return false // .csteam: Datenordner von cs-team (0.82.8, Freigabe liegt jetzt vorgabemaessig auf CS_DIR)
 }
 
 func isZFSDir(rel string) bool {
