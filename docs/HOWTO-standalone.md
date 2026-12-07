@@ -29,6 +29,8 @@ export CS_ADMIN_USER=admin CS_ADMIN_PASS=change-me-123   # first start only (onl
 Open `http://<host>:9004/` and log in as `admin`. Change the start password; stop with Ctrl+C.
 Only ONE process per data folder.
 
+**Requirement for the SMB server: start cs-team as root (Administrator on Windows).** The built-in SMB server needs port 445 (below 1024), opens files as the signed-in user, sets owners and ACLs, and changes the ZFS properties of shares (`sharesmb`, `acltype`, `aclmode`, `aclinherit`) with `zfs set`. Without root the web part (LDAP, calendar, documents) works, but the SMB server and the ZFS settings are limited or off. Under napp-it CS the process is started by the napp-it server and already runs as root.
+
 Windows (PowerShell):
 
 ```
@@ -113,11 +115,9 @@ Description=cs-team
 After=network.target
 
 [Service]
-User=csteam
+User=root                      # required for the SMB server (port 445, owners/ACLs, zfs set)
 ExecStart=/opt/cs-team/cs-team -c /etc/cs-team/team.cfg
 Restart=on-failure
-# bind to a port below 1024 only if needed:
-# AmbientCapabilities=CAP_NET_BIND_SERVICE
 
 [Install]
 WantedBy=multi-user.target
