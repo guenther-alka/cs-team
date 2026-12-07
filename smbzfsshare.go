@@ -78,7 +78,7 @@ func zfsDerive(c smbSettings, zl []zfsFS) ([]zfsDerived, []zfsSkip) {
 			continue
 		}
 		if err := checkShare(cur, in); err != nil {
-			skip = append(skip, zfsSkip{in.Name, in.Path, z.Name, z.ShareSMB, "zfsskip"})
+			skip = append(skip, zfsSkip{in.Name, in.Path, z.Name, z.ShareSMB, zfsSkipCode(err)})
 			continue
 		}
 		cur.Shares = append(cur.Shares, in)
@@ -212,4 +212,20 @@ func zfsWhy(k *smbCtl, z zfsFS) []string {
 		return []string{"zfsoff"}
 	}
 	return nil
+}
+
+// zfsSkipCode: Warncode zum Grund, warum aus einem sharesmb-Dataset keine Freigabe wurde (0.83.3)
+func zfsSkipCode(err error) string {
+	m := err.Error()
+	switch {
+	case strings.HasPrefix(m, "invalid or used share name"):
+		return "zfsname"
+	case strings.HasPrefix(m, "share name already used"):
+		return "zfsused"
+	case strings.HasPrefix(m, "path is not an existing folder"), strings.HasPrefix(m, "path must be absolute"):
+		return "missing"
+	case strings.HasPrefix(m, "file-based (ACL) shares must not overlap"):
+		return "zfsoverlap"
+	}
+	return "zfsskip"
 }

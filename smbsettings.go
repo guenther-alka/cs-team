@@ -68,7 +68,7 @@ type smbShare struct {
 
 var macModelRE = regexp.MustCompile(`^(Xserve|Macmini|MacPro|iMac|none)$`)
 
-var shareNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$`)
+var shareNameRE = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]{0,31}$`)
 
 // primaryShare: cs-team-Freigabe aus den Startparametern (Name, absoluter Pfad)
 func primaryShare() (string, string) {
@@ -92,7 +92,7 @@ func inside(p, dir string) bool {
 func checkShare(c smbSettings, in smbShare) error {
 	pn, _ := primaryShare()
 	if !shareNameRE.MatchString(in.Name) || strings.EqualFold(in.Name, pn) {
-		return errors.New("invalid or used share name (1-32 characters A-Z a-z 0-9 . _ -)")
+		return errors.New("invalid or used share name (1-32 characters A-Z a-z 0-9 . _ -; the first not . or -)")
 	}
 	for _, x := range c.Shares {
 		if strings.EqualFold(x.Name, in.Name) {

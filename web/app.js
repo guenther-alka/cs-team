@@ -3960,19 +3960,19 @@ function smbPanel(o,s){
     const zhd=p=>p+'<br><small style="font-weight:normal" title="'+esc(ztip)+'">('+(zrec[p]?t('empfohlen')+': '+zrec[p]:t('nur bei nfsv4-ACLs'))+')</small>';
     const zsel=(x,p)=>{const z=x.zfs;if(!z)return '';const v=z[p];if(v=='-'||!zv[p]||p=='acltype'&&z.acltypeFixed)return esc(v);const l=zv[p].includes(v)?zv[p]:[v].concat(zv[p]);
       return '<select class="smbzfs" data-ds="'+esc(z.dataset)+'" data-p="'+p+'"'+(zrec[p]&&v!=zrec[p]?' style="background:#fff3a0"':'')+'>'+l.map(k=>'<option'+(k==v?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>';};
-    const wmsg={zfsskip:t('ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung'),zfsoff:t('Übernahme aus ZFS ist ausgeschaltet'),missing:t('Pfad fehlt'),notdir:t('Pfad ist kein Ordner'),unreadable:t('Pfad nicht lesbar'),notwritable:t('Pfad nicht beschreibbar'),aclnotwritable:t('ACL-Ordner nicht beschreibbar')};
+    const wmsg={zfsskip:t('ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung'),zfsname:t('ZFS-Freigabe nicht übernommen: Name ungültig (1-32 Zeichen A-Z a-z 0-9 . _ -) oder wie die cs-team-Freigabe'),zfsused:t('ZFS-Freigabe nicht übernommen: Name ist schon vergeben'),zfsoverlap:t('ZFS-Freigabe nicht übernommen: dateibasierte Freigaben dürfen sich nicht überlappen'),zfsoff:t('Übernahme aus ZFS ist ausgeschaltet'),missing:t('Pfad fehlt'),notdir:t('Pfad ist kein Ordner'),unreadable:t('Pfad nicht lesbar'),notwritable:t('Pfad nicht beschreibbar'),aclnotwritable:t('ACL-Ordner nicht beschreibbar')};
     const wtd=x=>(x.warn||[]).map(c=>'<div style="color:#b00020;font-size:.9em" title="'+esc(t('Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.'))+'">⚠ '+esc(wmsg[c]||c)+'</div>').join('');
     const td=h=>'<td style="padding-right:14px">'+h+'</td>';
     shr='<div class="panel"><b>'+t('Freigaben')+'</b><table style="border-collapse:collapse"><tr>'+[t('Name'),t('Pfad'),t('Modus'),zhd('acltype'),zhd('aclmode'),zhd('aclinherit'),t('ZFS-Snaps')].concat(s.macos&&s.timeMachine?[t('Time Machine')]:[],['']).map(h=>'<th align="left">'+h+'</th>').join('')+'</tr>'+
     s.shares.map(x=>'<tr>'+td(esc(x.name)+(x.zfsShare?' <span class="muted">(zfs)</span>':''))+td(esc(x.path)+wtd(x))+td(x.host?esc({rw:t('lesen/schreiben'),read:t('nur lesen'),'rw+guest':t('lesen/schreiben')+' + '+t('Gast'),'read+guest':t('nur lesen')+' + '+t('Gast')}[x.mode]||x.mode):'<select class="smbshmode" data-n="'+esc(x.name)+'" data-p="'+esc(x.path)+'" data-new="'+(x.new?1:'')+'">'+Object.keys(ml).filter(k=>!(x.fixed&&k=='guest')).map(k=>'<option value="'+k+'"'+(k==x.mode?' selected':'')+'>'+esc(ml[k])+'</option>').join('')+'</select>')+
       td(zsel(x,'acltype'))+td(zsel(x,'aclmode'))+td(zsel(x,'aclinherit'))+td(x.snapsOK&&!x.new?'<select class="smbsnaps" data-n="'+esc(x.name)+'"><option value="1"'+(x.snaps?' selected':'')+'>'+t('ja')+'</option><option value=""'+(x.snaps?'':' selected')+'>'+t('nein')+'</option></select>':'-')+(s.macos&&s.timeMachine?td(x.fixed||x.new||x.mode=='read'||x.mode=='off'?'-':'<select class="smbtmsel" data-n="'+esc(x.name)+'"><option value="1"'+(x.tm?' selected':'')+'>'+t('ja')+'</option><option value=""'+(x.tm?'':' selected')+'>'+t('nein')+'</option></select>'):'')+
-      '<td>'+(x.fixed?'<span class="muted">'+t('cs-team-Freigabe')+'</span>':x.new?'<span class="muted">ZFS sharesmb</span>':x.host?'<span class="muted">'+t('Betriebssystem-SMB')+'</span>':'<button type="button" class="smbshdel" data-z="'+(x.zfsShare?1:'')+'" data-n="'+esc(x.name)+'">'+t('Löschen')+'</button>')+'</td></tr>').join('')+
+      '<td>'+(x.fixed?'<span class="muted">'+t('cs-team-Freigabe')+'</span>':x.new?'<span class="muted">ZFS sharesmb</span>':x.host?'<span class="muted">'+(s.mode=='osaccounts'?t('Betriebssystem-SMB'):'ZFS sharesmb')+'</span>':'<button type="button" class="smbshdel" data-z="'+(x.zfsShare?1:'')+'" data-n="'+esc(x.name)+'">'+t('Löschen')+'</button>')+'</td></tr>').join('')+
     '</table><div class="row"><a href="#" id="smbshadd">++ '+t('hinzufügen')+'</a></div>'+
       '<div id="smbshnew" style="display:none"><div class="row">'+t('Name')+': <input id="smbshn" maxlength="32" style="width:120px"> '+t('Pfad')+': <input id="smbshp" style="width:260px" placeholder="/pool/ordner"> '+t('Modus')+': <select id="smbshm">'+Object.keys(ml).map(k=>'<option value="'+k+'">'+esc(ml[k])+'</option>').join('')+'</select> <button type="button" id="smbshsave">'+t('Anlegen')+'</button></div>'+
       '<div class="muted row">'+t('Sofort wirksam. Der Ordner muss vorhanden sein; dateibasierte Freigaben dürfen sich nicht überlappen. Das Konto guest kommt nur an Gast-Freigaben.')+'</div></div></div>';
   }
   if(shr&&s.guestOff)shr+='<div class="panel" style="color:#b00020">'+esc(t('Es gibt Gast-Freigaben, aber das Konto guest ist ausgeschaltet (unter Benutzer einschalten).'))+'</div>';
-  if(shr&&(s.mode=='osaccounts'||(s.shares||[]).some(x=>x.host)))shr=shr.slice(0,shr.indexOf('<div class="row"><a href="#" id="smbshadd"'))+'</div>';   // Host-SMB: Liste nur anzeigen (0.82.8)
+  if(shr&&s.mode=='osaccounts')shr=shr.slice(0,shr.indexOf('<div class="row"><a href="#" id="smbshadd"'))+'<div class="muted row">'+t('Neue Freigaben lassen sich nur beim eigenen cs-team-SMB-Server anlegen; beim Betriebssystem-SMB wird die Liste nur angezeigt.')+'</div></div>';   // Host-SMB: Liste nur anzeigen (0.82.8)
   let osa='';
   if(s.mode=='osaccounts'&&o.enabled){
     const us=(o.users||[]).map(u=>'<li>'+esc(u)+(o.locked&&o.locked.includes(u)?' <span class="muted">('+t('deaktiviert')+')</span>':'')+'</li>').join('');
@@ -3981,7 +3981,7 @@ function smbPanel(o,s){
       '<div class="row">'+t('Verwaltete Gruppen')+': '+(o.groups||0)+'</div>'+
       '<div class="row">'+t('Verwaltete Konten')+' ('+(o.users||[]).length+'):'+(us?'<ul>'+us+'</ul>':' '+t('keine'))+'</div></div>';
   }
-  return '<div class="panel"><b>'+t('SMB (Dateifreigabe)')+'</b>'+
+  return {main:'<div class="panel"><b>'+t('SMB')+'</b>'+
     '<div class="row">'+t('SMB-Betriebsart')+': <select id="smbmode">'+
       '<option value="osaccounts"'+sel('osaccounts')+'>'+t('cs-team-SMB deaktiviert (Betriebssystem-SMB mit cs-team-Konten)')+'</option>'+
       '<option value="internal"'+sel('internal')+'>'+t('cs-team-SMB aktiv (eigener Server)')+'</option>'+
@@ -4002,7 +4002,7 @@ function smbPanel(o,s){
     '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 5353) mit Rechnername, SMB-Dienst und gewähltem Mac-Modell. Läuft nur, solange der eigene SMB-Server läuft. Der Mac zeigt den Server im Finder unter Netzwerk; Xserve zeigt das Server-Symbol.')+'</div>'+
     cb('smbtm',s.timeMachine,'Zusätzlich Time Machine (Sicherungsziel für Macs)')+(s.macos&&s.timeMachine?'<div class="muted row">'+t('Time Machine sichert auf Freigaben, bei denen in der Freigabentabelle in der Spalte Time Machine "ja" steht (nicht im Modus read). Der Mac findet sie über Bonjour als Sicherungsziel. Tipp: eine eigene Freigabe je Mac auf einem eigenen ZFS-Dataset mit Quota, sonst füllt Time Machine den Pool.')+'</div>':'')+
      (s.macos&&s.running?'<div class="row">Bonjour: '+(s.bonjourRunning?'<b>'+t('läuft')+'</b>':'<b>'+t('nicht gestartet')+'</b>'+(s.bonjourError?': '+esc(s.bonjourError):''))+'</div>':'')+'</div>'+
-    '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+shr+osa;
+    '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+osa,shares:(shr||'<div class="panel"><b>'+t('Freigaben')+'</b></div>')+'<div class="row"><button id="shrefresh" type="button">'+t('Aktualisieren')+'</button></div>'};
 }
 /* ---------- Einstellungen (Titel "cs-team", nur globale Admins; seit 2026-12-04 mit Reitern AI/OIDC/Mail/Basics/SMB) ---------- */
 S.set={
@@ -4019,11 +4019,11 @@ S.set={
   home(){this.select('cfg');},
   select(k){
     if(k=='cur'){go('today');return;}
-    if(['basics','accounts','ha','ai','oidc','mail','smb'].includes(k))this.tab=k;   // Speichern-Knöpfe rufen select(<eigener Reiter>) auf, um den Reiter aktiv zu halten
+    if(['basics','accounts','ha','ai','oidc','mail','smb','shares'].includes(k))this.tab=k;   // Speichern-Knöpfe rufen select(<eigener Reiter>) auf, um den Reiter aktiv zu halten
     sel='cfg';setList(this.items);upd();$('#main').className='';
     const c=this.cfg,a=this.ai||{},v=x=>esc(c[x]||'');
     const tls=[['','Standard (nach Port)'],['starttls','STARTTLS (587)'],['ssl','SSL (465)'],['none','ohne (25)']];
-    const tabs=[['basics','Grundeinstellungen'],['accounts','Konten und Verzeichnis'],['ha','Hochverfügbarkeit / Failover'],['ai','KI-Assistent'],['oidc','OIDC'],['mail','Mail'],['smb','SMB (Dateifreigabe)']];
+    const tabs=[['basics','Grundeinstellungen'],['accounts','Konten und Verzeichnis'],['ha','Hochverfügbarkeit / Failover'],['ai','KI-Assistent'],['oidc','OIDC'],['mail','Mail'],['smb','SMB'],['shares','Freigaben']];
     if(!tabs.some(x=>x[0]==this.tab))this.tab='basics';
     const P={};
     P.ai=
@@ -4085,7 +4085,7 @@ S.set={
        '<div class="row"><button id="ssaveBasics">'+t('Speichern')+'</button></div>';
     P.accounts=idPanel(c.identity||{})+'<div class="row"><button id="ssaveAccounts">'+t('Speichern')+'</button></div>';
     P.ha=haPanel(this.ha||{});
-    P.smb=smbPanel(this.osa||{},this.smbs||{});
+    {const sp=smbPanel(this.osa||{},this.smbs||{});P.smb=sp.main;P.shares=sp.shares;}
     $('#main').innerHTML='<div class="gtabs"><h3>'+t('Einstellungen')+' <small class="muted">cs-team v'+esc(me.version||'')+'</small></h3>'+
       tabs.map(x=>'<button type="button" data-tb="'+x[0]+'">'+t(x[1])+'</button>').join('')+'</div>'+
       '<div class="muted" style="margin:-4px 0 10px">'+t('Diese Einstellungen gelten für cs-team selbst und wirken sofort ohne Neustart. Die Startparameter des Dienstes (Port, Speicher, HTTPS, Admin) stehen nicht hier.')+'</div>'+
@@ -4178,8 +4178,8 @@ S.set={
     };
     $('#ssaveAccounts').onclick=async()=>{if(await saveAccounts()){this.select('accounts');alert(t('Gespeichert'));}};
     /* ---- SMB ---- */
-    const smbReload=async()=>{this.osa=(await J('GET','/api/osaccounts'))||{};this.smbs=(await J('GET','/api/settings/smb'))||{};this.select('smb');};
-    $('#osarefresh').onclick=smbReload;
+    const smbReload=async()=>{this.osa=(await J('GET','/api/osaccounts'))||{};this.smbs=(await J('GET','/api/settings/smb'))||{};this.select(this.tab);};
+    $('#osarefresh').onclick=smbReload;if($('#shrefresh'))$('#shrefresh').onclick=smbReload;
     $('#ssaveSmb').onclick=async()=>{
       const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked,zfsOff:!$('#smbzfs').checked,wsd:$('#smbwsd').checked,macos:$('#smbmac').checked,timeMachine:$('#smbtm').checked,macModel:$('#smbmodel').value};
       if(s.conns>0&&(b.mode!='internal'||b.encrypt!=s.encrypt)&&!confirm(t('Es sind {0} SMB-Verbindungen offen; sie werden dabei getrennt. Fortfahren?',s.conns)))return;
