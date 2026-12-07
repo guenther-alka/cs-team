@@ -1319,5 +1319,9 @@
  "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "移动存储池后，请检查挂载点、所有者和权限。",
  "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "操作系统 SMB：cs-team 为已导出组的成员创建并更新操作系统账户；密码由 cs-team 在用户登录 cs-team 后设置（修改密码和初始密码时同样如此）。从导出中移除的账户会被锁定，绝不删除。",
  "lesen/schreiben": "读/写",
- "Gast": "访客"
+ "Gast": "访客",
+ "Freigaben aus ZFS sharesmb übernehmen (wie der Kernel-SMB)": "从 ZFS sharesmb 接管共享（和内核 SMB 一样）",
+ "ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung": "ZFS 共享未接管：名称或路径已被占用、文件夹缺失或重叠",
+ "Übernahme aus ZFS ist ausgeschaltet": "从 ZFS 接管已关闭",
+ "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "删除 ZFS 共享 {0}？这会在数据集上设置 sharesmb=off，文件会保留。"
 }

@@ -52,6 +52,7 @@ type smbSettings struct {
 	MacModel    string                  `json:"macModel,omitempty"`    // Finder-Symbol: "" = Xserve, Macmini, MacPro, iMac, none
 	Shares      []smbShare              `json:"shares,omitempty"`      // weitere Freigaben (0.79.0), die cs-team-Freigabe steht nicht darin
 	Snaps       bool                    `json:"snaps,omitempty"`       // .zfs in der cs-team-Freigabe anzeigen
+	ZFSOff      bool                    `json:"zfsOff,omitempty"`      // Freigaben nicht aus ZFS sharesmb uebernehmen (0.83.0, Vorgabe: uebernehmen)
 	PrimaryMode string                  `json:"primaryMode,omitempty"` // Modus der cs-team-Freigabe (0.82.1): "" = files, read, root, off (nie guest)
 	Host        map[string]smbHostSaved `json:"host,omitempty"`
 }
@@ -161,6 +162,8 @@ type smbCtl struct {
 	mdnsPort  int                       // UDP-Port (Tests), 0 = 5353
 	acls      map[string]smb.AclBackend // ACL-Dateien weiterer Freigaben (Name|Pfad)
 	checks    map[string][]string       // Startpruefungen je Freigabe (0.82.0): Warncodes, siehe smbchecks.go
+	zfsSh     []zfsDerived              // aus ZFS sharesmb abgeleitete Freigaben (0.83.0), nie gespeichert
+	zfsSkips  []zfsSkip                 // Datasets mit sharesmb, die keine Freigabe wurden
 	checkedAt time.Time
 	checking  bool
 }
@@ -243,12 +246,13 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 	}
 	k.cfg = c
 	k.pushShares()
+	k.syncZFS()
 	k.syncWSD(c)
 	k.syncMDNS(c)
 	if k.srv == nil {
 		k.checks = nil
 	} else {
-		k.startChecks(c)
+		k.startChecks(k.withZFS(c))
 	}
 	if persist && !k.standby {
 		return saveSMBSettings(ctx, k.st, c)
@@ -266,7 +270,11 @@ func (k *smbCtl) pushShares() {
 		k.acls = map[string]smb.AclBackend{}
 	}
 	var l []*smb.Share
-	for _, x := range k.cfg.Shares {
+	all := append([]smbShare{}, k.cfg.Shares...)
+	for _, d := range k.zfsSh {
+		all = append(all, d.Share)
+	}
+	for _, x := range all {
 		sh := &smb.Share{Name: x.Name, Root: x.Path, Mode: x.Mode, Snaps: x.Snaps, TM: x.TM && k.cfg.MacOS && k.cfg.TimeMachine}
 		if x.Mode == smb.ShareFiles {
 			key := strings.ToLower(x.Name) + "|" + x.Path
@@ -296,6 +304,9 @@ func (k *smbCtl) shareAction(ctx context.Context, action string, in smbShare) er
 		return errors.New("not on the standby node")
 	}
 	c := k.cfg
+	if d := k.zfsByName(in.Name); d != nil && (action == "mode" || action == "delete") { // ZFS ist die Quelle: Property setzen
+		return k.zfsShareAction(ctx, d, action, in.Mode)
+	}
 	switch action {
 	case "add":
 		in.Name, in.Path = strings.TrimSpace(in.Name), filepath.Clean(strings.TrimSpace(in.Path))
@@ -483,13 +494,14 @@ func (k *smbCtl) startup(c smbSettings) {
 	defer k.mu.Unlock()
 	k.cfg = c
 	k.applyLocked(context.Background(), c, false)
+	go k.zfsLoop()
 }
 
 func (k *smbCtl) status() map[string]any {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	c := k.cfg
-	k.refreshChecks(c)
+	k.refreshChecks(k.withZFS(c))
 	wg := c.Workgroup
 	if wg == "" {
 		wg = "CS-TEAM"
@@ -500,7 +512,7 @@ func (k *smbCtl) status() map[string]any {
 		"listen": k.addr, "running": k.srv != nil, "error": k.lastErr,
 		"restartNeeded": (c.Mode == smb.ModeOSAccounts) != (k.startMode == smb.ModeOSAccounts),
 		"wsd":           c.Discovery == "wsd" || c.Discovery == "both", "wsdRunning": k.wsd != nil, "wsdError": k.wsdErr,
-		"macos": c.MacOS, "timeMachine": c.TimeMachine, "macModel": c.MacModel, "bonjourRunning": k.mdns != nil, "bonjourError": k.mdnsErr,
+		"zfsOff": c.ZFSOff, "macos": c.MacOS, "timeMachine": c.TimeMachine, "macModel": c.MacModel, "bonjourRunning": k.mdns != nil, "bonjourError": k.mdnsErr,
 	}
 	m["netbios"], _ = smb.Names()
 	pn, pr := primaryShare()
@@ -544,12 +556,17 @@ func (k *smbCtl) status() map[string]any {
 		sl = append(sl, map[string]any{"name": x.Name, "path": x.Path, "mode": x.Mode, "zfs": zfsInfo(zfsOf(zl, x.Path)), "snaps": x.Snaps, "tm": x.TM, "snapsOK": zfsRoot(zl, x.Path), "warn": k.checks[x.Name]})
 		used[strings.ToLower(x.Name)], used[x.Path] = true, true
 	}
-	// ZFS-Dateisysteme mit sharesmb=on, die noch keine Freigabe sind: Modus off, Modus waehlen legt sie an
+	// aus ZFS sharesmb abgeleitete Freigaben (0.83.0): Modus aendern/loeschen setzt die Property
+	for _, d := range k.zfsSh {
+		sl = append(sl, map[string]any{"name": d.Share.Name, "path": d.Share.Path, "mode": d.Share.Mode, "zfsShare": true, "zfs": zfsInfo(zfsOf(zl, d.Share.Path)), "warn": k.checks[d.Share.Name]})
+		used[strings.ToLower(d.Share.Name)], used[d.Share.Path] = true, true
+	}
+	// ZFS-Datasets mit sharesmb, aus denen keine Freigabe wurde (Name/Pfad belegt, Ordner fehlt, Ueberlappung, Server aus): nur Anzeige
 	for i, z := range zl {
 		if z.ShareSMB == "off" || z.ShareSMB == "-" || used[z.Mount] || used[strings.ToLower(zfsShareName(z))] {
 			continue
 		}
-		sl = append(sl, map[string]any{"name": zfsShareName(z), "path": z.Mount, "mode": smb.ShareOff, "new": true, "zfs": zfsInfo(&zl[i])})
+		sl = append(sl, map[string]any{"name": zfsShareName(z), "path": z.Mount, "mode": "sharesmb=" + z.ShareSMB, "host": true, "warn": zfsWhy(k, z), "zfs": zfsInfo(&zl[i])})
 	}
 	m["shares"] = sl
 	m["zfsValues"] = zfsPropValues
@@ -655,6 +672,7 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 			MacOS       bool   `json:"macos"`
 			TimeMachine bool   `json:"timeMachine"`
 			MacModel    string `json:"macModel"`
+			ZFSOff      bool   `json:"zfsOff"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -682,6 +700,7 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 		smbC.mu.Unlock()
 		c.MacOS, c.TimeMachine, c.MacModel = in.MacOS, in.MacOS && in.TimeMachine, in.MacModel
 		c.Mode, c.NoEncrypt, c.Name, c.Workgroup, c.ShowDot, c.Trace = m, !in.Encrypt, in.Name, in.Workgroup, in.ShowDot, in.Trace
+		c.ZFSOff = in.ZFSOff
 		c.Discovery = ""
 		if in.WSD {
 			c.Discovery = "wsd"

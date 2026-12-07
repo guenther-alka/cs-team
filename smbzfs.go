@@ -15,7 +15,7 @@ import (
 )
 
 type zfsFS struct {
-	Name, Mount, ShareSMB, AclType, AclMode, AclInherit string
+	Name, Mount, ShareSMB, CsMode, AclType, AclMode, AclInherit string // CsMode: User-Property cs:smbmode (0.83.0)
 	AclFixed                                            bool // acltype nicht waehlbar (illumos/Solaris: immer nfsv4)
 }
 
@@ -73,26 +73,43 @@ func zfsCacheReset() {
 	zfsMu.Unlock()
 }
 
-// zfsListFresh: alle gemounteten Dateisysteme; acltype fehlt auf Systemen ohne diese Eigenschaft ("-")
+// zfsListFresh: alle gemounteten Dateisysteme; acltype fehlt auf Systemen ohne diese Eigenschaft ("-").
+// Oracle Solaris 11.4 kennt sharesmb nur als Alias (leer in zfs list): dort share.smb, share.smb.guestok, share.smb.ro
+// und share.autoname; daraus wird dieselbe Schreibweise wie unter illumos/OpenZFS gebaut (name=X,guestok=true,ro).
 func zfsListFresh() []zfsFS {
-	cols := "name,mountpoint,sharesmb,acltype,aclmode,aclinherit"
-	out, err := zfsRun("list", "-H", "-t", "filesystem", "-o", cols)
-	if err != nil {
-		cols = "name,mountpoint,sharesmb,aclmode,aclinherit"
-		if out, err = zfsRun("list", "-H", "-t", "filesystem", "-o", cols); err != nil {
+	sol := runtime.GOOS == "solaris"
+	cols := []string{"name", "mountpoint", "sharesmb", "cs:smbmode", "acltype", "aclmode", "aclinherit"}
+	if sol {
+		cols = []string{"name", "mountpoint", "share.smb", "cs:smbmode", "aclmode", "aclinherit", "share.smb.guestok", "share.smb.ro", "share.autoname"}
+	}
+	out, err := zfsRun("list", "-H", "-t", "filesystem", "-o", strings.Join(cols, ","))
+	if err != nil && !sol {
+		cols = []string{"name", "mountpoint", "sharesmb", "cs:smbmode", "aclmode", "aclinherit"}
+		if out, err = zfsRun("list", "-H", "-t", "filesystem", "-o", strings.Join(cols, ",")); err != nil {
 			return nil
 		}
+	} else if err != nil {
+		return nil
 	}
-	n := len(strings.Split(cols, ","))
+	ix := map[string]int{}
+	for i, c := range cols {
+		ix[c] = i
+	}
+	n := len(cols)
 	var l []zfsFS
 	for _, ln := range strings.Split(out, "\n") {
 		f := strings.Split(strings.TrimRight(ln, "\r"), "\t")
 		if len(f) != n || !(filepath.IsAbs(f[1]) || strings.HasPrefix(f[1], "/")) {
 			continue
 		}
-		z := zfsFS{Name: f[0], Mount: filepath.Clean(f[1]), ShareSMB: f[2], AclMode: f[n-2], AclInherit: f[n-1], AclType: "-"}
-		if n == 6 {
-			z.AclType = f[3]
+		z := zfsFS{Name: f[0], Mount: filepath.Clean(f[1]), CsMode: f[ix["cs:smbmode"]], AclMode: f[ix["aclmode"]], AclInherit: f[ix["aclinherit"]], AclType: "-"}
+		if i, ok := ix["acltype"]; ok {
+			z.AclType = f[i]
+		}
+		if sol {
+			z.ShareSMB = solarisShareValue(f[ix["share.smb"]], f[ix["share.smb.guestok"]], f[ix["share.smb.ro"]], f[ix["share.autoname"]])
+		} else {
+			z.ShareSMB = f[ix["sharesmb"]]
 		}
 		if runtime.GOOS == "illumos" || runtime.GOOS == "solaris" {
 			z.AclType, z.AclFixed = "nfsv4", true
@@ -100,6 +117,27 @@ func zfsListFresh() []zfsFS {
 		l = append(l, z)
 	}
 	return l
+}
+
+// solarisShareValue: share.smb (on/off/-), share.smb.guestok, share.smb.ro und share.autoname -> "on" oder "name=X,guestok=true,ro"
+func solarisShareValue(smbv, guest, ro, autoname string) string {
+	if smbv != "on" {
+		return smbv
+	}
+	var o []string
+	if a := strings.TrimSpace(autoname); a != "" && a != "-" {
+		o = append(o, "name="+a)
+	}
+	if guest == "on" {
+		o = append(o, "guestok=true")
+	}
+	if r := strings.TrimSpace(ro); r == "*" {
+		o = append(o, "ro")
+	}
+	if len(o) == 0 {
+		return "on"
+	}
+	return strings.Join(o, ",")
 }
 
 // zfsOf: Dataset mit dem laengsten passenden Mountpoint

@@ -1319,5 +1319,9 @@
  "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "Μετά από μετακίνηση pool ελέγξτε το σημείο προσάρτησης, τον ιδιοκτήτη και τα δικαιώματα.",
  "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "SMB του λειτουργικού συστήματος: το cs-team δημιουργεί και ενημερώνει λογαριασμούς του λειτουργικού για τα μέλη των εξαγόμενων ομάδων· τον κωδικό τον ορίζει το cs-team μετά τη σύνδεση στο cs-team (και κατά την αλλαγή κωδικού και τον αρχικό κωδικό). Λογαριασμοί που βγαίνουν από την εξαγωγή κλειδώνονται, ποτέ δεν διαγράφονται.",
  "lesen/schreiben": "ανάγνωση/εγγραφή",
- "Gast": "επισκέπτης"
+ "Gast": "επισκέπτης",
+ "Freigaben aus ZFS sharesmb übernehmen (wie der Kernel-SMB)": "Αποδοχή κοινής χρήσης από ZFS sharesmb (όπως το SMB του πυρήνα)",
+ "ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung": "Δεν αποδέχτηκε κοινόχρηστο ZFS: όνομα ή διαδρομή σε χρήση, λείπει ο φάκελος ή επικάλυψη",
+ "Übernahme aus ZFS ist ausgeschaltet": "Η αποδοχή από ZFS είναι απενεργοποιημένη",
+ "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "Διαγραφή του ZFS κοινόχρηστου {0}; Θέτει sharesmb=off στο dataset, τα αρχεία διατηρούνται."
 }

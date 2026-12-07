@@ -3960,13 +3960,13 @@ function smbPanel(o,s){
     const zhd=p=>p+'<br><small style="font-weight:normal" title="'+esc(ztip)+'">('+(zrec[p]?t('empfohlen')+': '+zrec[p]:t('nur bei nfsv4-ACLs'))+')</small>';
     const zsel=(x,p)=>{const z=x.zfs;if(!z)return '';const v=z[p];if(v=='-'||!zv[p]||p=='acltype'&&z.acltypeFixed)return esc(v);const l=zv[p].includes(v)?zv[p]:[v].concat(zv[p]);
       return '<select class="smbzfs" data-ds="'+esc(z.dataset)+'" data-p="'+p+'"'+(zrec[p]&&v!=zrec[p]?' style="background:#fff3a0"':'')+'>'+l.map(k=>'<option'+(k==v?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>';};
-    const wmsg={missing:t('Pfad fehlt'),notdir:t('Pfad ist kein Ordner'),unreadable:t('Pfad nicht lesbar'),notwritable:t('Pfad nicht beschreibbar'),aclnotwritable:t('ACL-Ordner nicht beschreibbar')};
+    const wmsg={zfsskip:t('ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung'),zfsoff:t('Übernahme aus ZFS ist ausgeschaltet'),missing:t('Pfad fehlt'),notdir:t('Pfad ist kein Ordner'),unreadable:t('Pfad nicht lesbar'),notwritable:t('Pfad nicht beschreibbar'),aclnotwritable:t('ACL-Ordner nicht beschreibbar')};
     const wtd=x=>(x.warn||[]).map(c=>'<div style="color:#b00020;font-size:.9em" title="'+esc(t('Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.'))+'">⚠ '+esc(wmsg[c]||c)+'</div>').join('');
     const td=h=>'<td style="padding-right:14px">'+h+'</td>';
     shr='<div class="panel"><b>'+t('Freigaben')+'</b><table style="border-collapse:collapse"><tr>'+[t('Name'),t('Pfad'),t('Modus'),zhd('acltype'),zhd('aclmode'),zhd('aclinherit'),t('ZFS-Snaps')].concat(s.macos&&s.timeMachine?[t('Time Machine')]:[],['']).map(h=>'<th align="left">'+h+'</th>').join('')+'</tr>'+
-    s.shares.map(x=>'<tr>'+td(esc(x.name))+td(esc(x.path)+wtd(x))+td(x.host?esc({rw:t('lesen/schreiben'),read:t('nur lesen'),'rw+guest':t('lesen/schreiben')+' + '+t('Gast'),'read+guest':t('nur lesen')+' + '+t('Gast')}[x.mode]||x.mode):'<select class="smbshmode" data-n="'+esc(x.name)+'" data-p="'+esc(x.path)+'" data-new="'+(x.new?1:'')+'">'+Object.keys(ml).filter(k=>!(x.fixed&&k=='guest')).map(k=>'<option value="'+k+'"'+(k==x.mode?' selected':'')+'>'+esc(ml[k])+'</option>').join('')+'</select>')+
+    s.shares.map(x=>'<tr>'+td(esc(x.name)+(x.zfsShare?' <span class="muted">(zfs)</span>':''))+td(esc(x.path)+wtd(x))+td(x.host?esc({rw:t('lesen/schreiben'),read:t('nur lesen'),'rw+guest':t('lesen/schreiben')+' + '+t('Gast'),'read+guest':t('nur lesen')+' + '+t('Gast')}[x.mode]||x.mode):'<select class="smbshmode" data-n="'+esc(x.name)+'" data-p="'+esc(x.path)+'" data-new="'+(x.new?1:'')+'">'+Object.keys(ml).filter(k=>!(x.fixed&&k=='guest')).map(k=>'<option value="'+k+'"'+(k==x.mode?' selected':'')+'>'+esc(ml[k])+'</option>').join('')+'</select>')+
       td(zsel(x,'acltype'))+td(zsel(x,'aclmode'))+td(zsel(x,'aclinherit'))+td(x.snapsOK&&!x.new?'<select class="smbsnaps" data-n="'+esc(x.name)+'"><option value="1"'+(x.snaps?' selected':'')+'>'+t('ja')+'</option><option value=""'+(x.snaps?'':' selected')+'>'+t('nein')+'</option></select>':'-')+(s.macos&&s.timeMachine?td(x.fixed||x.new||x.mode=='read'||x.mode=='off'?'-':'<select class="smbtmsel" data-n="'+esc(x.name)+'"><option value="1"'+(x.tm?' selected':'')+'>'+t('ja')+'</option><option value=""'+(x.tm?'':' selected')+'>'+t('nein')+'</option></select>'):'')+
-      '<td>'+(x.fixed?'<span class="muted">'+t('cs-team-Freigabe')+'</span>':x.new?'<span class="muted">ZFS sharesmb</span>':x.host?'<span class="muted">'+t('Betriebssystem-SMB')+'</span>':'<button type="button" class="smbshdel" data-n="'+esc(x.name)+'">'+t('Löschen')+'</button>')+'</td></tr>').join('')+
+      '<td>'+(x.fixed?'<span class="muted">'+t('cs-team-Freigabe')+'</span>':x.new?'<span class="muted">ZFS sharesmb</span>':x.host?'<span class="muted">'+t('Betriebssystem-SMB')+'</span>':'<button type="button" class="smbshdel" data-z="'+(x.zfsShare?1:'')+'" data-n="'+esc(x.name)+'">'+t('Löschen')+'</button>')+'</td></tr>').join('')+
     '</table><div class="row"><a href="#" id="smbshadd">++ '+t('hinzufügen')+'</a></div>'+
       '<div id="smbshnew" style="display:none"><div class="row">'+t('Name')+': <input id="smbshn" maxlength="32" style="width:120px"> '+t('Pfad')+': <input id="smbshp" style="width:260px" placeholder="/pool/ordner"> '+t('Modus')+': <select id="smbshm">'+Object.keys(ml).map(k=>'<option value="'+k+'">'+esc(ml[k])+'</option>').join('')+'</select> <button type="button" id="smbshsave">'+t('Anlegen')+'</button></div>'+
       '<div class="muted row">'+t('Sofort wirksam. Der Ordner muss vorhanden sein; dateibasierte Freigaben dürfen sich nicht überlappen. Das Konto guest kommt nur an Gast-Freigaben.')+'</div></div></div>';
@@ -3991,7 +3991,7 @@ function smbPanel(o,s){
     '<div class="row">'+t('NetBIOS-Name (leer = Rechnername)')+': <input id="smbname" maxlength="15" value="'+esc(s.name||'')+'"> <span class="muted">'+t('wirksam: {0}',esc(s.netbios||''))+'</span></div>'+
     '<div class="row">'+t('Arbeitsgruppe')+': <input id="smbwg" maxlength="15" value="'+esc(s.workgroup||'')+'"></div>'+
     cb('smbdot',s.showDot,'Punkt-Dateien anzeigen (sonst versteckt)')+
-    cb('smbtrace',s.trace,'SMB-Protokoll (Trace) ins Log schreiben')+
+    cb('smbtrace',s.trace,'SMB-Protokoll (Trace) ins Log schreiben')+cb('smbzfs',!s.zfsOff,'Freigaben aus ZFS sharesmb übernehmen (wie der Kernel-SMB)')+
     cb('smbwsd',s.wsd,'Im Windows-Netzwerk sichtbar (WS-Discovery)')+
     '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 3702) und HTTP (TCP 5357) mit Rechnername und Arbeitsgruppe. Läuft nur, solange der eigene SMB-Server läuft. Den Rechner öffnet der Explorer über den NetBIOS-Namen, der dazu im Netz auflösbar sein muss (DNS).')+'</div>'+
     (s.wsd&&s.running?'<div class="row">'+t('WS-Discovery')+': '+(s.wsdRunning?'<b>'+t('läuft')+'</b>':'<b>'+t('nicht gestartet')+'</b>'+(s.wsdError?': '+esc(s.wsdError):''))+'</div>':'')+
@@ -4180,7 +4180,7 @@ S.set={
     const smbReload=async()=>{this.osa=(await J('GET','/api/osaccounts'))||{};this.smbs=(await J('GET','/api/settings/smb'))||{};this.select('smb');};
     $('#osarefresh').onclick=smbReload;
     $('#ssaveSmb').onclick=async()=>{
-      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked,wsd:$('#smbwsd').checked,macos:$('#smbmac').checked,timeMachine:$('#smbtm').checked,macModel:$('#smbmodel').value};
+      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked,zfsOff:!$('#smbzfs').checked,wsd:$('#smbwsd').checked,macos:$('#smbmac').checked,timeMachine:$('#smbtm').checked,macModel:$('#smbmodel').value};
       if(s.conns>0&&(b.mode!='internal'||b.encrypt!=s.encrypt)&&!confirm(t('Es sind {0} SMB-Verbindungen offen; sie werden dabei getrennt. Fortfahren?',s.conns)))return;
       if(await api('POST','/api/settings/smb',b)){await smbReload();alert(t('Gespeichert'));}else smbReload();
     };
@@ -4197,7 +4197,7 @@ S.set={
  document.querySelectorAll('#main .smbsnaps').forEach(m=>m.onchange=async()=>{await api('POST','/api/settings/smb/share',{action:'snaps',name:m.dataset.n,snaps:!!m.value});smbReload();});
     document.querySelectorAll('#main .smbzfs').forEach(m=>m.onchange=async()=>{if(!confirm(t('ZFS-Eigenschaft {0} von {1} auf {2} setzen?',m.dataset.p,m.dataset.ds,m.value))){smbReload();return;}await api('POST','/api/settings/smb/zfs',{dataset:m.dataset.ds,prop:m.dataset.p,value:m.value});smbReload();});
     document.querySelectorAll('#main .smbshdel').forEach(b=>b.onclick=async()=>{
-      if(!confirm(t('Freigabe {0} löschen? Die Dateien bleiben erhalten, die ACLs dieser Freigabe werden entfernt.',b.dataset.n)))return;
+      if(!confirm(b.dataset.z?t('ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.',b.dataset.n):t('Freigabe {0} löschen? Die Dateien bleiben erhalten, die ACLs dieser Freigabe werden entfernt.',b.dataset.n)))return;
       if(await api('POST','/api/settings/smb/share',{action:'delete',name:b.dataset.n}))smbReload();
     });
     /* ---- Reiter umschalten (ohne Neuladen) ---- */

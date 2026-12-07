@@ -20,11 +20,11 @@ func TestSMBZFS(t *testing.T) {
 		if strings.Contains(a[len(a)-1], "acltype") {
 			return "", errors.New("bad property list: invalid property 'acltype'")
 		}
-		return "tank\t/tank\toff\tdiscard\tnoallow\ntank/data\t/tank/data\ton\tpassthrough\tpassthrough\n" +
-			"tank/data/pub\t/tank/data/pub\tname=Public\tpassthrough\tpassthrough-x\ntank/vol\tnone\ton\t-\t-\n", nil
+		return "tank\t/tank\toff\t-\tdiscard\tnoallow\ntank/data\t/tank/data\ton\t-\tpassthrough\tpassthrough\n" +
+			"tank/data/pub\t/tank/data/pub\tname=Public\tguest\tpassthrough\tpassthrough-x\ntank/vol\tnone\ton\t-\t-\t-\n", nil
 	}
 	l := zfsFilesystems()
-	if len(l) != 3 || l[1].AclType != "-" || l[2].AclInherit != "passthrough-x" {
+	if len(l) != 3 || l[1].AclType != "-" || l[2].AclInherit != "passthrough-x" || l[2].CsMode != "guest" {
 		t.Fatalf("%+v", l)
 	}
 	if z := zfsOf(l, filepath.Clean("/tank/data/pub/x")); z == nil || z.Name != "tank/data/pub" {

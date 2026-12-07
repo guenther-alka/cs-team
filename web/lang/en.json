@@ -1317,5 +1317,9 @@
  "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "After a pool move, check mount point, owner and permissions.",
  "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "Operating system SMB: cs-team creates and updates operating system accounts for members of exported groups; cs-team sets the password after the user signs in to cs-team (also on password change and initial password). Accounts that drop out of the export are locked, never deleted.",
  "lesen/schreiben": "read/write",
- "Gast": "guest"
+ "Gast": "guest",
+ "Freigaben aus ZFS sharesmb übernehmen (wie der Kernel-SMB)": "Take over shares from ZFS sharesmb (like the kernel SMB)",
+ "ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung": "ZFS share not taken over: name or path in use, folder missing or overlap",
+ "Übernahme aus ZFS ist ausgeschaltet": "Taking over from ZFS is switched off",
+ "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "Delete ZFS share {0}? This sets sharesmb=off on the dataset, the files are kept."
 }

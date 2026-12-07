@@ -1319,5 +1319,9 @@
  "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "بعد نقل المجموعة (pool) تحقق من نقطة التركيب والمالك والأذونات.",
  "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "SMB لنظام التشغيل: ينشئ cs-team حسابات نظام التشغيل لأعضاء المجموعات المصدَّرة ويحدّثها؛ ويعيّن cs-team كلمة المرور بعد تسجيل الدخول إلى cs-team (وأيضاً عند تغيير كلمة المرور وكلمة المرور الأولية). الحسابات التي تخرج من التصدير تُقفل ولا تُحذف أبداً.",
  "lesen/schreiben": "قراءة/كتابة",
- "Gast": "ضيف"
+ "Gast": "ضيف",
+ "Freigaben aus ZFS sharesmb übernehmen (wie der Kernel-SMB)": "استلام المشاركات من ZFS sharesmb (مثل SMB النواة)",
+ "ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung": "لم تُستلم مشاركة ZFS: الاسم أو المسار مستخدم، المجلد مفقود أو تداخل",
+ "Übernahme aus ZFS ist ausgeschaltet": "الاستلام من ZFS معطّل",
+ "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "حذف مشاركة ZFS {0}؟ يضبط sharesmb=off على مجموعة البيانات وتبقى الملفات."
 }

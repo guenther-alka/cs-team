@@ -1319,5 +1319,9 @@
  "Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.": "Havuz taşındıktan sonra bağlama noktasını, sahibi ve izinleri kontrol edin.",
  "Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.": "İşletim sistemi SMB: cs-team, dışa aktarılan grupların üyeleri için işletim sistemi hesapları oluşturur ve günceller; parolayı cs-team'e giriş yapıldıktan sonra cs-team ayarlar (parola değişikliğinde ve ilk parolada da). Dışa aktarımdan çıkan hesaplar kilitlenir, asla silinmez.",
  "lesen/schreiben": "okuma/yazma",
- "Gast": "misafir"
+ "Gast": "misafir",
+ "Freigaben aus ZFS sharesmb übernehmen (wie der Kernel-SMB)": "Paylaşımları ZFS sharesmb'den al (çekirdek SMB gibi)",
+ "ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung": "ZFS paylaşımı alınmadı: ad veya yol kullanımda, klasör yok ya da çakışma",
+ "Übernahme aus ZFS ist ausgeschaltet": "ZFS'den alma kapalı",
+ "ZFS-Freigabe {0} löschen? Setzt sharesmb=off am Dataset, die Dateien bleiben erhalten.": "ZFS paylaşımı {0} silinsin mi? Veri kümesinde sharesmb=off ayarlanır, dosyalar korunur."
 }
