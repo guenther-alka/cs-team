@@ -106,3 +106,34 @@ func TestWebcraftServe(t *testing.T) {
 		t.Fatalf("missing file: %d", r.StatusCode)
 	}
 }
+
+// 0.83.2: SMB-Autostart (CS_SMB_AUTO) aus team.par -> team.cfg und Menue.
+func TestNappCfgSMBAuto(t *testing.T) {
+	po := map[string]string{"listen": "9004", "storage": "dir", "dir": "/d", "smbauto": "yes"}
+	if got := napCfg(po); !strings.Contains(got, "CS_SMB_AUTO=1\n") {
+		t.Fatalf("smbauto=yes: %s", got)
+	}
+	if c := parToCS(po); c["CS_SMB_AUTO"] != "1" {
+		t.Fatalf("parToCS: %v", c)
+	}
+	if got := napCfg(map[string]string{"listen": "9004", "storage": "dir", "dir": "/d"}); strings.Contains(got, "SMB_AUTO") {
+		t.Fatalf("ohne smbauto: %s", got)
+	}
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "team", "team.cfg")
+	par := map[string]string{"listen": "9004", "storage": "dir", "dir": "/d"}
+	n := map[string]string{"CS_LISTEN": ":9004", "CS_DIR": "/d", "CS_ADMIN_USER": "root", "CS_SMB_AUTO": "1"}
+	if err := saveNapp(cfg, par, n, ""); err != nil {
+		t.Fatal(err)
+	}
+	if p2, _ := parseConf(filepath.Join(dir, "team", "team.par")); p2["smbauto"] != "yes" {
+		t.Fatalf("team.par: %v", p2)
+	}
+	delete(n, "CS_SMB_AUTO")
+	if err := saveNapp(cfg, par, n, ""); err != nil {
+		t.Fatal(err)
+	}
+	if p2, _ := parseConf(filepath.Join(dir, "team", "team.par")); p2["smbauto"] != "no" {
+		t.Fatalf("team.par aus: %v", p2)
+	}
+}

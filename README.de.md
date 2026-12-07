@@ -5,7 +5,7 @@ Open Source, keine Datenbank, kein Webserver-Unterbau, dateibasiert (ein Ordner,
 
 **Handbuch (PDF):** [Deutsch](https://www.napp-it.org/pdf/cs-team_de.pdf) · [English](https://www.napp-it.org/pdf/cs-team_en.pdf)
 
-**Aktuelle Version:** [0.83.1 (rc)](https://github.com/guenther-alka/cs-team/releases/tag/v0.83.1) - Release Candidate, siehe [CHANGELOG.md](CHANGELOG.md).
+**Aktuelle Version:** [0.83.2 (rc)](https://github.com/guenther-alka/cs-team/releases/tag/v0.83.2) - Release Candidate, siehe [CHANGELOG.md](CHANGELOG.md).
 · English README: [README.md](README.md) · Änderungen: [CHANGELOG.md](CHANGELOG.md)
 · Teil von [napp-it 4ai](https://napp-it.org) ([cs-tools](https://www.napp-it.org/cs-tools.html)); in der napp-it CS Web-GUI verwaltbar oder standalone.
 

@@ -219,6 +219,9 @@ func parToCS(p map[string]string) map[string]string {
 	if p["osacct"] == "no" {
 		c["CS_OSACCOUNTS"] = "0"
 	}
+	if p["smbauto"] == "yes" { // interner SMB-Server startet mit cs-team, wenn Port frei (0.83.2)
+		c["CS_SMB_AUTO"] = "1"
+	}
 	return c
 }
 
@@ -235,6 +238,15 @@ func askOSAccounts(n, c map[string]string, label string) {
 		n["CS_OSACCOUNTS"] = "1"
 	} else {
 		n["CS_OSACCOUNTS"] = "0"
+	}
+}
+
+// askSMBAuto: Frage "internen SMB-Server mit cs-team starten, wenn der SMB-Port frei ist" (Vorgabe nein; CS_SMB_AUTO=1).
+func askSMBAuto(n, c map[string]string, label string) {
+	if yes(ask(label+"SMB server: start with cs-team when the SMB port 445 is free (cs-team must run as root/Administrator) (y/n)", yn(c["CS_SMB_AUTO"] == "1"))) {
+		n["CS_SMB_AUTO"] = "1"
+	} else {
+		delete(n, "CS_SMB_AUTO")
 	}
 }
 
@@ -262,6 +274,10 @@ func saveNapp(cfg string, par, n map[string]string, pw string) error {
 	par["osacct"] = "yes"
 	if n["CS_OSACCOUNTS"] == "0" {
 		par["osacct"] = "no"
+	}
+	par["smbauto"] = "no"
+	if n["CS_SMB_AUTO"] == "1" {
+		par["smbauto"] = "yes"
 	}
 	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
 		return err
@@ -339,6 +355,9 @@ func napCfg(c map[string]string) string {
 	}
 	if c["osacct"] != "no" { // lokale Benutzer fuer SMB (0.72), Vorgabe ja
 		l = append(l, "CS_OSACCOUNTS=1")
+	}
+	if c["smbauto"] == "yes" {
+		l = append(l, "CS_SMB_AUTO=1")
 	}
 	return strings.Join(l, "\n") + "\n"
 }
@@ -544,6 +563,7 @@ func menu(cfg string, c map[string]string, why error, first, nap bool) (map[stri
 			}
 		}
 		askOSAccounts(n, c, "")
+		askSMBAuto(n, c, "")
 		n["CS_ADMIN_USER"] = ask("Admin account (sysadmin)", dflt(c["CS_ADMIN_USER"], "admin"))
 		pw := ""
 		for {

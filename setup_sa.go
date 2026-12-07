@@ -115,9 +115,10 @@ func menuSA(cfg string, c map[string]string, why error) (map[string]string, stri
 		}
 		n["CS_WEBCRAFT"] = wc
 		askOSAccounts(n, c, "5. ")
+		askSMBAuto(n, c, "6. ")
 		pw := ""
 		if n["CS_DIR"] == "" || !usersExist(abs(n["CS_DIR"])) {
-			n["CS_ADMIN_USER"] = ask("6. Admin account (sysadmin)", dflt(c["CS_ADMIN_USER"], "admin"))
+			n["CS_ADMIN_USER"] = ask("7. Admin account (sysadmin)", dflt(c["CS_ADMIN_USER"], "admin"))
 			for {
 				pw = askSecret("   Admin start password (must be changed at first login)")
 				if err := auth.CheckPass(pw); err != nil {
