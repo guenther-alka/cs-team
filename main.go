@@ -698,7 +698,7 @@ func setupSnapshot(dir string) {
 	if os.Getenv("CS_SNAPSHOT") == "off" || dir == "" {
 		return
 	}
-	zfs, err := exec.LookPath("zfs")
+	zfs, err := zfsExe()
 	if err != nil {
 		return
 	}

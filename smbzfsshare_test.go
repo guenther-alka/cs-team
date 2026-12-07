@@ -1,4 +1,4 @@
-package main
+﻿package main
 
 import (
 	"errors"
@@ -92,5 +92,12 @@ func TestSolarisShareValue(t *testing.T) {
 		if g := solarisShareValue(c.smbv, c.guest, c.ro, c.auto); g != c.want {
 			t.Errorf("%+v -> %q", c, g)
 		}
+	}
+}
+
+func TestParseZfsMount(t *testing.T) {
+	m := parseZfsMount("wtest                           E:/\nwtest/smb                       E:/smb/\n")
+	if m["wtest"] != "E:/" || m["wtest/smb"] != "E:/smb" {
+		t.Fatalf("parseZfsMount: %v", m)
 	}
 }

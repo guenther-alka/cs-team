@@ -20,7 +20,7 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 |------|--------------|--------|
 | **LDAP / user management** | central users, passwords, groups (also groups in groups) and organizations with fixed uid/gid; built-in LDAPS server, client installer `cs-ldapclient`, AD/LDAP/OIDC sign-in, two-factor; often replaces a small AD | ch. 4-8 |
 | **Collaboration** (switchable) | multi-user calendar (CalDAV), Calc, Text, files (WebDAV), tasks (ticket system), chat, video chat, AI assistant; 13 languages | ch. 9-13 |
-| **SMB server** (switchable) | own SMB 2/3 server, same on every OS; Windows NTFS-like ACLs with inheritance stored by SID with cs-team users and groups; macOS support (Finder, Time Machine, Spotlight); ACLs survive pool move and failover | ch. 14-21 |
+| **SMB server** (switchable) | own SMB 2/3 server, same on every OS; works with the ZFS property `sharesmb`, similar to the illumos kernel SMB server, and in addition shares plain folders (APFS, ext4, NTFS) set up in *cs-team Settings > SMB > Shares*; Windows NTFS-like ACLs with inheritance stored by SID with cs-team users and groups; macOS support (Finder, Time Machine, Spotlight); ACLs survive pool move and failover | ch. 14-21 (ZFS `sharesmb`: 15.5) |
 | **High availability** | failover with a replicated ZFS dataset (master / read-only standby / takeover), service IP | ch. 22 |
 
 ## 3. Setup
@@ -48,7 +48,7 @@ Everything else (users, groups, SMB, mail, AI, HA) is set up in the web UI under
 |------|-------|
 | Web UI / CalDAV / WebDAV | `https://host:9004/` · `/dav/` · `/webdav/` |
 | LDAPS server | `CS_LDAP=:636` (read-only users and groups) |
-| SMB server | port 445, switched on in *Settings > SMB*; SMB 3.1.1, signing, AES-128-GCM |
+| SMB server | port 445, switched on in *Settings > SMB*; SMB 3.1.1, signing, AES-128-GCM; shares from ZFS `sharesmb` (`on`, `<Name>`, `name=X,guestok=true,ro`) and `cs:smbmode`, or plain folders; **start cs-team as root** (Administrator on Windows) for port 445 and ZFS |
 | Storage | `CS_DIR` (folder, data in `<dir>/.csteam`) or `S3_ENDPOINT` `S3_KEY` `S3_SECRET` `S3_BUCKET`; demo in RAM: `CS_MEM=1` |
 | Commands | `cs-team adduser NAME PASS [admin]` · `sysadmin NAME` · `osaccounts status` · `setup` · `version` |
 | Start parameters | `CS_LISTEN` (`:8080`) · `CS_TLS_CERT`/`CS_TLS_KEY` · `CS_ADMIN_USER`/`CS_ADMIN_PASS` · `CS_LOGIN_FORM` · `CS_TRUST_PROXY` · `CS_IDENTITY_*` · `CS_OIDC*` · `CS_LDAP*` · `CS_OSACCOUNTS` · `CS_FAILOVER` · `CS_LANG`/`CS_LANGDIR` · `CS_MAX_UPLOAD_MB` · `CS_QUOTA_MB` · `CS_TRASH_DAYS` |

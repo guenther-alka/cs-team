@@ -34,6 +34,9 @@ func run(name string, args ...string) (string, error) {
 // Konstante, da beide Pakete unabhaengig bleiben (kein Import-Zyklus smb<->osacct).
 const illumosSMBSvc = "svc:/network/smb/server:default"
 
+// freebsdSMBSvc: rc script of the Samba package on FreeBSD (/usr/local/etc/rc.d/samba_server)
+const freebsdSMBSvc = "samba_server"
+
 // linuxUnits: die zwei moeglichen nativen SMB-Server unter Linux - nie beide gleichzeitig aktiv.
 var linuxUnits = []string{"smbd", "nmbd", "ksmbd"}
 
@@ -67,6 +70,10 @@ func DetectHostSMB() (HostSMBStatus, error) {
 			}
 		}
 		return HostSMBStatus{Name: "", Known: true}, nil // kein natives SMB aktiv (nichts zu merken)
+	case "freebsd":
+		// Samba (pkg samba4xx): rc script samba_server; onestatus works without samba_server_enable
+		_, err := run("service", "samba_server", "onestatus")
+		return HostSMBStatus{Name: freebsdSMBSvc, Running: err == nil, Known: true}, nil
 	default:
 		return HostSMBStatus{}, nil
 	}
@@ -116,6 +123,13 @@ func StopHostSMB(persist bool) (HostSMBStatus, error) {
 		if persist {
 			run("systemctl", "disable", before.Name)
 		}
+	case "freebsd":
+		if _, err := run("service", freebsdSMBSvc, "onestop"); err != nil {
+			return before, err
+		}
+		if persist {
+			run("sysrc", freebsdSMBSvc+"_enable=NO")
+		}
 	default:
 		return before, fmt.Errorf("stopping the host SMB server is not supported on %s", runtime.GOOS)
 	}
@@ -125,7 +139,7 @@ func StopHostSMB(persist bool) (HostSMBStatus, error) {
 // DefaultHostSMB (0.78.0): der uebliche native SMB-Dienst dieses Systems - zum Starten aus den
 // Einstellungen, wenn kein vorher gemerkter Zustand existiert (Running=true, damit RestoreHostSMB startet)
 func DefaultHostSMB() HostSMBStatus {
-	n := map[string]string{"illumos": illumosSMBSvc, "solaris": illumosSMBSvc, "windows": "LanmanServer", "darwin": "com.apple.smbd", "linux": "smbd"}[runtime.GOOS]
+	n := map[string]string{"illumos": illumosSMBSvc, "solaris": illumosSMBSvc, "windows": "LanmanServer", "darwin": "com.apple.smbd", "linux": "smbd", "freebsd": freebsdSMBSvc}[runtime.GOOS]
 	return HostSMBStatus{Name: n, Running: n != "", Known: n != ""}
 }
 
@@ -165,6 +179,12 @@ func RestoreHostSMB(saved HostSMBStatus, persist bool) error {
 			run("systemctl", "enable", "nmbd")
 			run("systemctl", "start", "nmbd")
 		}
+		return err
+	case "freebsd":
+		if persist {
+			run("sysrc", saved.Name+"_enable=YES")
+		}
+		_, err := run("service", saved.Name, "onestart")
 		return err
 	default:
 		return fmt.Errorf("starting the host SMB server is not supported on %s", runtime.GOOS)

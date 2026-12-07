@@ -20,7 +20,7 @@ Open Source, keine Datenbank, kein Webserver-Unterbau, dateibasiert (ein Ordner,
 |---------|----------------|----------|
 | **LDAP / Benutzerverwaltung** | zentrale Benutzer, Passwörter, Gruppen (auch Gruppen in Gruppen) und Organisationen mit festen uid/gid; eingebauter LDAPS-Server, Client-Installer `cs-ldapclient`, Anmeldung mit AD/LDAP/OIDC, Zwei-Faktor; ersetzt oft ein kleines AD | Kap. 4-8 |
 | **Zusammenarbeit** (abschaltbar) | Mehrbenutzer-Kalender (CalDAV), Calc, Text, Dateien (WebDAV), Aufgaben (Ticketsystem), Chat, Videochat, KI-Assistent; 13 Sprachen | Kap. 9-13 |
-| **SMB-Server** (abschaltbar) | eigener SMB-2/3-Server, auf jedem Betriebssystem gleich; Windows-ACLs wie NTFS mit Vererbung, gespeichert nach SID mit cs-team-Benutzern und -Gruppen; macOS-Unterstützung (Finder, Time Machine, Spotlight); ACLs bleiben bei Pool-Umzug und Failover erhalten | Kap. 14-21 |
+| **SMB-Server** (abschaltbar) | eigener SMB-2/3-Server, auf jedem Betriebssystem gleich; arbeitet mit der ZFS-Eigenschaft `sharesmb`, ähnlich wie der SMB-Kernel-Server von illumos, und stellt zusätzlich einfache Ordner (APFS, ext4, NTFS) frei, eingerichtet unter *cs-team Einstellungen > SMB > Freigaben*; Windows-ACLs wie NTFS mit Vererbung, gespeichert nach SID mit cs-team-Benutzern und -Gruppen; macOS-Unterstützung (Finder, Time Machine, Spotlight); ACLs bleiben bei Pool-Umzug und Failover erhalten | Kap. 14-21 (ZFS `sharesmb`: 15.5) |
 | **Hochverfügbarkeit** | Failover mit repliziertem ZFS-Dataset (Master / Standby nur lesend / Übernahme), Dienst-IP | Kap. 22 |
 
 ## 3. Einrichtung
@@ -48,7 +48,7 @@ Alles Weitere (Benutzer, Gruppen, SMB, Mail, KI, HA) wird in der Weboberfläche 
 |-------|------|
 | Weboberfläche / CalDAV / WebDAV | `https://host:9004/` · `/dav/` · `/webdav/` |
 | LDAPS-Server | `CS_LDAP=:636` (Benutzer und Gruppen, nur lesend) |
-| SMB-Server | Port 445, einschalten unter *Einstellungen > SMB*; SMB 3.1.1, Signierung, AES-128-GCM |
+| SMB-Server | Port 445, einschalten unter *Einstellungen > SMB*; SMB 3.1.1, Signierung, AES-128-GCM; Freigaben aus ZFS `sharesmb` (`on`, `<Name>`, `name=X,guestok=true,ro`) und `cs:smbmode` oder einfache Ordner; **cs-team als root starten** (unter Windows als Administrator) für Port 445 und ZFS |
 | Speicher | `CS_DIR` (Ordner, Daten in `<dir>/.csteam`) oder `S3_ENDPOINT` `S3_KEY` `S3_SECRET` `S3_BUCKET`; Demo im RAM: `CS_MEM=1` |
 | Befehle | `cs-team adduser NAME PASS [admin]` · `sysadmin NAME` · `osaccounts status` · `setup` · `version` |
 | Startparameter | `CS_LISTEN` (`:8080`) · `CS_TLS_CERT`/`CS_TLS_KEY` · `CS_ADMIN_USER`/`CS_ADMIN_PASS` · `CS_LOGIN_FORM` · `CS_TRUST_PROXY` · `CS_IDENTITY_*` · `CS_OIDC*` · `CS_LDAP*` · `CS_OSACCOUNTS` · `CS_FAILOVER` · `CS_LANG`/`CS_LANGDIR` · `CS_MAX_UPLOAD_MB` · `CS_QUOTA_MB` · `CS_TRASH_DAYS` |

@@ -2,7 +2,10 @@ package smb
 
 import (
 	"context"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,10 +30,30 @@ var (
 	quotaRun = func(args ...string) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
-		out, err := exec.CommandContext(ctx, "zfs", args...).Output()
+		out, err := exec.CommandContext(ctx, zfsBin(), args...).Output()
 		return string(out), err
 	}
 )
+
+// zfsBin: zfs command; OpenZFS on macOS/Windows is often not in PATH of services/SSH sessions
+func zfsBin() string {
+	if p, err := exec.LookPath("zfs"); err == nil {
+		return p
+	}
+	var c []string
+	switch runtime.GOOS {
+	case "darwin":
+		c = []string{"/usr/local/zfs/bin/zfs", "/usr/local/bin/zfs", "/opt/homebrew/bin/zfs"}
+	case "windows":
+		c = []string{filepath.Join(os.Getenv("ProgramFiles"), "OpenZFS On Windows", "zfs.exe"), `C:\Program Files\OpenZFS On Windows\zfs.exe`}
+	}
+	for _, f := range c {
+		if _, e := os.Stat(f); e == nil {
+			return f
+		}
+	}
+	return "zfs"
+}
 
 // userQuota: Limit und Verbrauch des Benutzers auf dem Dataset von root (ok=false: keine Benutzer-Quota).
 func userQuota(root, user string) (limit, used uint64, ok bool) {

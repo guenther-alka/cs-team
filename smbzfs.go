@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -26,8 +27,37 @@ var zfsPropValues = map[string][]string{
 	"aclinherit": {"discard", "noallow", "restricted", "passthrough", "passthrough-x"},
 }
 
+// zfsExe: path of the zfs command; OpenZFS for Windows is usually not in PATH of services/SSH sessions
+func zfsExe() (string, error) {
+	p, err := exec.LookPath("zfs")
+	if err == nil {
+		return p, err
+	}
+	if runtime.GOOS == "darwin" { // OpenZFS on OS X installs to /usr/local/zfs/bin (not in PATH of services/SSH)
+		for _, f := range []string{"/usr/local/zfs/bin/zfs", "/usr/local/bin/zfs", "/opt/homebrew/bin/zfs"} {
+			if _, e := os.Stat(f); e == nil {
+				return f, nil
+			}
+		}
+		return "", err
+	}
+	if runtime.GOOS != "windows" {
+		return p, err
+	}
+	for _, d := range []string{os.Getenv("ProgramFiles"), `C:\Program Files`} {
+		if d == "" {
+			continue
+		}
+		f := filepath.Join(d, "OpenZFS On Windows", "zfs.exe")
+		if _, e := os.Stat(f); e == nil {
+			return f, nil
+		}
+	}
+	return "", err
+}
+
 var zfsRun = func(args ...string) (string, error) {
-	zfs, err := exec.LookPath("zfs")
+	zfs, err := zfsExe()
 	if err != nil {
 		return "", err
 	}
@@ -96,11 +126,23 @@ func zfsListFresh() []zfsFS {
 		ix[c] = i
 	}
 	n := len(cols)
+	var winMnt map[string]string
+	if runtime.GOOS == "windows" {
+		// OpenZFS for Windows: the mountpoint property is virtual (/pool/ds); the real path (E:/ds/) is only in "zfs mount"
+		winMnt = zfsWinMounts()
+	}
 	var l []zfsFS
 	for _, ln := range strings.Split(out, "\n") {
 		f := strings.Split(strings.TrimRight(ln, "\r"), "\t")
 		if len(f) != n || !(filepath.IsAbs(f[1]) || strings.HasPrefix(f[1], "/")) {
 			continue
+		}
+		if winMnt != nil {
+			p, ok := winMnt[f[0]]
+			if !ok {
+				continue // not mounted
+			}
+			f[1] = p
 		}
 		z := zfsFS{Name: f[0], Mount: filepath.Clean(f[1]), CsMode: f[ix["cs:smbmode"]], AclMode: f[ix["aclmode"]], AclInherit: f[ix["aclinherit"]], AclType: "-"}
 		if i, ok := ix["acltype"]; ok {
@@ -117,6 +159,31 @@ func zfsListFresh() []zfsFS {
 		l = append(l, z)
 	}
 	return l
+}
+
+// zfsWinMounts: "zfs mount" on Windows lists "pool/ds   E:/ds/" -> name -> E:/ds
+func zfsWinMounts() map[string]string {
+	out, err := zfsRun("mount")
+	if err != nil {
+		return map[string]string{}
+	}
+	return parseZfsMount(out)
+}
+
+func parseZfsMount(out string) map[string]string {
+	m := map[string]string{}
+	for _, ln := range strings.Split(out, "\n") {
+		f := strings.Fields(strings.TrimRight(ln, "\r"))
+		if len(f) < 2 {
+			continue
+		}
+		p := strings.Join(f[1:], " ")
+		if len(p) > 3 {
+			p = strings.TrimRight(p, "/\\")
+		}
+		m[f[0]] = p
+	}
+	return m
 }
 
 // solarisShareValue: share.smb (on/off/-), share.smb.guestok, share.smb.ro und share.autoname -> "on" oder "name=X,guestok=true,ro"

@@ -17,6 +17,9 @@ func TestSMBZFS(t *testing.T) {
 			set = a
 			return "", nil
 		}
+		if a[0] == "mount" { // only used on Windows (real path of the datasets)
+			return "tank  /tank\ntank/data  /tank/data\ntank/data/pub  /tank/data/pub\ntank/vol  /tank/vol\n", nil
+		}
 		if strings.Contains(a[len(a)-1], "acltype") {
 			return "", errors.New("bad property list: invalid property 'acltype'")
 		}
