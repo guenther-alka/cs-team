@@ -3984,15 +3984,15 @@ function smbPanel(o,s){
   const au=s.audit||{};
   const acb=(id,on,l)=>'<label style="margin-right:14px;white-space:nowrap"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'> '+t(l)+'</label>';
   const aopts=[['','alle'],['login,login_fail,logoff','Anmeldungen'],['create,mkdir,write','Anlegen/Schreiben'],['read','Lesen'],['delete,rename','Löschen/Verschieben'],['acl','Rechte (ACL)']];
-  const audit='<div class="panel"><b>'+t('SMB-Audit')+'</b>'+
+  const auditSet='<div class="panel"><b>'+t('SMB-Audit')+'</b>'+
     (au.available?'':'<div class="row"><b>'+t('Audit-Ordner nicht verfügbar')+'</b></div>')+
     '<div class="row">'+acb('aud_on',au.on,'Audit einschalten')+'</div>'+
     '<div class="muted row">'+t('Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.')+'</div>'+
     '<div class="row">'+acb('aud_login',au.login,'Anmeldungen')+acb('aud_write',au.write,'Anlegen/Schreiben')+acb('aud_delete',au.delete,'Löschen/Verschieben')+acb('aud_acl',au.acl,'Rechte (ACL)')+acb('aud_read',au.read,'Lesen')+'</div>'+
     '<div class="row">'+acb('aud_fail',au.failOnly,'nur Fehlschläge')+' '+t('Aufbewahrung (Tage, 0 = unbegrenzt)')+': <input id="aud_keep" type="number" min="0" max="3650" style="width:70px" value="'+(au.keep||0)+'"></div>'+
     '<div class="row muted">'+t('Ablage')+': '+esc(au.dir||'')+' · '+t('{0} Tage, {1} KB',au.days||0,Math.round((au.bytes||0)/1024))+(au.dropped?' · '+t('{0} verworfen',au.dropped):'')+'</div>'+
-    '<div class="row"><button id="aud_save" type="button">'+t('Speichern')+'</button></div></div>'+
-    '<div class="panel"><b>'+t('Audit-Ansicht')+'</b>'+
+    '<div class="row"><button id="aud_save" type="button">'+t('Speichern')+'</button></div></div>';
+  const audit='<div class="panel"><b>'+t('Audit-Ansicht')+'</b>'+
     '<div class="row">'+t('Von')+': <input type="datetime-local" id="af_from"> '+t('Bis')+': <input type="datetime-local" id="af_to"> '+t('Benutzer')+': <input id="af_user" style="width:110px"> '+t('Freigabe')+': <input id="af_share" style="width:100px"></div>'+
     '<div class="row">'+t('Aktion')+': <select id="af_op">'+aopts.map(o=>'<option value="'+o[0]+'">'+t(o[1])+'</option>').join('')+'</select> '+t('Pfad enthält')+': <input id="af_q" style="width:170px"> '+acb('af_fail',false,'nur Fehlschläge')+'</div>'+
     '<div class="row"><button id="af_go" type="button">'+t('Suchen')+'</button> <button id="af_csv" type="button">'+t('als CSV')+'</button> <span id="af_info" class="muted"></span></div>'+
@@ -4018,7 +4018,7 @@ function smbPanel(o,s){
     '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 5353) mit Rechnername, SMB-Dienst und gewähltem Mac-Modell. Läuft nur, solange der eigene SMB-Server läuft. Der Mac zeigt den Server im Finder unter Netzwerk; Xserve zeigt das Server-Symbol.')+'</div>'+
     cb('smbtm',s.timeMachine,'Zusätzlich Time Machine (Sicherungsziel für Macs)')+(s.macos&&s.timeMachine?'<div class="muted row">'+t('Time Machine sichert auf Freigaben, bei denen in der Freigabentabelle in der Spalte Time Machine "ja" steht (nicht im Modus read). Der Mac findet sie über Bonjour als Sicherungsziel. Tipp: eine eigene Freigabe je Mac auf einem eigenen ZFS-Dataset mit Quota, sonst füllt Time Machine den Pool.')+'</div>':'')+
      (s.macos&&s.running?'<div class="row">Bonjour: '+(s.bonjourRunning?'<b>'+t('läuft')+'</b>':'<b>'+t('nicht gestartet')+'</b>'+(s.bonjourError?': '+esc(s.bonjourError):''))+'</div>':'')+'</div>'+
-    '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+osa,shares:(shr||'<div class="panel"><b>'+t('Freigaben')+'</b></div>')+'<div class="row"><button id="shrefresh" type="button">'+t('Aktualisieren')+'</button></div>'};
+    '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+auditSet+osa,shares:(shr||'<div class="panel"><b>'+t('Freigaben')+'</b></div>')+'<div class="row"><button id="shrefresh" type="button">'+t('Aktualisieren')+'</button></div>'};
 }
 /* ---------- Einstellungen (Titel "cs-team", nur globale Admins; seit 2026-12-04 mit Reitern AI/OIDC/Mail/Basics/SMB) ---------- */
 S.set={
