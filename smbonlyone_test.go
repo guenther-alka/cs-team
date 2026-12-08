@@ -10,7 +10,7 @@ import (
 	"cs-team/store"
 )
 
-// TestOnlyOneSMBServer (0.83.3): the host SMB server and the internal server never run together. Starting the internal
+// TestOnlyOneSMBServer (0.83.4): the host SMB server and the internal server never run together. Starting the internal
 // server stops a running host SMB (state kept for restoring), a failing stop keeps the internal server off, and the
 // periodic guard stops a host SMB that was started later.
 func TestOnlyOneSMBServer(t *testing.T) {

@@ -14,12 +14,14 @@ package smb
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 // AclBackend: wie eine Acl zu einem Pfad gespeichert/gelesen wird - abstrahiert, damit ein
@@ -48,6 +50,8 @@ type jsonAclStore struct {
 	mu     sync.Mutex
 	m      map[string]Acl
 	loaded bool
+	bad    error     // 0.83.4: Datei vorhanden, aber nicht lesbar/parsebar - fail closed, nie mit leerer Map weiterarbeiten
+	tried  time.Time // letzter Ladeversuch (bei Fehler hoechstens alle 5 s erneut)
 	fold   bool // 0.77.7: Freigabe liegt auf einem Dateisystem ohne Gross-/Kleinschreibung (setFold)
 }
 
@@ -110,23 +114,59 @@ func normACLKey(relPath string) string {
 	return strings.Trim(k, "/")
 }
 
-func (s *jsonAclStore) ensureLoaded() {
+// Grenzen (0.83.4): ein Benutzer mit WRITE_DAC darf die Datei nicht beliebig aufblaehen (jedes Set
+// schreibt die ganze Datei), und eine einzelne ACL bleibt in einer vernuenftigen Groesse.
+const (
+	maxAclEntries = 200000
+	maxAcesPerAcl = 1000
+)
+
+// ensureLoaded laedt die Datei einmal. Fehlt sie, startet die Map leer. Ist sie vorhanden, aber nicht
+// lesbar oder kein gueltiges JSON, bleibt der Fehler stehen (0.83.4): Get/Set/Delete/Rename scheitern, die
+// Freigabe startet nicht (Check). Vorher wurde mit leerer Map weitergearbeitet - gespeicherte Deny-Eintraege
+// waren weg, und das naechste Set ueberschrieb die Datei mit nur dem neuen Eintrag.
+func (s *jsonAclStore) ensureLoaded() error {
 	if s.loaded {
-		return
+		return nil
 	}
-	s.loaded = true
+	if s.bad != nil && time.Since(s.tried) < 5*time.Second {
+		return s.bad
+	}
+	s.tried = time.Now()
 	b, err := os.ReadFile(s.path)
 	if err != nil {
-		return // noch keine Datei: leere Map, jede Datei faellt auf defaultACLFromMode zurueck
+		if os.IsNotExist(err) {
+			s.bad, s.loaded = nil, true
+			return nil // noch keine Datei: leere Map, jede Datei faellt auf defaultACLFromMode zurueck
+		}
+		s.bad = err
+		return err
 	}
-	_ = json.Unmarshal(b, &s.m)
+	m := map[string]Acl{}
+	if len(b) > 0 {
+		if err := json.Unmarshal(b, &m); err != nil {
+			s.bad = fmt.Errorf("acl store %s: %w", s.path, err)
+			return s.bad
+		}
+	}
+	s.m, s.bad, s.loaded = m, nil, true
 	s.refoldLocked()
+	return nil
+}
+
+// Check: Freigabestart (server.go) - eine vorhandene, aber unbrauchbare ACL-Datei verhindert den Start.
+func (s *jsonAclStore) Check() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.ensureLoaded()
 }
 
 func (s *jsonAclStore) Get(relPath string, fi os.FileInfo, ownerSID, groupSID string) (Acl, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.ensureLoaded()
+	if err := s.ensureLoaded(); err != nil {
+		return Acl{}, err
+	}
 	if a, ok := s.m[s.key(relPath)]; ok {
 		return a, nil
 	}
@@ -136,7 +176,9 @@ func (s *jsonAclStore) Get(relPath string, fi os.FileInfo, ownerSID, groupSID st
 func (s *jsonAclStore) Lookup(relPath string) (Acl, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.ensureLoaded()
+	if s.ensureLoaded() != nil {
+		return Acl{}, false
+	}
 	a, ok := s.m[s.key(relPath)]
 	return a, ok
 }
@@ -144,9 +186,27 @@ func (s *jsonAclStore) Lookup(relPath string) (Acl, bool) {
 func (s *jsonAclStore) Set(relPath string, acl Acl) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.ensureLoaded()
-	s.m[s.key(relPath)] = acl
-	return s.saveLocked()
+	if err := s.ensureLoaded(); err != nil {
+		return err
+	}
+	if len(acl.Aces) > maxAcesPerAcl {
+		return fmt.Errorf("acl store: more than %d entries in one ACL", maxAcesPerAcl)
+	}
+	k := s.key(relPath)
+	if _, have := s.m[k]; !have && len(s.m) >= maxAclEntries {
+		return fmt.Errorf("acl store: limit of %d stored ACLs reached", maxAclEntries)
+	}
+	old, had := s.m[k]
+	s.m[k] = acl
+	if err := s.saveLocked(); err != nil {
+		if had {
+			s.m[k] = old
+		} else {
+			delete(s.m, k)
+		}
+		return err
+	}
+	return nil
 }
 
 // under: k ist key selbst oder liegt darunter (Verzeichnis).
@@ -161,7 +221,9 @@ func (s *jsonAclStore) Delete(relPath string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.ensureLoaded()
+	if err := s.ensureLoaded(); err != nil {
+		return err
+	}
 	n := len(s.m)
 	for k := range s.m {
 		if under(k, key) {
@@ -183,7 +245,9 @@ func (s *jsonAclStore) Rename(oldRel, newRel string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.ensureLoaded()
+	if err := s.ensureLoaded(); err != nil {
+		return err
+	}
 	moved := map[string]Acl{}
 	changed := false
 	for k, a := range s.m {
@@ -208,17 +272,42 @@ func (s *jsonAclStore) Rename(oldRel, newRel string) error {
 	return s.saveLocked()
 }
 
+// saveLocked: Temp-Datei schreiben, fsync, umbenennen (0.83.4: mit fsync und Rechten 0600/0700 - die Datei nennt
+// SIDs und die Rechtestruktur, sie muss nicht fuer alle lokalen Benutzer lesbar sein).
 func (s *jsonAclStore) saveLocked() error {
 	b, err := json.Marshal(s.m)
 	if err != nil {
 		return err
 	}
 	tmp := s.path + ".tmp"
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return err
 	}
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.path)
+	if _, err := f.Write(b); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, s.path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if d, err := os.Open(filepath.Dir(s.path)); err == nil { // Verzeichnis-Eintrag sichern (unter Windows ohne Wirkung)
+		_ = d.Sync()
+		d.Close()
+	}
+	return nil
 }

@@ -119,6 +119,11 @@ func (s *Server) Start(addr string) error {
 	if os.Getenv("CS_SMB_TRACE") == "1" {
 		trace = true // Startparameter wie bisher; sonst SetOptions (Einstellungen)
 	}
+	if c, ok := s.Acl.(interface{ Check() error }); ok {
+		if err := c.Check(); err != nil {
+			return fmt.Errorf("SMB ACL store unusable (server not started, fix or move the file): %w", err)
+		}
+	}
 	if f, ok := s.Acl.(interface{ setFold(bool) }); ok && s.ShareRoot != "" {
 		ci := caseInsensitiveFS(s.ShareRoot)
 		f.setFold(ci)

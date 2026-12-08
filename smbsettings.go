@@ -147,7 +147,7 @@ type smbCtl struct {
 	addr      string
 	standby   bool
 	startMode smb.Mode // Betriebsart beim Start (osaccounts wird nur beim Start eingerichtet)
-	guardHost bool     // 0.83.3: nie zwei SMB-Server: der Betriebssystem-SMB wird gestoppt, solange der eigene laeuft (main.go setzt es)
+	guardHost bool     // 0.83.4: nie zwei SMB-Server: der Betriebssystem-SMB wird gestoppt, solange der eigene laeuft (main.go setzt es)
 	hostDet   func() (smb.HostSMBStatus, error)       // Tests: statt smb.DetectHostSMB
 	hostStp   func(bool) (smb.HostSMBStatus, error)   // Tests: statt smb.StopHostSMB
 	cfg       smbSettings
@@ -277,7 +277,7 @@ func (k *smbCtl) stopHostInto(c *smbSettings, persist bool) (changed bool, err e
 	return before.Running, err
 }
 
-// hostGuardLocked (0.83.3): es darf nur ein SMB-Server laufen, Betriebssystem oder cs-team, nie beide (auch nicht auf
+// hostGuardLocked (0.83.4): es darf nur ein SMB-Server laufen, Betriebssystem oder cs-team, nie beide (auch nicht auf
 // IPv4/IPv6 getrennt). Laeuft der OS-SMB, wird er gestoppt (nur bis zum Neustart; unter Windows nicht, dort traegt
 // LanmanServer auch Datei-/Druckerfreigabe: Fehler statt Stopp). In den Einstellungen wieder einschaltbar, wenn der
 // eigene Server aus ist.

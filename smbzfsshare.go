@@ -143,7 +143,7 @@ func (k *smbCtl) zfsLoop() {
 		k.mu.Lock()
 		zfsCacheReset()
 		k.syncZFS()
-		if k.srv != nil { // 0.83.3: wurde der OS-SMB inzwischen (wieder) gestartet? Dann nie beide: ihn stoppen
+		if k.srv != nil { // 0.83.4: wurde der OS-SMB inzwischen (wieder) gestartet? Dann nie beide: ihn stoppen
 			c := k.cfg
 			if ch, err := k.hostGuardLocked(&c); err != nil {
 				log.Println("smb:", err)
@@ -214,7 +214,7 @@ func zfsWhy(k *smbCtl, z zfsFS) []string {
 	return nil
 }
 
-// zfsSkipCode: Warncode zum Grund, warum aus einem sharesmb-Dataset keine Freigabe wurde (0.83.3)
+// zfsSkipCode: Warncode zum Grund, warum aus einem sharesmb-Dataset keine Freigabe wurde (0.83.4)
 func zfsSkipCode(err error) string {
 	m := err.Error()
 	switch {

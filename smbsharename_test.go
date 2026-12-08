@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// 0.83.3: der Kernel-SMB nimmt Namen mit fuehrendem Unterstrich (ZFS sharesmb=name=_Pool_Benchmark); cs-team auch
+// 0.83.4: der Kernel-SMB nimmt Namen mit fuehrendem Unterstrich (ZFS sharesmb=name=_Pool_Benchmark); cs-team auch
 func TestShareNameLeadingUnderscore(t *testing.T) {
 	for n, want := range map[string]bool{"_Pool_Benchmark": true, "a.b-c_d": true, "9x": true, ".x": false, "-x": false, "": false, "a b": false} {
 		if got := shareNameRE.MatchString(n); got != want {
