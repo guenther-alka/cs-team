@@ -217,8 +217,8 @@ func samrCall(c *conn, pipe *pipeState, opnum uint16, stub []byte) ([]byte, bool
 			users, groups := c.accounts(ctx)
 			if opnum == 13 {
 				list = users
-			} else {
-				list = groups
+			} else if opnum == 11 {
+				list = groups // Gruppen nur als Gruppen; Aliase (15) bleiben leer, sonst erscheint jede Gruppe doppelt
 			}
 		}
 		e.ridEnum(list, func(a Account) uint32 {
