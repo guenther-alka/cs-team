@@ -134,7 +134,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.83.5" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.84.0" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -287,6 +287,8 @@ func main() {
 	// Dienst Port 445, schlaegt der Start fehl und erscheint in der Oberflaeche.
 	smbC = &smbCtl{st: st, addr: env("CS_SMB_LISTEN", ":445"), standby: haStandby, startMode: smbCfg.Mode, guardHost: true}
 	smbC.build = func() (*smb.Server, error) { return newInternalSMB(st, a) }
+	smbC.aud = newSMBAuditor() // SMB-Audit: Tagesdateien in CS_AUDIT_DIR (smbaudit.go)
+	smbC.aud.SetConfig(smbCfg.auditCfg())
 	if osm == nil {
 		// NT-Hash bei der Anmeldung repliziert in auth.Account.NTHash (kein "erst beim naechsten Login
 		// auf diesem Host" nach einem HA-Failover) - nur solange der eigene Server laeuft

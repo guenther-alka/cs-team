@@ -56,6 +56,7 @@ type openFile struct {
 
 	deleteOnClose bool        // FILE_DELETE_ON_CLOSE bzw. SetInfo Disposition (fileops.go): beim Close loeschen
 	written       atomic.Bool // mindestens ein Write: beim Close ChangeNotify ausloesen (notify.go)
+	audRead       atomic.Bool // mindestens ein Read: beim Close ins Audit (audit.go)
 
 	granted    Rights // beim Create gewaehrte Rechte (access.go), nur wirksam mit aclChecked
 	aclChecked bool
@@ -185,8 +186,15 @@ func (c *conn) handle(msg []byte, h parsedHeader) []byte {
 		return c.handleSessionSetup(msg, h)
 	case cmdLogoff:
 		c.mu.Lock()
+		lu := ""
+		if ls, ok := c.sessions[h.sessionID]; ok && ls.authenticated {
+			lu = ls.user
+		}
 		delete(c.sessions, h.sessionID)
 		c.mu.Unlock()
+		if lu != "" {
+			c.auditAt("logoff", lu, "", "", "", "ok")
+		}
 		return header(cmdLogoff, statusSuccess, h.messageID, h.treeID, h.sessionID)
 	case cmdTreeConnect:
 		return c.handleTreeConnect(msg, h)
@@ -335,6 +343,7 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 		}
 	}
 	if !valid {
+		c.auditAt("login_fail", am.user, "", "", "", "fail")
 		if locked {
 			log.Printf("smb: logon user=%q from %s refused: too many failed logons (locked %v)", am.user, c.ip, failLock)
 		} else if c.s.fails.fail(uk, failLimitUser) || c.s.fails.fail(c.ip, failLimitIP) {
@@ -370,6 +379,7 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 	sess.authenticated, sess.user = true, am.user
 	sess.sessionKey = exportedSessionKey(baseKey, am)
 	c.mu.Unlock()
+	c.auditAt("login", am.user, "", "", "", "ok")
 
 	var resp []byte // roh: leerer Sicherheitspuffer
 	if !sess.raw {
@@ -535,6 +545,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	}
 	granted, checked, st := c.createAccess(t.sh, sess, req, p, fi, exists)
 	if st != statusSuccess {
+		c.auditAt("open", sess.user, shareOf(t.sh), req.name, "", "denied")
 		if trace {
 			log.Printf("smb trace: create %q access 0x%08x disp %d -> ACL verweigert", req.name, req.access, req.disposition)
 		}
@@ -600,11 +611,17 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 		}
 		switch action {
 		case 2:
+			if of.isDir {
+				c.auditOf("mkdir", of, "", "", "ok")
+			} else {
+				c.auditOf("create", of, "", "", "ok")
+			}
 			if checked {
 				c.recordCreator(t.sh, sess, p, req.name) // Anleger wird Besitzer (0.77.2)
 			}
 			c.s.notifyAdded(p, of.isDir)
 		case 3:
+			c.auditOf("write", of, "", "", "ok")
 			c.s.notifyModified(p, false)
 		}
 		name := req.name
@@ -692,7 +709,11 @@ func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
 	if of.isDir {
 		c.notifyCleanup(id)
 	}
+	if of.audRead.Load() {
+		c.auditOf("read", of, "", "", "ok")
+	}
 	if of.written.Load() {
+		c.auditOf("write", of, "", "", "ok")
 		c.s.notifyModified(of.path, false)
 	}
 	if of.deleteOnClose && of.path != "" && of.relPath != "" {
@@ -704,6 +725,7 @@ func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
 				removeStreams(of.path, of.isDir)
 			}
 			c.s.notifyRemoved(of.path, of.isDir)
+			c.auditOf("delete", of, "", "", "ok")
 			if b := of.sh.acl(); b != nil {
 				_ = b.Delete(of.relPath) // sonst erbt eine neue Datei gleichen Namens die alte ACL
 			}
@@ -777,6 +799,7 @@ func (c *conn) handleRead(msg []byte, h parsedHeader) []byte {
 	if n == 0 {
 		return fail(cmdRead, statusEndOfFile, h)
 	}
+	of.audRead.Store(true)
 	copy(resp, header(cmdRead, statusSuccess, h.messageID, h.treeID, h.sessionID))
 	b := resp[64:]
 	binary.LittleEndian.PutUint16(b[0:2], 17)
@@ -984,11 +1007,12 @@ func (c *conn) handleSetInfo(msg []byte, h parsedHeader) []byte {
 		return fail(cmdSetInfo, statusInvalidHandle, h)
 	}
 	if req.infoType == infoTypeFile {
-		old := of.path
+		old, oldRel := of.path, of.relPath
 		st := c.setFileInfo(req.class, req.data, of, h.treeID)
 		if st == statusSuccess {
 			switch {
 			case old != of.path:
+				c.auditOf("rename", of, oldRel, of.relPath, "ok")
 				c.s.notifyRenamed(old, of.path, of.isDir)
 			case req.class != 13 && req.class != 64: // Disposition: gemeldet wird erst das Loeschen beim Close
 				c.s.notifyModified(of.path, of.isDir)
@@ -1018,6 +1042,7 @@ func (c *conn) handleSetInfo(msg []byte, h parsedHeader) []byte {
 	// WRITE_DAC Besitzer/Gruppe setzen (0.77.3), die DACL aber nur wie jeder andere.
 	ownerOnly := req.addInfo&secInfoDacl == 0
 	if !ok || (userSID != cur.Owner && !cur.Allowed(userSID, groupSIDs, RightChangeACL) && !(admin && ownerOnly)) {
+		c.auditOf("acl", of, "", "", "denied")
 		return fail(cmdSetInfo, statusAccessDenied, h)
 	}
 	newAcl, err := DecodeSD(req.data)
@@ -1031,6 +1056,7 @@ func (c *conn) handleSetInfo(msg []byte, h parsedHeader) []byte {
 		if trace {
 			log.Printf("smb trace: Besitzerwechsel %q -> %q durch %q verweigert", of.relPath, newAcl.Owner, sess.user)
 		}
+		c.auditOf("acl", of, "", "", "denied")
 		return fail(cmdSetInfo, statusAccessDenied, h)
 	}
 	// SECURITY_INFORMATION-Bits: nur die angeforderten Teile uebernehmen, Rest (z.B. Owner, wenn
@@ -1053,8 +1079,10 @@ func (c *conn) handleSetInfo(msg []byte, h parsedHeader) []byte {
 		return fail(cmdSetInfo, statusAccessDenied, h)
 	}
 	if err := b.Set(of.relPath, newAcl); err != nil {
+		c.auditOf("acl", of, "", "", "fail")
 		return fail(cmdSetInfo, statusAccessDenied, h)
 	}
+	c.auditOf("acl", of, "", "", "ok")
 	return append(header(cmdSetInfo, statusSuccess, h.messageID, h.treeID, h.sessionID), setInfoBody()...)
 }
 

@@ -3981,7 +3981,23 @@ function smbPanel(o,s){
       '<div class="row">'+t('Verwaltete Gruppen')+': '+(o.groups||0)+'</div>'+
       '<div class="row">'+t('Verwaltete Konten')+' ('+(o.users||[]).length+'):'+(us?'<ul>'+us+'</ul>':' '+t('keine'))+'</div></div>';
   }
-  return {main:'<div class="panel"><b>'+t('SMB')+'</b>'+
+  const au=s.audit||{};
+  const acb=(id,on,l)=>'<label style="margin-right:14px;white-space:nowrap"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'> '+t(l)+'</label>';
+  const aopts=[['','alle'],['login,login_fail,logoff','Anmeldungen'],['create,mkdir,write','Anlegen/Schreiben'],['read','Lesen'],['delete,rename','Löschen/Verschieben'],['acl','Rechte (ACL)']];
+  const audit='<div class="panel"><b>'+t('SMB-Audit')+'</b>'+
+    (au.available?'':'<div class="row"><b>'+t('Audit-Ordner nicht verfügbar')+'</b></div>')+
+    '<div class="row">'+acb('aud_on',au.on,'Audit einschalten')+'</div>'+
+    '<div class="muted row">'+t('Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.')+'</div>'+
+    '<div class="row">'+acb('aud_login',au.login,'Anmeldungen')+acb('aud_write',au.write,'Anlegen/Schreiben')+acb('aud_delete',au.delete,'Löschen/Verschieben')+acb('aud_acl',au.acl,'Rechte (ACL)')+acb('aud_read',au.read,'Lesen')+'</div>'+
+    '<div class="row">'+acb('aud_fail',au.failOnly,'nur Fehlschläge')+' '+t('Aufbewahrung (Tage, 0 = unbegrenzt)')+': <input id="aud_keep" type="number" min="0" max="3650" style="width:70px" value="'+(au.keep||0)+'"></div>'+
+    '<div class="row muted">'+t('Ablage')+': '+esc(au.dir||'')+' · '+t('{0} Tage, {1} KB',au.days||0,Math.round((au.bytes||0)/1024))+(au.dropped?' · '+t('{0} verworfen',au.dropped):'')+'</div>'+
+    '<div class="row"><button id="aud_save" type="button">'+t('Speichern')+'</button></div></div>'+
+    '<div class="panel"><b>'+t('Audit-Ansicht')+'</b>'+
+    '<div class="row">'+t('Von')+': <input type="datetime-local" id="af_from"> '+t('Bis')+': <input type="datetime-local" id="af_to"> '+t('Benutzer')+': <input id="af_user" style="width:110px"> '+t('Freigabe')+': <input id="af_share" style="width:100px"></div>'+
+    '<div class="row">'+t('Aktion')+': <select id="af_op">'+aopts.map(o=>'<option value="'+o[0]+'">'+t(o[1])+'</option>').join('')+'</select> '+t('Pfad enthält')+': <input id="af_q" style="width:170px"> '+acb('af_fail',false,'nur Fehlschläge')+'</div>'+
+    '<div class="row"><button id="af_go" type="button">'+t('Suchen')+'</button> <button id="af_csv" type="button">'+t('als CSV')+'</button> <span id="af_info" class="muted"></span></div>'+
+    '<div id="af_res"></div></div>';
+  return {audit:audit,main:'<div class="panel"><b>'+t('SMB')+'</b>'+
     '<div class="row">'+t('SMB-Betriebsart')+': <select id="smbmode">'+
       '<option value="osaccounts"'+sel('osaccounts')+'>'+t('cs-team-SMB deaktiviert (Betriebssystem-SMB mit cs-team-Konten)')+'</option>'+
       '<option value="internal"'+sel('internal')+'>'+t('cs-team-SMB aktiv (eigener Server)')+'</option>'+
@@ -4019,11 +4035,11 @@ S.set={
   home(){this.select('cfg');},
   select(k){
     if(k=='cur'){go('today');return;}
-    if(['basics','accounts','ha','ai','oidc','mail','smb','shares'].includes(k))this.tab=k;   // Speichern-Knöpfe rufen select(<eigener Reiter>) auf, um den Reiter aktiv zu halten
+    if(['basics','accounts','ha','ai','oidc','mail','smb','shares','audit'].includes(k))this.tab=k;   // Speichern-Knöpfe rufen select(<eigener Reiter>) auf, um den Reiter aktiv zu halten
     sel='cfg';setList(this.items);upd();$('#main').className='';
     const c=this.cfg,a=this.ai||{},v=x=>esc(c[x]||'');
     const tls=[['','Standard (nach Port)'],['starttls','STARTTLS (587)'],['ssl','SSL (465)'],['none','ohne (25)']];
-    const tabs=[['basics','Grundeinstellungen'],['accounts','Konten und Verzeichnis'],['ha','Hochverfügbarkeit / Failover'],['ai','KI-Assistent'],['oidc','OIDC'],['mail','Mail'],['smb','SMB'],['shares','Freigaben']];
+    const tabs=[['basics','Grundeinstellungen'],['accounts','Konten und Verzeichnis'],['ha','Hochverfügbarkeit / Failover'],['ai','KI-Assistent'],['oidc','OIDC'],['mail','Mail'],['smb','SMB'],['shares','Freigaben'],['audit','SMB-Audit']];
     if(!tabs.some(x=>x[0]==this.tab))this.tab='basics';
     const P={};
     P.ai=
@@ -4085,7 +4101,7 @@ S.set={
        '<div class="row"><button id="ssaveBasics">'+t('Speichern')+'</button></div>';
     P.accounts=idPanel(c.identity||{})+'<div class="row"><button id="ssaveAccounts">'+t('Speichern')+'</button></div>';
     P.ha=haPanel(this.ha||{});
-    {const sp=smbPanel(this.osa||{},this.smbs||{});P.smb=sp.main;P.shares=sp.shares;}
+    {const sp=smbPanel(this.osa||{},this.smbs||{});P.smb=sp.main;P.shares=sp.shares;P.audit=sp.audit;}
     $('#main').innerHTML='<div class="gtabs"><h3>'+t('Einstellungen')+' <small class="muted">cs-team v'+esc(me.version||'')+'</small></h3>'+
       tabs.map(x=>'<button type="button" data-tb="'+x[0]+'">'+t(x[1])+'</button>').join('')+'</div>'+
       '<div class="muted" style="margin:-4px 0 10px">'+t('Diese Einstellungen gelten für cs-team selbst und wirken sofort ohne Neustart. Die Startparameter des Dienstes (Port, Speicher, HTTPS, Admin) stehen nicht hier.')+'</div>'+
@@ -4185,6 +4201,29 @@ S.set={
       if(s.conns>0&&(b.mode!='internal'||b.encrypt!=s.encrypt)&&!confirm(t('Es sind {0} SMB-Verbindungen offen; sie werden dabei getrennt. Fortfahren?',s.conns)))return;
       if(await api('POST','/api/settings/smb',b)){await smbReload();alert(t('Gespeichert'));}else smbReload();
     };
+    if($('#aud_save'))$('#aud_save').onclick=async()=>{
+      const b={on:$('#aud_on').checked,login:$('#aud_login').checked,write:$('#aud_write').checked,delete:$('#aud_delete').checked,acl:$('#aud_acl').checked,read:$('#aud_read').checked,failOnly:$('#aud_fail').checked,keep:parseInt($('#aud_keep').value)||0};
+      if(b.on&&!(this.smbs&&this.smbs.audit&&this.smbs.audit.on)&&!confirm(t('Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.')+'\n\n'+t('Audit jetzt einschalten?')))return;
+      if(await api('POST','/api/settings/smb/audit',b)){await smbReload();alert(t('Gespeichert'));}
+    };
+    if($('#af_go')){
+      const pad=n=>String(n).padStart(2,'0'),d0=new Date();
+      $('#af_from').value=d0.getFullYear()+'-'+pad(d0.getMonth()+1)+'-'+pad(d0.getDate())+'T00:00';
+      let off=0;
+      const qs=()=>{const v=x=>encodeURIComponent($(x).value.trim());return 'from='+v('#af_from')+'&to='+v('#af_to')+'&user='+v('#af_user')+'&share='+v('#af_share')+'&q='+v('#af_q')+'&op='+v('#af_op')+'&fail='+($('#af_fail').checked?1:0);};
+      const run=async o=>{
+        off=Math.max(0,o);const r=await J('GET','/api/settings/smb/audit?'+qs()+'&offset='+off+'&limit=200');if(!r)return;
+        const rows=r.rows||[],td=x=>'<td style="padding:2px 8px;border-bottom:1px solid #ddd;vertical-align:top">'+x+'</td>';
+        $('#af_info').textContent=t('{0} Treffer',r.total)+(r.dropped?' · '+t('{0} verworfen',r.dropped):'');
+        $('#af_res').innerHTML=rows.length?'<table style="border-collapse:collapse;font-size:90%"><tr>'+[t('Zeit'),t('Benutzer'),t('Adresse'),t('Freigabe'),t('Aktion'),t('Pfad'),t('Ergebnis')].map(x=>'<th style="text-align:left;padding:2px 8px">'+x+'</th>').join('')+'</tr>'+
+          rows.map(e=>'<tr>'+td(esc((e.t||'').replace('T',' ').replace(/[+-]\d\d:\d\d$|Z$/,'')))+td(esc(e.user||''))+td(esc(e.ip||''))+td(esc(e.share||''))+td(esc(e.op))+td(esc(e.path||'')+(e.dest?' → '+esc(e.dest):''))+td(e.result=='ok'?'ok':'<b>'+esc(e.result)+'</b>')+'</tr>').join('')+'</table>'+
+          '<div class="row">'+(off>0?'<a href="#" id="af_prev">« '+t('zurück')+'</a> ':'')+(off+rows.length<r.total?'<a href="#" id="af_next">'+t('weiter')+' »</a>':'')+'</div>':'<div class="muted row">'+t('keine Treffer')+'</div>';
+        if($('#af_prev'))$('#af_prev').onclick=e=>{e.preventDefault();run(off-200);};
+        if($('#af_next'))$('#af_next').onclick=e=>{e.preventDefault();run(off+200);};
+      };
+      $('#af_go').onclick=()=>run(0);
+      $('#af_csv').onclick=()=>{location.href='/api/settings/smb/audit?'+qs()+'&format=csv';};
+    }
     if($('#smbhsel'))$('#smbhsel').onchange=async()=>{
       const v=$('#smbhsel').value,h=this.smbs||{};if(!v)return;
       const q=v=='stop'?t('Den SMB-Dienst des Betriebssystems ({0}) jetzt stoppen? Andere Freigaben dieses Rechners sind dann nicht mehr erreichbar.',h.hostName||''):t('Den SMB-Dienst des Betriebssystems ({0}) wieder starten?',h.hostSaved||h.hostName||'');

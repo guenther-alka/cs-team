@@ -55,6 +55,7 @@ type smbSettings struct {
 	ZFSOff      bool                    `json:"zfsOff,omitempty"`      // Freigaben nicht aus ZFS sharesmb uebernehmen (0.83.0, Vorgabe: uebernehmen)
 	PrimaryMode string                  `json:"primaryMode,omitempty"` // Modus der cs-team-Freigabe (0.82.1): "" = files, read, root, off (nie guest)
 	Host        map[string]smbHostSaved `json:"host,omitempty"`
+	Audit       *smbAuditCfg            `json:"audit,omitempty"` // SMB-Audit (0.84.0), nil = Vorgabe (aus)
 }
 
 // smbShare: weitere Freigabe (Modus read|root|files|guest, siehe smb/shares.go)
@@ -164,6 +165,7 @@ type smbCtl struct {
 	mdnsErr   string
 	mdnsPort  int                       // UDP-Port (Tests), 0 = 5353
 	acls      map[string]smb.AclBackend // ACL-Dateien weiterer Freigaben (Name|Pfad)
+	aud       *smb.Auditor              // SMB-Audit (0.84.0, smbaudit.go), nil = nicht verfuegbar
 	checks    map[string][]string       // Startpruefungen je Freigabe (0.82.0): Warncodes, siehe smbchecks.go
 	zfsSh     []zfsDerived              // aus ZFS sharesmb abgeleitete Freigaben (0.83.0), nie gespeichert
 	zfsSkips  []zfsSkip                 // Datasets mit sharesmb, die keine Freigabe wurden
@@ -321,6 +323,7 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 		}
 		if err == nil {
 			srv.Encrypt = enc
+			srv.Audit = k.aud
 			err = srv.Start(k.addr)
 		}
 		if err != nil {
@@ -337,6 +340,7 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 		log.Printf("smb (internal): listening on %s, share \\\\<host>\\%s -> %s", k.addr, srv.ShareName, srv.ShareRoot)
 	}
 	k.cfg = c
+	k.aud.SetConfig(c.auditCfg())
 	k.pushShares()
 	k.syncZFS()
 	k.syncWSD(c)
@@ -626,6 +630,7 @@ func (k *smbCtl) status() map[string]any {
 		"zfsOff": c.ZFSOff, "macos": c.MacOS, "timeMachine": c.TimeMachine, "macModel": c.MacModel, "bonjourRunning": k.mdns != nil, "bonjourError": k.mdnsErr,
 	}
 	m["netbios"], _ = smb.Names()
+	m["audit"] = k.auditStatus(c)
 	m["guestOff"] = k.guestOff(c) // 0.83.1: guest shares exist but the account guest is switched off
 	pn, pr := primaryShare()
 	zl := zfsFilesystems()
@@ -763,6 +768,7 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 			f(w, r)
 		}))
 	}
+	smbAuditRoutes(mux, admin)
 	mux.Handle("GET /api/settings/smb", admin(func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(smbC.status())
 	}))

@@ -99,6 +99,9 @@ type Server struct {
 	closed bool
 
 	fails failTracker // Anmeldedrossel (limits.go)
+
+	// Audit (0.84.0, audit.go): nil = aus
+	Audit *Auditor
 }
 
 func NewServer() *Server {
