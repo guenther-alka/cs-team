@@ -69,6 +69,7 @@ const (
 // Auditor: Schreiber und Leser des Audit-Logs. Ein nil-Auditor tut nichts.
 type Auditor struct {
 	dir     string
+	def     string // Vorgabeordner (NewAuditor)
 	mu      sync.RWMutex
 	cfg     AuditConfig
 	ch      chan AuditEvent
@@ -82,7 +83,7 @@ func NewAuditor(dir string) (*Auditor, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, err
 	}
-	a := &Auditor{dir: dir, ch: make(chan AuditEvent, auditQueue), done: make(chan struct{}), cfg: DefaultAuditConfig()}
+	a := &Auditor{dir: dir, def: dir, ch: make(chan AuditEvent, auditQueue), done: make(chan struct{}), cfg: DefaultAuditConfig()}
 	go a.run()
 	return a, nil
 }
@@ -91,7 +92,44 @@ func (a *Auditor) Dir() string {
 	if a == nil {
 		return ""
 	}
+	a.mu.RLock()
+	defer a.mu.RUnlock()
 	return a.dir
+}
+
+// DefaultDir: der Ordner ohne eigene Einstellung
+func (a *Auditor) DefaultDir() string {
+	if a == nil {
+		return ""
+	}
+	return a.def
+}
+
+// SetDir: neuer Ordner fuer die Tagesdateien ("" = Vorgabe). Er wird angelegt und mit einer Probedatei
+// geprueft; vorhandene Dateien werden nicht verschoben. Nach dem Wechsel schreibt der Schreiber dort weiter.
+func (a *Auditor) SetDir(dir string) error {
+	if a == nil {
+		return fmt.Errorf("audit not available")
+	}
+	if dir == "" {
+		dir = a.def
+	}
+	dir = filepath.Clean(dir)
+	if dir == a.Dir() {
+		return nil
+	}
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
+	}
+	probe := filepath.Join(dir, ".cs-probe")
+	if err := os.WriteFile(probe, []byte("x"), 0o600); err != nil {
+		return err
+	}
+	os.Remove(probe)
+	a.mu.Lock()
+	a.dir = dir
+	a.mu.Unlock()
+	return nil
 }
 
 // SetConfig: Einstellungen uebernehmen (wirkt sofort); entfernt dabei abgelaufene Dateien
@@ -209,27 +247,26 @@ func auditFile(dir string, d time.Time) string {
 func (a *Auditor) run() {
 	defer close(a.done)
 	var f *os.File
-	var day string
+	var cur string
 	for ev := range a.ch {
 		t, err := time.Parse(time.RFC3339, ev.T)
 		if err != nil {
 			t = time.Now()
 		}
-		if d := t.Format("2006-01-02"); d != day || f == nil {
+		path := auditFile(a.Dir(), t)
+		if path != cur || f == nil {
 			if f != nil {
 				f.Close()
-			}
-			var oerr error
-			f, oerr = os.OpenFile(auditFile(a.dir, t), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o640)
-			if oerr != nil {
 				f = nil
+			}
+			nf, oerr := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o640)
+			if oerr != nil {
+				cur = ""
 				a.dropped.Add(1)
 				continue
 			}
-			if d != day {
-				a.purge(a.Config().Keep)
-			}
-			day = d
+			f, cur = nf, path
+			a.purge(a.Config().Keep) // neuer Tag oder neuer Ordner
 		}
 		b, _ := json.Marshal(ev)
 		b = append(b, '\n')
@@ -248,7 +285,7 @@ func (a *Auditor) purge(keep int) {
 		return
 	}
 	cut := time.Now().AddDate(0, 0, -keep).Format("2006-01-02")
-	es, err := os.ReadDir(a.dir)
+	es, err := os.ReadDir(a.Dir())
 	if err != nil {
 		return
 	}
@@ -258,7 +295,7 @@ func (a *Auditor) purge(keep int) {
 			continue
 		}
 		if n[len("smb-audit-"):len(n)-len(".log")] < cut {
-			os.Remove(filepath.Join(a.dir, n))
+			os.Remove(filepath.Join(a.Dir(), n))
 		}
 	}
 }
@@ -268,7 +305,7 @@ func (a *Auditor) Files() (days []string, size int64) {
 	if a == nil {
 		return nil, 0
 	}
-	es, _ := os.ReadDir(a.dir)
+	es, _ := os.ReadDir(a.Dir())
 	for _, e := range es {
 		n := e.Name()
 		if len(n) == len("smb-audit-2006-01-02.log") && strings.HasPrefix(n, "smb-audit-") && strings.HasSuffix(n, ".log") {
@@ -341,7 +378,7 @@ func (a *Auditor) Query(q AuditQuery) (rows []AuditEvent, total int, truncated b
 	// neueste Tage zuerst, innerhalb eines Tages von hinten nach vorn
 	d0 := time.Date(q.From.Year(), q.From.Month(), q.From.Day(), 0, 0, 0, 0, q.From.Location())
 	for d := time.Date(q.To.Year(), q.To.Month(), q.To.Day(), 0, 0, 0, 0, q.To.Location()); !d.Before(d0); d = d.AddDate(0, 0, -1) {
-		f, oerr := os.Open(auditFile(a.dir, d))
+		f, oerr := os.Open(auditFile(a.Dir(), d))
 		if oerr != nil {
 			continue
 		}

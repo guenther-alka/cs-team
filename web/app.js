@@ -3990,7 +3990,8 @@ function smbPanel(o,s){
     '<div class="muted row">'+t('Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.')+'</div>'+
     '<div class="row">'+acb('aud_login',au.login,'Anmeldungen')+acb('aud_write',au.write,'Anlegen/Schreiben')+acb('aud_delete',au.delete,'Löschen/Verschieben')+acb('aud_acl',au.acl,'Rechte (ACL)')+acb('aud_read',au.read,'Lesen')+'</div>'+
     '<div class="row">'+acb('aud_fail',au.failOnly,'nur Fehlschläge')+' '+t('Aufbewahrung (Tage, 0 = unbegrenzt)')+': <input id="aud_keep" type="number" min="0" max="3650" style="width:70px" value="'+(au.keep||0)+'"></div>'+
-    '<div class="row muted">'+t('Ablage')+': '+esc(au.dir||'')+' · '+t('{0} Tage, {1} KB',au.days||0,Math.round((au.bytes||0)/1024))+(au.dropped?' · '+t('{0} verworfen',au.dropped):'')+'</div>'+
+    '<div class="row">'+t('Ablage')+': <input id="aud_dir" style="width:380px" value="'+esc(au.dir||'')+'"></div>'+
+    '<div class="row muted">'+t('{0} Tage, {1} KB',au.days||0,Math.round((au.bytes||0)/1024))+(au.dropped?' · '+t('{0} verworfen',au.dropped):'')+'</div>'+
     '<div class="row"><button id="aud_save" type="button">'+t('Speichern')+'</button></div></div>';
   const audit='<div class="panel"><b>'+t('Audit-Ansicht')+'</b>'+
     '<div class="row">'+t('Von')+': <input type="datetime-local" id="af_from"> '+t('Bis')+': <input type="datetime-local" id="af_to"> '+t('Benutzer')+': <input id="af_user" style="width:110px"> '+t('Freigabe')+': <input id="af_share" style="width:100px"></div>'+
@@ -4202,7 +4203,7 @@ S.set={
       if(await api('POST','/api/settings/smb',b)){await smbReload();alert(t('Gespeichert'));}else smbReload();
     };
     if($('#aud_save'))$('#aud_save').onclick=async()=>{
-      const b={on:$('#aud_on').checked,login:$('#aud_login').checked,write:$('#aud_write').checked,delete:$('#aud_delete').checked,acl:$('#aud_acl').checked,read:$('#aud_read').checked,failOnly:$('#aud_fail').checked,keep:parseInt($('#aud_keep').value)||0};
+      const b={on:$('#aud_on').checked,login:$('#aud_login').checked,write:$('#aud_write').checked,delete:$('#aud_delete').checked,acl:$('#aud_acl').checked,read:$('#aud_read').checked,failOnly:$('#aud_fail').checked,keep:parseInt($('#aud_keep').value)||0,dir:$('#aud_dir').value.trim()};
       if(b.on&&!(this.smbs&&this.smbs.audit&&this.smbs.audit.on)&&!confirm(t('Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.')+'\n\n'+t('Audit jetzt einschalten?')))return;
       if(await api('POST','/api/settings/smb/audit',b)){await smbReload();alert(t('Gespeichert'));}
     };

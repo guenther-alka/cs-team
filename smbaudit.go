@@ -7,6 +7,7 @@ package main
 import (
 	"encoding/csv"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -21,14 +22,15 @@ import (
 
 // smbAuditCfg: gespeicherte Audit-Einstellungen (nil = nie gespeichert: Vorgabe, Audit aus)
 type smbAuditCfg struct {
-	On       bool `json:"on"`
-	Login    bool `json:"login"`
-	Write    bool `json:"write"`
-	Delete   bool `json:"delete"`
-	ACL      bool `json:"acl"`
-	Read     bool `json:"read"`
-	FailOnly bool `json:"failOnly"`
-	Keep     int  `json:"keep"` // Tage, 0 = unbegrenzt
+	On       bool   `json:"on"`
+	Login    bool   `json:"login"`
+	Write    bool   `json:"write"`
+	Delete   bool   `json:"delete"`
+	ACL      bool   `json:"acl"`
+	Read     bool   `json:"read"`
+	FailOnly bool   `json:"failOnly"`
+	Keep     int    `json:"keep"`          // Tage, 0 = unbegrenzt
+	Dir      string `json:"dir,omitempty"` // Ordner der Tagesdateien, "" = Vorgabe (CS_AUDIT_DIR bzw. audit neben der team.cfg)
 }
 
 func (c smbSettings) auditCfg() smb.AuditConfig {
@@ -44,7 +46,7 @@ func (k *smbCtl) auditStatus(c smbSettings) map[string]any {
 	ac := c.auditCfg()
 	m := map[string]any{
 		"on": ac.On, "login": ac.Login, "write": ac.Write, "delete": ac.Delete, "acl": ac.ACL, "read": ac.Read,
-		"failOnly": ac.FailOnly, "keep": ac.Keep, "available": k.aud != nil,
+		"failOnly": ac.FailOnly, "keep": ac.Keep, "available": k.aud != nil, "dirDefault": k.aud.DefaultDir(),
 	}
 	if k.aud != nil {
 		days, size := k.aud.Files()
@@ -122,6 +124,25 @@ func smbAuditRoutes(mux *http.ServeMux, admin func(http.HandlerFunc) http.Handle
 		smbC.mu.Lock()
 		c := smbC.cfg
 		smbC.mu.Unlock()
+		if in.Dir = strings.TrimSpace(in.Dir); in.Dir != "" {
+			if !filepath.IsAbs(in.Dir) {
+				http.Error(w, "audit folder must be an absolute path", http.StatusBadRequest)
+				return
+			}
+			in.Dir = filepath.Clean(in.Dir)
+			if in.Dir == smbC.aud.DefaultDir() {
+				in.Dir = ""
+			} else if err := auditDirOutsideShares(c, in.Dir); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+		}
+		if smbC.aud != nil {
+			if err := smbC.aud.SetDir(in.Dir); err != nil {
+				http.Error(w, "audit folder: "+err.Error(), http.StatusConflict)
+				return
+			}
+		}
 		c.Audit = &in
 		if err := smbC.apply(r.Context(), c); err != nil {
 			http.Error(w, err.Error(), http.StatusConflict)
@@ -180,4 +201,22 @@ func csvSafe(s string) string {
 		return "'" + s
 	}
 	return s
+}
+
+// auditDirOutsideShares: der Audit-Ordner darf nicht in einer Freigabe liegen (und keine Freigabe darin),
+// sonst waere das Log ueber SMB erreichbar
+func auditDirOutsideShares(c smbSettings, dir string) error {
+	roots := []string{}
+	if _, pr := primaryShare(); pr != "" {
+		roots = append(roots, pr)
+	}
+	for _, sh := range c.Shares {
+		roots = append(roots, sh.Path)
+	}
+	for _, r := range roots {
+		if r != "" && (inside(dir, r) || inside(r, dir)) {
+			return fmt.Errorf("the audit folder must not lie in or contain a share (%s)", r)
+		}
+	}
+	return nil
 }

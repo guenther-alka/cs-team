@@ -123,3 +123,35 @@ func TestAuditorPurgeAndOverflow(t *testing.T) {
 		t.Errorf("dropped=%d, want 4", b.Dropped())
 	}
 }
+
+func TestAuditorSetDir(t *testing.T) {
+	a := newTestAuditor(t)
+	a.SetConfig(AuditConfig{On: true, Login: true})
+	a.Log(AuditEvent{User: "a", Op: "login", Result: "ok"})
+	time.Sleep(100 * time.Millisecond)
+	nd := filepath.Join(t.TempDir(), "neu", "audit")
+	if err := a.SetDir(nd); err != nil {
+		t.Fatal(err)
+	}
+	if a.Dir() != nd {
+		t.Fatalf("dir %q", a.Dir())
+	}
+	a.Log(AuditEvent{User: "b", Op: "login", Result: "ok"})
+	a.Close()
+	if rows, n, _, _ := a.Query(AuditQuery{}); n != 1 || rows[0].User != "b" {
+		t.Errorf("new folder holds only the new events: %d %v", n, rows)
+	}
+	if _, err := os.Stat(a.def); err != nil {
+		t.Error("old folder stays")
+	}
+	b := newTestAuditor(t)
+	defer b.Close()
+	if err := b.SetDir(""); err != nil || b.Dir() != b.DefaultDir() {
+		t.Error("empty = default")
+	}
+	f := filepath.Join(t.TempDir(), "datei")
+	os.WriteFile(f, []byte("x"), 0o600)
+	if err := b.SetDir(filepath.Join(f, "sub")); err == nil {
+		t.Error("a folder below a file must fail")
+	}
+}

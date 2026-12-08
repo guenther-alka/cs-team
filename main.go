@@ -289,6 +289,11 @@ func main() {
 	smbC.build = func() (*smb.Server, error) { return newInternalSMB(st, a) }
 	smbC.aud = newSMBAuditor() // SMB-Audit: Tagesdateien in CS_AUDIT_DIR (smbaudit.go)
 	smbC.aud.SetConfig(smbCfg.auditCfg())
+	if smbCfg.Audit != nil && smbCfg.Audit.Dir != "" && smbC.aud != nil {
+		if err := smbC.aud.SetDir(smbCfg.Audit.Dir); err != nil {
+			log.Printf("smb audit: folder %s: %v (using %s)", smbCfg.Audit.Dir, err, smbC.aud.Dir())
+		}
+	}
 	if osm == nil {
 		// NT-Hash bei der Anmeldung repliziert in auth.Account.NTHash (kein "erst beim naechsten Login
 		// auf diesem Host" nach einem HA-Failover) - nur solange der eigene Server laeuft
