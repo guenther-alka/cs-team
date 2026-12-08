@@ -52,6 +52,8 @@ type jsonAclStore struct {
 	loaded bool
 	bad    error     // 0.83.4: Datei vorhanden, aber nicht lesbar/parsebar - fail closed, nie mit leerer Map weiterarbeiten
 	tried  time.Time // letzter Ladeversuch (bei Fehler hoechstens alle 5 s erneut)
+	dirty  bool        // 0.83.5: Aenderungen im Speicher, Datei noch nicht geschrieben (write-behind)
+	timer  *time.Timer // geplantes Schreiben (aclFlushDelay nach der ersten Aenderung eines Schubs)
 	fold   bool // 0.77.7: Freigabe liegt auf einem Dateisystem ohne Gross-/Kleinschreibung (setFold)
 }
 
@@ -101,6 +103,18 @@ func (s *jsonAclStore) refoldLocked() {
 }
 
 func newJSONAclStore(path string) *jsonAclStore {
+	s := newJSONAclStore0(path)
+	aclRegMu.Lock()
+	prev := aclReg[path]
+	aclReg[path] = s
+	aclRegMu.Unlock()
+	if prev != nil {
+		_ = prev.Flush() // abgeloeste Instanz (Einstellungen neu geladen): nichts verlieren
+	}
+	return s
+}
+
+func newJSONAclStore0(path string) *jsonAclStore {
 	return &jsonAclStore{path: path, m: map[string]Acl{}}
 }
 
@@ -198,7 +212,7 @@ func (s *jsonAclStore) Set(relPath string, acl Acl) error {
 	}
 	old, had := s.m[k]
 	s.m[k] = acl
-	if err := s.saveLocked(); err != nil {
+	if err := s.persistLocked(); err != nil {
 		if had {
 			s.m[k] = old
 		} else {
@@ -233,7 +247,7 @@ func (s *jsonAclStore) Delete(relPath string) error {
 	if len(s.m) == n {
 		return nil
 	}
-	return s.saveLocked()
+	return s.persistLocked()
 }
 
 // Rename: Eintraege unter oldRel wandern nach newRel; was vorher unter newRel stand (ueberschriebenes
@@ -269,7 +283,7 @@ func (s *jsonAclStore) Rename(oldRel, newRel string) error {
 	if !changed {
 		return nil
 	}
-	return s.saveLocked()
+	return s.persistLocked()
 }
 
 // saveLocked: Temp-Datei schreiben, fsync, umbenennen (0.83.4: mit fsync und Rechten 0600/0700 - die Datei nennt
@@ -310,4 +324,78 @@ func (s *jsonAclStore) saveLocked() error {
 		d.Close()
 	}
 	return nil
+}
+
+// --- 0.83.5: write-behind -------------------------------------------------------------------------
+// Windows setzt beim "Berechtigungen auf alle Unterobjekte" je Datei einen Sicherheitsdeskriptor. Vorher
+// wurde dafuer jedes Mal die ganze JSON-Datei neu geschrieben und mit fsync gesichert (ueber WLAN und
+// auf ZFS sehr zaeh, quadratisch in der Dateizahl). Jetzt landen die Aenderungen sofort im Speicher
+// (alle Zugriffe sehen sie), die Datei wird einmal pro Schub geschrieben - atomar wie bisher
+// (tmp + fsync + rename), nur zeitversetzt. Beim Beenden schreibt FlushAclStores den Rest.
+
+// aclFlushDelay: Verzoegerung bis zum Schreiben; 0 = sofort bei jeder Aenderung (Tests, altes Verhalten).
+var aclFlushDelay = 300 * time.Millisecond
+
+var (
+	aclRegMu sync.Mutex
+	aclReg   = map[string]*jsonAclStore{}
+)
+
+func (s *jsonAclStore) persistLocked() error {
+	if aclFlushDelay <= 0 {
+		return s.saveLocked()
+	}
+	s.dirty = true
+	if s.timer == nil {
+		s.timer = time.AfterFunc(aclFlushDelay, s.flushTimer)
+	}
+	return nil
+}
+
+func (s *jsonAclStore) flushTimer() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.timer = nil
+	if !s.dirty {
+		return
+	}
+	if err := s.saveLocked(); err != nil {
+		log.Printf("smb: ACL-Datei %s nicht geschrieben (neuer Versuch in 2 s): %v", s.path, err)
+		s.timer = time.AfterFunc(2*time.Second, s.flushTimer)
+		return
+	}
+	s.dirty = false
+}
+
+// Flush schreibt ausstehende Aenderungen sofort.
+func (s *jsonAclStore) Flush() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.timer != nil {
+		s.timer.Stop()
+		s.timer = nil
+	}
+	if !s.dirty {
+		return nil
+	}
+	if err := s.saveLocked(); err != nil {
+		return err
+	}
+	s.dirty = false
+	return nil
+}
+
+// FlushAclStores schreibt bei allen Freigaben die ausstehenden ACL-Aenderungen (Beenden, Neustart).
+func FlushAclStores() {
+	aclRegMu.Lock()
+	list := make([]*jsonAclStore, 0, len(aclReg))
+	for _, st := range aclReg {
+		list = append(list, st)
+	}
+	aclRegMu.Unlock()
+	for _, st := range list {
+		if err := st.Flush(); err != nil {
+			log.Printf("smb: ACL-Datei %s nicht geschrieben: %v", st.path, err)
+		}
+	}
 }

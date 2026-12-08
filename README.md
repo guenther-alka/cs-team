@@ -5,7 +5,7 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 
 **Manual (PDF):** [English](https://www.napp-it.org/pdf/cs-team_en.pdf) · [Deutsch](https://www.napp-it.org/pdf/cs-team_de.pdf)
 
-**Current release:** [0.83.4 (rc)](https://github.com/guenther-alka/cs-team/releases/tag/v0.83.4) - release candidate, see [CHANGELOG.md](CHANGELOG.md).
+**Current release:** [0.83.5 (rc)](https://github.com/guenther-alka/cs-team/releases/tag/v0.83.5) - release candidate, see [CHANGELOG.md](CHANGELOG.md).
 · Changes: [CHANGELOG.md](CHANGELOG.md)
 · Part of [napp-it 4ai](https://napp-it.org) ([cs-tools](https://www.napp-it.org/cs-tools_en.html)); managed in the napp-it CS web GUI or standalone.
 
@@ -50,10 +50,10 @@ Everything else (users, groups, SMB, mail, AI, HA) is set up in the web UI under
 |------|-------|
 | Web UI / CalDAV / WebDAV | `https://host:9004/` · `/dav/` · `/webdav/` |
 | LDAPS server | `CS_LDAP=:636` (read-only users and groups) |
-| SMB server | port 445, switched on in *Settings > SMB*; SMB 3.1.1, signing, AES-128-GCM; shares from ZFS `sharesmb` (`on`, `<Name>`, `name=X,guestok=true,ro`) and `cs:smbmode`, or plain folders; **start cs-team as root** (Administrator on Windows) for port 445 and ZFS |
+| SMB server | port 445, switched on in *Settings > SMB*; SMB 3.1.1, signing, AES-128-GCM; shares from ZFS `sharesmb` (`on`, `<Name>`, `name=X,guestok=true,ro`) and `cs:smbmode`, or plain folders; **start cs-team as root** (Administrator on Windows) for port 445 and ZFS; for the Explorer Security tab (Select Users or Groups, also typed names) it answers the RPC services read-only and runs small stubs on TCP 135 (RPC endpoint mapper, `CS_SMB_EPM=0` = off) and UDP 137 (NetBIOS name, `CS_SMB_NBNS=0` = off), both rate limited and local subnet only - allow them in the firewall for the LAN only |
 | Storage | `CS_DIR` (folder, data in `<dir>/.csteam`) or `S3_ENDPOINT` `S3_KEY` `S3_SECRET` `S3_BUCKET`; demo in RAM: `CS_MEM=1` |
 | Commands | `cs-team adduser NAME PASS [admin]` · `sysadmin NAME` · `osaccounts status` · `setup` · `version` |
-| Start parameters | `CS_LISTEN` (`:8080`) · `CS_TLS_CERT`/`CS_TLS_KEY` · `CS_ADMIN_USER`/`CS_ADMIN_PASS` · `CS_LOGIN_FORM` · `CS_TRUST_PROXY` · `CS_IDENTITY_*` · `CS_OIDC*` · `CS_LDAP*` · `CS_OSACCOUNTS` · `CS_SMB_AUTO` · `CS_FAILOVER` · `CS_LANG`/`CS_LANGDIR` · `CS_MAX_UPLOAD_MB` · `CS_QUOTA_MB` · `CS_TRASH_DAYS` |
+| Start parameters | `CS_LISTEN` (`:8080`) · `CS_TLS_CERT`/`CS_TLS_KEY` · `CS_ADMIN_USER`/`CS_ADMIN_PASS` · `CS_LOGIN_FORM` · `CS_TRUST_PROXY` · `CS_IDENTITY_*` · `CS_OIDC*` · `CS_LDAP*` · `CS_OSACCOUNTS` · `CS_SMB_AUTO` · `CS_FAILOVER` · `CS_LANG`/`CS_LANGDIR` · `CS_MAX_UPLOAD_MB` · `CS_QUOTA_MB` · `CS_TRASH_DAYS` · `CS_LOG_FILE`/`CS_LOG_MAX_MB`/`CS_LOG_KEEP` (team.log rotation, default 10 MB, 2 old files) |
 | Clients | Thunderbird, iOS, DAVx5 (CalDAV); rclone, WinSCP, Finder, Windows drive (WebDAV); Android: Firefox + DAVx5 |
 | Rule | never write into `.csteam` or the S3 bucket directly; use SMB, WebDAV or the UI |
 

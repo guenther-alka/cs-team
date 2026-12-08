@@ -58,8 +58,9 @@ type Server struct {
 	// UserInfo/NTHashOf), Grundlage fuer Explorers "Select Users or Groups"-Dialog und die
 	// Namensanzeige im Security-Tab. nil waere hier ebenfalls ein Verdrahtungsfehler, kein
 	// Laufzeitfall - IPC$/lsarpc ist ohne sie aber nutzlos, nicht etwa unsicher, deshalb kein Panic.
-	LookupName func(ctx context.Context, name string) (id int, isGroup bool, ok bool)
-	LookupID   func(ctx context.Context, id int, group bool) (name string, ok bool) // id = Uid bzw. Gid (sid.go ridToID)
+	LookupName   func(ctx context.Context, name string) (id int, isGroup bool, ok bool)
+	LookupID     func(ctx context.Context, id int, group bool) (name string, ok bool)
+	ListAccounts func(ctx context.Context) (users, groups []Account) // SAMR "Jetzt suchen" (samr.go, 0.83.5) // id = Uid bzw. Gid (sid.go ridToID)
 
 	// IsAdmin (0.77.3): ist name aktiver globaler Admin (auth.IsAdminUser, Gruppe globaladmins)? Gibt
 	// das Sonderrecht, Besitz zu uebernehmen und jeden Besitzer zu setzen (access.go). nil = niemand.
@@ -91,6 +92,8 @@ type Server struct {
 	// sofort stoppen/neu starten koennen
 	lmu    sync.Mutex
 	ln     net.Listener
+	epm    net.Listener   // TCP 135 Stub (epm.go)
+	nbns   net.PacketConn // UDP 137 Namensantworten (nbns.go)
 	conns  map[net.Conn]struct{}
 	perIP  map[string]int // Verbindungen je IP (limits.go)
 	closed bool
@@ -141,6 +144,8 @@ func (s *Server) Start(addr string) error {
 	}
 	s.ln = ln
 	s.lmu.Unlock()
+	s.startEPM(addr)
+	s.startNBNS(addr)
 	return nil
 }
 
@@ -198,6 +203,14 @@ func (s *Server) Close() {
 	s.closeDurables()
 	if s.ln != nil {
 		s.ln.Close()
+	}
+	if s.epm != nil {
+		s.epm.Close()
+		s.epm = nil
+	}
+	if s.nbns != nil {
+		s.nbns.Close()
+		s.nbns = nil
 	}
 	for c := range s.conns {
 		c.Close()

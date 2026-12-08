@@ -633,10 +633,13 @@ func (c *conn) createPipe(name string, h parsedHeader) []byte {
 	if on, _, _ := c.s.MacState(); on && equalFold(n, "mdssvc") { // Spotlight (mdssvc.go, 0.81.0), nur mit macOS-Unterstuetzung
 		mds = true
 	}
-	if !srv && !mds && !equalFold(n, "lsarpc") {
+	wks := equalFold(n, "wkssvc")
+	sam := equalFold(n, "samr")
+	svc := equalFold(n, "svcctl")
+	if !srv && !mds && !wks && !sam && !svc && !equalFold(n, "lsarpc") {
 		return fail(cmdCreate, statusObjectNameNotFound, h)
 	}
-	of := &openFile{isPipe: true, pipe: &pipeState{srvsvc: srv, mds: mds}}
+	of := &openFile{isPipe: true, pipe: &pipeState{srvsvc: srv, mds: mds, wks: wks, samr: sam, svc: svc}}
 	id := c.newFileID()
 	c.mu.Lock()
 	c.files[id] = of

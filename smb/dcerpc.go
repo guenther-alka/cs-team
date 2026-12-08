@@ -98,6 +98,9 @@ func handleDCERPC(c *conn, sess *session, pipe *pipeState, data []byte) {
 	case rpcPTypeBind:
 		pipe.out = buildBindAck(data, h)
 		pipe.bound = pipe.out != nil
+		if els, ok := parseBindContElems(data[h.bodyOff+8:]); pipe.bound && ok && len(els) > 0 && els[0].ifUUID == dssetupUUID {
+			pipe.dssetup = true
+		}
 		if len(data) >= h.bodyOff+4 {
 			pipe.maxRecv = int(binary.LittleEndian.Uint16(data[h.bodyOff+2 : h.bodyOff+4]))
 		}
@@ -113,6 +116,14 @@ func handleDCERPC(c *conn, sess *session, pipe *pipeState, data []byte) {
 		var ok bool
 		if pipe.mds {
 			respStub, ok = mdssvcCall(c, sess, pipe, opnum, stub)
+		} else if pipe.svc {
+			respStub, ok = svcctlCall(pipe, opnum, stub)
+		} else if pipe.wks {
+			respStub, ok = wkssvcCall(opnum, stub)
+		} else if pipe.samr {
+			respStub, ok = samrCall(c, pipe, opnum, stub)
+		} else if pipe.dssetup {
+			respStub, ok = dssetupCall(opnum, stub)
 		} else if pipe.srvsvc {
 			respStub, ok = srvsvcCall(c.shareList(sess.user), computerName(), opnum, stub)
 		} else {

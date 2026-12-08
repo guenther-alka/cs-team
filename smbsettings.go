@@ -878,6 +878,16 @@ func newInternalSMB(st store.Store, a *auth.Auth) (*smb.Server, error) {
 	srv.Acl = smb.NewJSONAclStore(filepath.Join(filepath.Dir(abs), ".smb-acl.json"))
 	srv.LookupName = a.SMBLookupName // LSARPC: Explorer "Benutzer oder Gruppen auswaehlen"
 	srv.LookupID = a.SMBLookupID
+	srv.ListAccounts = func(ctx context.Context) (u, g []smb.Account) {
+		au, ag := a.SMBListAccounts(ctx)
+		for _, x := range au {
+			u = append(u, smb.Account{Name: x.Name, ID: x.ID})
+		}
+		for _, x := range ag {
+			g = append(g, smb.Account{Name: x.Name, ID: x.ID})
+		}
+		return
+	}
 	srv.IsAdmin = auth.IsAdminUser // globaladmins: Besitz uebernehmen/zuweisen
 	return srv, nil
 }

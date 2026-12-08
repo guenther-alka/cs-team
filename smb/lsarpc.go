@@ -10,6 +10,8 @@ package smb
 import (
 	"context"
 	"crypto/rand"
+	"strings"
+	"time"
 )
 
 // pipeState: Zustand einer offenen \PIPE\lsarpc-Instanz (eine je Create, siehe conn.go
@@ -20,6 +22,11 @@ import (
 type pipeState struct {
 	srvsvc     bool // \PIPE\srvsvc statt lsarpc (srvsvc.go)
 	mds        bool // \PIPE\mdssvc: Spotlight (mdssvc.go)
+	svc        bool // \PIPE\svcctl (svcctl.go, 0.83.5)
+	wks        bool // \PIPE\wkssvc (wkssvc.go, 0.83.5)
+	samr       bool // \PIPE\samr (samr.go, 0.83.5)
+	samrH      map[[20]byte]samrHandle
+	dssetup    bool // Bind auf DSSETUP (dssetup.go, 0.83.4): "Hinzufuegen..." im Sicherheitsdialog
 	mdsH       map[[20]byte]*mdsCtx
 	blobInline bool // mdssvc_cmd: Blob ohne Zeiger-Kennung (so hat der Client die Anfrage geschickt)
 	maxRecv    int  // max_recv_frag aus dem Bind: groesste Antwort-PDU
@@ -30,10 +37,11 @@ type pipeState struct {
 }
 
 const (
-	lsaOpClose       = 0
-	lsaOpOpenPolicy2 = 44
-	lsaOpLookupNames = 14
-	lsaOpLookupSids  = 15
+	lsaOpClose           = 0
+	lsaOpOpenPolicy2     = 44
+	lsaOpLookupNames     = 14
+	lsaOpLookupSids      = 15
+	lsaOpQueryInfoPolicy = 7 // LsarQueryInformationPolicy: Windows-Sicherheitsdialog fragt damit Domaenen-Zugehoerigkeit ab
 )
 
 // SID_NAME_USE (MS-DTYP 2.4.2.3 / MS-LSAT 2.2.13).
@@ -63,6 +71,8 @@ func lsarpcCall(c *conn, sess *session, pipe *pipeState, opnum uint16, stub []by
 		return lsarLookupNames(c, pipe, stub)
 	case lsaOpLookupSids:
 		return lsarLookupSids(c, pipe, stub)
+	case lsaOpQueryInfoPolicy:
+		return lsarQueryInfoPolicy(c, pipe, stub)
 	}
 	return nil, false
 }
@@ -115,7 +125,7 @@ func lsarOpenPolicy2(pipe *pipeState, stub []byte) ([]byte, bool) {
 	if !parseObjectAttributes(d) {
 		return nil, false
 	}
-	if _, ok := d.u32(); !ok { // DesiredAccess: ungenutzt, dieser Stub kennt keine Rechteprüfung auf dem Policy-Handle selbst
+	if _, ok := d.u32(); !ok { // DesiredAccess: ungenutzt, dieser Stub kennt keine RechteprÃ¼fung auf dem Policy-Handle selbst
 		return nil, false
 	}
 
@@ -160,7 +170,7 @@ func (c *conn) domainTrustInfo(ctx context.Context) (name, sid string, ok bool) 
 	if err != nil {
 		return "", "", false
 	}
-	return workgroup(), sid, true // derselbe Name wie in buildChallenge (ntlm.go) - eine Instanz, eine "Domaene"
+	return computerName(), sid, true // wie SAMR/echter Standalone-Server: lokale Konten gehoeren zur Domaene "Rechnername" - derselbe Name wie in buildChallenge (ntlm.go) - eine Instanz, eine "Domaene"
 }
 
 // encodeReferencedDomainList: LSAPR_REFERENCED_DOMAIN_LIST mit genau einem Eintrag (siehe
@@ -240,7 +250,7 @@ func lsarLookupNames(c *conn, pipe *pipeState, stub []byte) ([]byte, bool) {
 	res := make([]resolved, count)
 	mapped := uint32(0)
 	for i, n := range names {
-		id, isGroup, found := c.s.LookupName(ctx, n)
+		id, isGroup, found := c.s.LookupName(ctx, stripAccountDomain(n))
 		res[i] = resolved{id, isGroup, found}
 		if found {
 			mapped++
@@ -360,7 +370,7 @@ func lsarLookupSids(c *conn, pipe *pipeState, stub []byte) ([]byte, bool) {
 	if err != nil {
 		return nil, false
 	}
-	domainName := workgroup()
+	domainName := computerName()
 
 	type resolved struct {
 		name    string
@@ -459,4 +469,74 @@ func domainRelativeID(sid, domainSID string) (int, bool) {
 		n = n*10 + int(r-'0')
 	}
 	return n, true
+}
+
+// lsarQueryInfoPolicy (Opnum 7, 0.83.5): PolicyPrimaryDomainInformation (3) = Arbeitsgruppe ohne SID
+// (eigenstaendiger Server, nicht Mitglied einer Domaene) und PolicyAccountDomainInformation (5) =
+// eigene Domaenen-SID. Ohne diese Antwort bricht "Hinzufuegen..." im Windows-Sicherheitsdialog mit
+// "kann nicht feststellen, ob der Computer einer Domaene angehoert" ab.
+func lsarQueryInfoPolicy(c *conn, pipe *pipeState, stub []byte) ([]byte, bool) {
+	d := &ndrDec{b: stub}
+	if !checkPolicyHandle(pipe, d) {
+		return nil, false
+	}
+	level, ok := d.u16()
+	if !ok {
+		return nil, false
+	}
+	var e ndrEnc
+	if level != 3 && level != 5 {
+		e.u32(0)
+		e.u32(0xC0000003) // STATUS_INVALID_INFO_CLASS
+		return e.b, true
+	}
+	name := computerName() // wie wkssvc: kein Domaenenname, den Windows erst per Zeitueberschreitung verwirft
+	var sidBytes []byte
+	if level == 5 {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		dn, dsid, ok := c.domainTrustInfo(ctx)
+		if !ok {
+			e.u32(0)
+			e.u32(0xC00000DA) // STATUS_INVALID_SERVER_STATE
+			return e.b, true
+		}
+		sb, err := encodeSID(dsid)
+		if err != nil {
+			e.u32(0)
+			e.u32(0xC00000DA)
+			return e.b, true
+		}
+		name, sidBytes = dn, sb
+	}
+	e.u32(0x00020000)
+	e.u16(uint16(level))
+	e.align(4)
+	e.u16(uint16(len(name) * 2))
+	e.u16(uint16(len(name) * 2))
+	e.u32(0x00020004)
+	if sidBytes != nil {
+		e.u32(0x00020008)
+	} else {
+		e.u32(0)
+	}
+	e.utf16String(name)
+	if sidBytes != nil {
+		e.u32(uint32((len(sidBytes) - 8) / 4))
+		e.raw(sidBytes)
+	}
+	e.u32(ntStatusSuccess)
+	return e.b, true
+}
+
+// stripAccountDomain: Windows fragt nach "RECHNER\konto" oder "ARBEITSGRUPPE\konto" bzw. ".\konto";
+// aufgeloest wird nur der Kontoname (0.83.5).
+func stripAccountDomain(n string) string {
+	if i := strings.LastIndexByte(n, '\\'); i >= 0 {
+		d := n[:i]
+		if d == "." || strings.EqualFold(d, computerName()) || strings.EqualFold(d, workgroup()) {
+			return n[i+1:]
+		}
+	}
+	return n
 }

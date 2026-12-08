@@ -67,3 +67,26 @@ func (a *Auth) SMBLookupID(ctx context.Context, id int, group bool) (name string
 	}
 	return "", false
 }
+
+// SMBAccount: Name + Uid (Konto) bzw. Gid (Gruppe), siehe SMBListAccounts.
+type SMBAccount struct {
+	Name string
+	ID   int
+}
+
+// SMBListAccounts (0.83.5): alle aktiven Konten und Gruppen - nur lesend, fuer die SAMR-Liste
+// ("Erweitert > Jetzt suchen" im Windows-Dialog "Benutzer oder Gruppen auswaehlen").
+func (a *Auth) SMBListAccounts(ctx context.Context) (users, groups []SMBAccount) {
+	a.refresh(ctx)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for n, u := range a.users {
+		if !u.Disabled {
+			users = append(users, SMBAccount{n, u.Uid})
+		}
+	}
+	for n, g := range a.groups {
+		groups = append(groups, SMBAccount{n, g.Gid})
+	}
+	return
+}

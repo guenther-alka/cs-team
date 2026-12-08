@@ -324,8 +324,8 @@ func TestLSARPCRoundTrip(t *testing.T) {
 	}
 	d = &ndrDec{b: namesStub}
 	gotDomainName, gotDomainSID := decodeDomainList(t, d)
-	if gotDomainName != "CS-TEAM" {
-		t.Fatalf("lookupnames: domain name = %q, want CS-TEAM", gotDomainName)
+	if gotDomainName != computerName() {
+		t.Fatalf("lookupnames: domain name = %q, want %q", gotDomainName, computerName())
 	}
 	if gotDomainSID != domainSID {
 		t.Fatalf("lookupnames: domain SID = %q, want %q", gotDomainSID, domainSID)

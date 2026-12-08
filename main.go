@@ -134,7 +134,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.83.4" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.83.5" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -157,6 +157,7 @@ func main() {
 	}
 	adhoc() // ohne Parameter: team.cfg neben dem Programm oder Setup-Menue (setup.go)
 	loadConf()
+	initLogRotation() // team.log neben der team.cfg, rotiert (logrot.go)
 	if len(os.Args) == 2 && os.Args[1] == "vipdown" { // Dienst-IP dieses Rechners wegnehmen (Windows beendet cs-team hart; auch zum Aufraeumen von Hand)
 		removed, err := ha.DownFromDir(os.Getenv("CS_DIR"))
 		if err != nil {
@@ -324,6 +325,7 @@ func main() {
 		c := make(chan os.Signal, 1)
 		signal.Notify(c, os.Interrupt, syscall.SIGTERM)
 		<-c
+		smb.FlushAclStores() // 0.83.5: ausstehende ACL-Aenderungen schreiben
 		smbC.shutdown()
 		if haSvc.VIPActive() {
 			haSvc.VIPDown()
