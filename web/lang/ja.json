@@ -1352,5 +1352,21 @@
  "weiter": "次へ",
  "keine Treffer": "該当なし",
  "Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.": "プライバシーに関する注意：監査は個人データ（誰がいつどのファイルを開き、変更し、削除したか）を記録します。運用上の障害の解決やセキュリティインシデントなど、必要な理由がある場合に限り、データ保護責任者または従業員代表に相談のうえで有効にしてください。保存期間は短くし、アクセスは管理者に限定してください。",
- "Audit jetzt einschalten?": "今すぐ監査を有効にしますか？"
+ "Audit jetzt einschalten?": "今すぐ監査を有効にしますか？",
+ "ACL-Datei": "ACL ファイル",
+ "Die Zugriffsrechte (ACL) der Freigaben liegen in .smb-acl*.json-Dateien. Der Server prüft sie beim Laden per Prüfsumme, legt Backups an und kann ein Backup wiederherstellen. Die aktuelle Datei wird dabei als .pre-restore gesichert.": "共有のアクセス権（ACL）は .smb-acl*.json ファイルに保存されます。サーバーは読み込み時にチェックサムで検証し、バックアップを作成し、復元もできます。復元前に現在のファイルは .pre-restore として保存されます。",
+ "Backups behalten (Anzahl, 0 = keine)": "バックアップの保持数（0 = なし）",
+ "Abstand": "間隔",
+ "stündlich": "毎時",
+ "Jetzt prüfen": "今すぐ確認",
+ "ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.": "ACL ファイル {0} を {1} から復元しますか？現在のファイルは .pre-restore として保存されます。",
+ "Wiederhergestellt": "復元しました",
+ "in Ordnung": "正常",
+ "beschädigt": "破損",
+ "noch keine ACL-Datei": "ACL ファイルはまだありません",
+ "{0} ACLs": "ACL {0} 件",
+ "keine Backups": "バックアップなし",
+ "Datei": "ファイル",
+ "geändert": "更新日時",
+ "Backup": "バックアップ"
 }

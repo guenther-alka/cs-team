@@ -56,6 +56,7 @@ type smbSettings struct {
 	PrimaryMode string                  `json:"primaryMode,omitempty"` // Modus der cs-team-Freigabe (0.82.1): "" = files, read, root, off (nie guest)
 	Host        map[string]smbHostSaved `json:"host,omitempty"`
 	Audit       *smbAuditCfg            `json:"audit,omitempty"` // SMB-Audit (0.84.0), nil = Vorgabe (aus)
+	AclBak      *smbAclBak              `json:"aclBak,omitempty"` // Backups der ACL-Dateien (0.84.0), nil = 7, taeglich
 }
 
 // smbShare: weitere Freigabe (Modus read|root|files|guest, siehe smb/shares.go)
@@ -304,6 +305,7 @@ func (k *smbCtl) hostGuardLocked(c *smbSettings) (changed bool, err error) {
 
 func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) error {
 	smb.SetOptions(c.options())
+	smb.SetAclBackup(c.aclBak())
 	want := c.Mode == smb.ModeInternal && !k.standby && k.startMode != smb.ModeOSAccounts && k.build != nil
 	enc := !c.NoEncrypt
 	if k.srv != nil && (!want || enc != k.srvEnc) {
@@ -631,6 +633,8 @@ func (k *smbCtl) status() map[string]any {
 	}
 	m["netbios"], _ = smb.Names()
 	m["audit"] = k.auditStatus(c)
+	m["aclBak"] = k.aclBakStatus(c)
+	m["aclFiles"] = k.aclFilesLocked(false)
 	m["guestOff"] = k.guestOff(c) // 0.83.1: guest shares exist but the account guest is switched off
 	pn, pr := primaryShare()
 	zl := zfsFilesystems()
@@ -769,6 +773,7 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 		}))
 	}
 	smbAuditRoutes(mux, admin)
+	smbAclFileRoutes(mux, admin)
 	mux.Handle("GET /api/settings/smb", admin(func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(smbC.status())
 	}))

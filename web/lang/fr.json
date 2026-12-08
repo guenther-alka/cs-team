@@ -1352,5 +1352,21 @@
  "weiter": "suivant",
  "keine Treffer": "aucun résultat",
  "Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.": "Avis de confidentialité : l'audit enregistre des données personnelles (qui ouvre, modifie ou supprime quels fichiers et quand). Ne l'activez que pour un motif (p. ex. résolution de pannes ou incidents de sécurité) et après consultation du délégué à la protection des données ou du comité d'entreprise ; gardez une durée de conservation courte et limitez l'accès aux administrateurs.",
- "Audit jetzt einschalten?": "Activer l'audit maintenant ?"
+ "Audit jetzt einschalten?": "Activer l'audit maintenant ?",
+ "ACL-Datei": "Fichier ACL",
+ "Die Zugriffsrechte (ACL) der Freigaben liegen in .smb-acl*.json-Dateien. Der Server prüft sie beim Laden per Prüfsumme, legt Backups an und kann ein Backup wiederherstellen. Die aktuelle Datei wird dabei als .pre-restore gesichert.": "Les droits d’accès (ACL) des partages sont stockés dans des fichiers .smb-acl*.json. Le serveur les vérifie par somme de contrôle au chargement, crée des sauvegardes et peut en restaurer une. Le fichier actuel est d’abord enregistré en .pre-restore.",
+ "Backups behalten (Anzahl, 0 = keine)": "Conserver les sauvegardes (nombre, 0 = aucune)",
+ "Abstand": "Intervalle",
+ "stündlich": "toutes les heures",
+ "Jetzt prüfen": "Vérifier maintenant",
+ "ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.": "Restaurer le fichier ACL {0} depuis {1} ? Le fichier actuel est enregistré en .pre-restore.",
+ "Wiederhergestellt": "Restauré",
+ "in Ordnung": "correct",
+ "beschädigt": "endommagé",
+ "noch keine ACL-Datei": "pas encore de fichier ACL",
+ "{0} ACLs": "{0} ACL",
+ "keine Backups": "aucune sauvegarde",
+ "Datei": "Fichier",
+ "geändert": "modifié",
+ "Backup": "Sauvegarde"
 }

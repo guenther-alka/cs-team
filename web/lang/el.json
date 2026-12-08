@@ -1352,5 +1352,21 @@
  "weiter": "επόμενο",
  "keine Treffer": "κανένα αποτέλεσμα",
  "Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.": "Ειδοποίηση απορρήτου: ο έλεγχος καταγράφει προσωπικά δεδομένα (ποιος ανοίγει, αλλάζει ή διαγράφει ποια αρχεία και πότε). Ενεργοποιήστε τον μόνο όταν υπάρχει λόγος (π.χ. αντιμετώπιση βλαβών λειτουργίας ή περιστατικών ασφάλειας) και μετά από διαβούλευση με τον υπεύθυνο προστασίας δεδομένων ή την εκπροσώπηση των εργαζομένων· κρατήστε σύντομη τη διατήρηση και περιορίστε την πρόσβαση στους διαχειριστές.",
- "Audit jetzt einschalten?": "Να ενεργοποιηθεί ο έλεγχος τώρα;"
+ "Audit jetzt einschalten?": "Να ενεργοποιηθεί ο έλεγχος τώρα;",
+ "ACL-Datei": "Αρχείο ACL",
+ "Die Zugriffsrechte (ACL) der Freigaben liegen in .smb-acl*.json-Dateien. Der Server prüft sie beim Laden per Prüfsumme, legt Backups an und kann ein Backup wiederherstellen. Die aktuelle Datei wird dabei als .pre-restore gesichert.": "Τα δικαιώματα πρόσβασης (ACL) των κοινόχρηστων φακέλων αποθηκεύονται σε αρχεία .smb-acl*.json. Ο διακομιστής τα επαληθεύει με άθροισμα ελέγχου κατά τη φόρτωση, δημιουργεί αντίγραφα ασφαλείας και μπορεί να επαναφέρει ένα. Το τρέχον αρχείο αποθηκεύεται πρώτα ως .pre-restore.",
+ "Backups behalten (Anzahl, 0 = keine)": "Διατήρηση αντιγράφων (αριθμός, 0 = κανένα)",
+ "Abstand": "Διάστημα",
+ "stündlich": "ωριαία",
+ "Jetzt prüfen": "Έλεγχος τώρα",
+ "ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.": "Επαναφορά του αρχείου ACL {0} από {1}; Το τρέχον αρχείο αποθηκεύεται ως .pre-restore.",
+ "Wiederhergestellt": "Επαναφέρθηκε",
+ "in Ordnung": "εντάξει",
+ "beschädigt": "κατεστραμμένο",
+ "noch keine ACL-Datei": "δεν υπάρχει ακόμη αρχείο ACL",
+ "{0} ACLs": "{0} ACL",
+ "keine Backups": "χωρίς αντίγραφα",
+ "Datei": "Αρχείο",
+ "geändert": "τροποποιήθηκε",
+ "Backup": "Αντίγραφο"
 }

@@ -1352,5 +1352,21 @@
  "weiter": "siguiente",
  "keine Treffer": "sin resultados",
  "Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.": "Aviso de privacidad: la auditoría registra datos personales (quién abre, modifica o elimina qué archivos y cuándo). Actívela solo si hay un motivo (p. ej. resolver fallos de funcionamiento o incidentes de seguridad) y tras consultar al delegado de protección de datos o al comité de empresa; mantenga una conservación corta y limite el acceso a los administradores.",
- "Audit jetzt einschalten?": "¿Activar la auditoría ahora?"
+ "Audit jetzt einschalten?": "¿Activar la auditoría ahora?",
+ "ACL-Datei": "Archivo ACL",
+ "Die Zugriffsrechte (ACL) der Freigaben liegen in .smb-acl*.json-Dateien. Der Server prüft sie beim Laden per Prüfsumme, legt Backups an und kann ein Backup wiederherstellen. Die aktuelle Datei wird dabei als .pre-restore gesichert.": "Los permisos de acceso (ACL) de los recursos se guardan en archivos .smb-acl*.json. El servidor los verifica con una suma de comprobación al cargarlos, crea copias de seguridad y puede restaurarlas. El archivo actual se guarda antes como .pre-restore.",
+ "Backups behalten (Anzahl, 0 = keine)": "Conservar copias (número, 0 = ninguna)",
+ "Abstand": "Intervalo",
+ "stündlich": "cada hora",
+ "Jetzt prüfen": "Comprobar ahora",
+ "ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.": "¿Restaurar el archivo ACL {0} desde {1}? El archivo actual se guarda como .pre-restore.",
+ "Wiederhergestellt": "Restaurado",
+ "in Ordnung": "correcto",
+ "beschädigt": "dañado",
+ "noch keine ACL-Datei": "aún no hay archivo ACL",
+ "{0} ACLs": "{0} ACL",
+ "keine Backups": "sin copias",
+ "Datei": "Archivo",
+ "geändert": "modificado",
+ "Backup": "Copia"
 }

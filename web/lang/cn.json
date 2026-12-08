@@ -1352,5 +1352,21 @@
  "weiter": "下一页",
  "keine Treffer": "无匹配项",
  "Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.": "隐私提示：审计会记录个人数据（谁在何时打开、修改或删除了哪些文件）。仅在有正当理由时（例如排除运行故障或安全事件）并在咨询数据保护负责人或员工代表后启用；请缩短保留时间，并将访问限制为管理员。",
- "Audit jetzt einschalten?": "现在启用审计吗？"
+ "Audit jetzt einschalten?": "现在启用审计吗？",
+ "ACL-Datei": "ACL 文件",
+ "Die Zugriffsrechte (ACL) der Freigaben liegen in .smb-acl*.json-Dateien. Der Server prüft sie beim Laden per Prüfsumme, legt Backups an und kann ein Backup wiederherstellen. Die aktuelle Datei wird dabei als .pre-restore gesichert.": "共享的访问权限（ACL）保存在 .smb-acl*.json 文件中。服务器加载时用校验和验证，创建备份，并可恢复备份。恢复前会先将当前文件保存为 .pre-restore。",
+ "Backups behalten (Anzahl, 0 = keine)": "保留备份数量（0 = 不备份）",
+ "Abstand": "间隔",
+ "stündlich": "每小时",
+ "Jetzt prüfen": "立即检查",
+ "ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.": "要从 {1} 恢复 ACL 文件 {0} 吗？当前文件将保存为 .pre-restore。",
+ "Wiederhergestellt": "已恢复",
+ "in Ordnung": "正常",
+ "beschädigt": "已损坏",
+ "noch keine ACL-Datei": "尚无 ACL 文件",
+ "{0} ACLs": "{0} 条 ACL",
+ "keine Backups": "无备份",
+ "Datei": "文件",
+ "geändert": "修改时间",
+ "Backup": "备份"
 }

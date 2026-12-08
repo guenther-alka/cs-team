@@ -1350,5 +1350,21 @@
  "weiter": "next",
  "keine Treffer": "no matches",
  "Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.": "Privacy notice: the audit records personal data (who opens, changes or deletes which files and when). Switch it on only when there is a reason (e.g. fixing operational faults or security incidents) and after consulting the data protection officer or the staff council; keep the retention short and limit access to administrators.",
- "Audit jetzt einschalten?": "Switch audit on now?"
+ "Audit jetzt einschalten?": "Switch audit on now?",
+ "ACL-Datei": "ACL file",
+ "Die Zugriffsrechte (ACL) der Freigaben liegen in .smb-acl*.json-Dateien. Der Server prüft sie beim Laden per Prüfsumme, legt Backups an und kann ein Backup wiederherstellen. Die aktuelle Datei wird dabei als .pre-restore gesichert.": "The access rights (ACL) of the shares are stored in .smb-acl*.json files. The server verifies them with a checksum when loading, keeps backups and can restore a backup. The current file is saved as .pre-restore first.",
+ "Backups behalten (Anzahl, 0 = keine)": "Keep backups (count, 0 = none)",
+ "Abstand": "Interval",
+ "stündlich": "hourly",
+ "Jetzt prüfen": "Check now",
+ "ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.": "Restore ACL file {0} from {1}? The current file is saved as .pre-restore.",
+ "Wiederhergestellt": "Restored",
+ "in Ordnung": "OK",
+ "beschädigt": "damaged",
+ "noch keine ACL-Datei": "no ACL file yet",
+ "{0} ACLs": "{0} ACLs",
+ "keine Backups": "no backups",
+ "Datei": "File",
+ "geändert": "modified",
+ "Backup": "Backup"
 }

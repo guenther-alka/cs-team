@@ -1352,5 +1352,21 @@
  "weiter": "dalej",
  "keine Treffer": "brak wyników",
  "Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.": "Informacja o ochronie danych: audyt rejestruje dane osobowe (kto, kiedy i które pliki otwiera, zmienia lub usuwa). Włączaj go tylko z uzasadnionego powodu (np. usuwanie awarii lub incydentów bezpieczeństwa) i po konsultacji z inspektorem ochrony danych lub przedstawicielstwem pracowników; skracaj okres przechowywania i ogranicz dostęp do administratorów.",
- "Audit jetzt einschalten?": "Włączyć audyt teraz?"
+ "Audit jetzt einschalten?": "Włączyć audyt teraz?",
+ "ACL-Datei": "Plik ACL",
+ "Die Zugriffsrechte (ACL) der Freigaben liegen in .smb-acl*.json-Dateien. Der Server prüft sie beim Laden per Prüfsumme, legt Backups an und kann ein Backup wiederherstellen. Die aktuelle Datei wird dabei als .pre-restore gesichert.": "Prawa dostępu (ACL) udziałów są zapisane w plikach .smb-acl*.json. Serwer weryfikuje je sumą kontrolną przy wczytywaniu, tworzy kopie zapasowe i potrafi je przywrócić. Bieżący plik jest wcześniej zapisywany jako .pre-restore.",
+ "Backups behalten (Anzahl, 0 = keine)": "Liczba kopii zapasowych (0 = brak)",
+ "Abstand": "Odstęp",
+ "stündlich": "co godzinę",
+ "Jetzt prüfen": "Sprawdź teraz",
+ "ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.": "Przywrócić plik ACL {0} z {1}? Bieżący plik zostanie zapisany jako .pre-restore.",
+ "Wiederhergestellt": "Przywrócono",
+ "in Ordnung": "w porządku",
+ "beschädigt": "uszkodzony",
+ "noch keine ACL-Datei": "brak jeszcze pliku ACL",
+ "{0} ACLs": "{0} ACL",
+ "keine Backups": "brak kopii",
+ "Datei": "Plik",
+ "geändert": "zmieniono",
+ "Backup": "Kopia"
 }

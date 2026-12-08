@@ -157,6 +157,10 @@ func (s *jsonAclStore) ensureLoaded() error {
 		return err
 	}
 	m := map[string]Acl{}
+	if err := checkSum(s.path, b); err != nil { // 0.84.0: Pruefsumme (aclbackup.go)
+		s.bad = err
+		return err
+	}
 	if len(b) > 0 {
 		if err := json.Unmarshal(b, &m); err != nil {
 			s.bad = fmt.Errorf("acl store %s: %w", s.path, err)
@@ -312,6 +316,11 @@ func (s *jsonAclStore) saveLocked() error {
 		return err
 	}
 	if err := f.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	s.backupLocked() // 0.84.0: bisherige Datei sichern (aclbackup.go)
+	if err := writeSum(s.path, aclSum(b)); err != nil {
 		os.Remove(tmp)
 		return err
 	}

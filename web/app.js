@@ -3984,6 +3984,17 @@ function smbPanel(o,s){
   const au=s.audit||{};
   const acb=(id,on,l)=>'<label style="margin-right:14px;white-space:nowrap"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'> '+t(l)+'</label>';
   const aopts=[['','alle'],['login,login_fail,logoff','Anmeldungen'],['create,mkdir,write','Anlegen/Schreiben'],['read','Lesen'],['delete,rename','Löschen/Verschieben'],['acl','Rechte (ACL)']];
+  const abk=s.aclBak||{keep:7,hours:24},afl=s.aclFiles||[];
+  const aclSet='<div class="panel"><b>'+t('ACL-Datei')+'</b>'+
+    '<div class="muted row">'+t('Die Zugriffsrechte (ACL) der Freigaben liegen in .smb-acl*.json-Dateien. Der Server prüft sie beim Laden per Prüfsumme, legt Backups an und kann ein Backup wiederherstellen. Die aktuelle Datei wird dabei als .pre-restore gesichert.')+'</div>'+
+    '<div class="row">'+t('Backups behalten (Anzahl, 0 = keine)')+': <input id="acl_keep" type="number" min="0" max="50" style="width:60px" value="'+(abk.keep||0)+'"> '+t('Abstand')+': <select id="acl_hours"><option value="1"'+(abk.hours==1?' selected':'')+'>'+t('stündlich')+'</option><option value="24"'+(abk.hours!=1?' selected':'')+'>'+t('täglich')+'</option></select> <button id="acl_save" type="button">'+t('Speichern')+'</button> <button id="acl_check" type="button">'+t('Jetzt prüfen')+'</button></div>'+
+    (afl.length?'<table style="border-collapse:collapse;width:100%"><tr>'+['Freigabe','Datei','Größe','geändert','Status','Backup'].map(h=>'<th style="text-align:left;padding:2px 8px">'+t(h)+'</th>').join('')+'</tr>'+
+      afl.map((f,i)=>{const td=x=>'<td style="padding:2px 8px;border-bottom:1px solid #ddd;vertical-align:top">'+x+'</td>';
+        const st=!f.exists?t('noch keine ACL-Datei'):(f.ok?t('in Ordnung')+(f.deep?' ('+t('{0} ACLs',f.entries||0)+')':''):'<b>'+t('beschädigt')+'</b>: '+esc(f.err||''));
+        const bk=f.backups||[];
+        const bs=bk.length?'<select id="acl_b'+i+'">'+bk.map(b=>'<option value="'+esc(b.name)+'">'+esc(b.name)+' · '+esc(String(b.time||'').replace('T',' ').slice(0,16))+'</option>').join('')+'</select> <button type="button" class="acl_rest" data-i="'+i+'">'+t('Wiederherstellen')+'</button>':t('keine Backups');
+        return '<tr>'+td(esc(f.share||''))+td('<code>'+esc(f.path||'')+'</code>')+td(Math.round((f.bytes||0)/1024*10)/10+' KB')+td(esc(String(f.modified||'').replace('T',' ').slice(0,16)))+td(st)+td(bs)+'</tr>';}).join('')+'</table>':'<div class="row muted">'+t('noch keine ACL-Datei')+'</div>')+
+    '</div>';
   const auditSet='<div class="panel"><b>'+t('SMB-Audit')+'</b>'+
     (au.available?'':'<div class="row"><b>'+t('Audit-Ordner nicht verfügbar')+'</b></div>')+
     '<div class="row">'+acb('aud_on',au.on,'Audit einschalten')+'</div>'+
@@ -4019,7 +4030,7 @@ function smbPanel(o,s){
     '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 5353) mit Rechnername, SMB-Dienst und gewähltem Mac-Modell. Läuft nur, solange der eigene SMB-Server läuft. Der Mac zeigt den Server im Finder unter Netzwerk; Xserve zeigt das Server-Symbol.')+'</div>'+
     cb('smbtm',s.timeMachine,'Zusätzlich Time Machine (Sicherungsziel für Macs)')+(s.macos&&s.timeMachine?'<div class="muted row">'+t('Time Machine sichert auf Freigaben, bei denen in der Freigabentabelle in der Spalte Time Machine "ja" steht (nicht im Modus read). Der Mac findet sie über Bonjour als Sicherungsziel. Tipp: eine eigene Freigabe je Mac auf einem eigenen ZFS-Dataset mit Quota, sonst füllt Time Machine den Pool.')+'</div>':'')+
      (s.macos&&s.running?'<div class="row">Bonjour: '+(s.bonjourRunning?'<b>'+t('läuft')+'</b>':'<b>'+t('nicht gestartet')+'</b>'+(s.bonjourError?': '+esc(s.bonjourError):''))+'</div>':'')+'</div>'+
-    '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+auditSet+osa,shares:(shr||'<div class="panel"><b>'+t('Freigaben')+'</b></div>')+'<div class="row"><button id="shrefresh" type="button">'+t('Aktualisieren')+'</button></div>'};
+    '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+aclSet+auditSet+osa,shares:(shr||'<div class="panel"><b>'+t('Freigaben')+'</b></div>')+'<div class="row"><button id="shrefresh" type="button">'+t('Aktualisieren')+'</button></div>'};
 }
 /* ---------- Einstellungen (Titel "cs-team", nur globale Admins; seit 2026-12-04 mit Reitern AI/OIDC/Mail/Basics/SMB) ---------- */
 S.set={
@@ -4202,6 +4213,14 @@ S.set={
       if(s.conns>0&&(b.mode!='internal'||b.encrypt!=s.encrypt)&&!confirm(t('Es sind {0} SMB-Verbindungen offen; sie werden dabei getrennt. Fortfahren?',s.conns)))return;
       if(await api('POST','/api/settings/smb',b)){await smbReload();alert(t('Gespeichert'));}else smbReload();
     };
+    const aclPost=async b=>{const r=await J('POST','/api/settings/smb/aclfile',b);if(r){this.smbs=r;this.select(this.tab);}return r;};
+    if($('#acl_save'))$('#acl_save').onclick=async()=>{if(await aclPost({action:'save',keep:parseInt($('#acl_keep').value)||0,hours:parseInt($('#acl_hours').value)||24}))alert(t('Gespeichert'));};
+    if($('#acl_check'))$('#acl_check').onclick=()=>aclPost({action:'check'});
+    document.querySelectorAll('.acl_rest').forEach(b=>b.onclick=async()=>{
+      const i=parseInt(b.dataset.i),f=((this.smbs||{}).aclFiles||[])[i];if(!f)return;const n=$('#acl_b'+i).value;
+      if(!confirm(t('ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.',f.path,n)))return;
+      if(await aclPost({action:'restore',path:f.path,name:n}))alert(t('Wiederhergestellt'));
+    });
     if($('#aud_save'))$('#aud_save').onclick=async()=>{
       const b={on:$('#aud_on').checked,login:$('#aud_login').checked,write:$('#aud_write').checked,delete:$('#aud_delete').checked,acl:$('#aud_acl').checked,read:$('#aud_read').checked,failOnly:$('#aud_fail').checked,keep:parseInt($('#aud_keep').value)||0,dir:$('#aud_dir').value.trim()};
       if(b.on&&!(this.smbs&&this.smbs.audit&&this.smbs.audit.on)&&!confirm(t('Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.')+'\n\n'+t('Audit jetzt einschalten?')))return;

@@ -1352,5 +1352,21 @@
  "weiter": "avanti",
  "keine Treffer": "nessun risultato",
  "Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.": "Informativa privacy: l'audit registra dati personali (chi apre, modifica o elimina quali file e quando). Attivarlo solo in presenza di un motivo (ad es. risoluzione di malfunzionamenti o incidenti di sicurezza) e dopo aver consultato il responsabile della protezione dei dati o la rappresentanza dei lavoratori; mantenere breve la conservazione e limitare l'accesso agli amministratori.",
- "Audit jetzt einschalten?": "Attivare l'audit ora?"
+ "Audit jetzt einschalten?": "Attivare l'audit ora?",
+ "ACL-Datei": "File ACL",
+ "Die Zugriffsrechte (ACL) der Freigaben liegen in .smb-acl*.json-Dateien. Der Server prüft sie beim Laden per Prüfsumme, legt Backups an und kann ein Backup wiederherstellen. Die aktuelle Datei wird dabei als .pre-restore gesichert.": "I diritti di accesso (ACL) delle condivisioni sono salvati in file .smb-acl*.json. Il server li verifica con un checksum al caricamento, crea backup e può ripristinarli. Il file attuale viene prima salvato come .pre-restore.",
+ "Backups behalten (Anzahl, 0 = keine)": "Mantieni backup (numero, 0 = nessuno)",
+ "Abstand": "Intervallo",
+ "stündlich": "ogni ora",
+ "Jetzt prüfen": "Controlla ora",
+ "ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.": "Ripristinare il file ACL {0} da {1}? Il file attuale viene salvato come .pre-restore.",
+ "Wiederhergestellt": "Ripristinato",
+ "in Ordnung": "ok",
+ "beschädigt": "danneggiato",
+ "noch keine ACL-Datei": "ancora nessun file ACL",
+ "{0} ACLs": "{0} ACL",
+ "keine Backups": "nessun backup",
+ "Datei": "File",
+ "geändert": "modificato",
+ "Backup": "Backup"
 }

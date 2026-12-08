@@ -1349,5 +1349,21 @@
  "weiter": "weiter",
  "keine Treffer": "keine Treffer",
  "Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.": "Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.",
- "Audit jetzt einschalten?": "Audit jetzt einschalten?"
+ "Audit jetzt einschalten?": "Audit jetzt einschalten?",
+ "ACL-Datei": "ACL-Datei",
+ "Die Zugriffsrechte (ACL) der Freigaben liegen in .smb-acl*.json-Dateien. Der Server prüft sie beim Laden per Prüfsumme, legt Backups an und kann ein Backup wiederherstellen. Die aktuelle Datei wird dabei als .pre-restore gesichert.": "Die Zugriffsrechte (ACL) der Freigaben liegen in .smb-acl*.json-Dateien. Der Server prüft sie beim Laden per Prüfsumme, legt Backups an und kann ein Backup wiederherstellen. Die aktuelle Datei wird dabei als .pre-restore gesichert.",
+ "Backups behalten (Anzahl, 0 = keine)": "Backups behalten (Anzahl, 0 = keine)",
+ "Abstand": "Abstand",
+ "stündlich": "stündlich",
+ "Jetzt prüfen": "Jetzt prüfen",
+ "ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.": "ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.",
+ "Wiederhergestellt": "Wiederhergestellt",
+ "in Ordnung": "in Ordnung",
+ "beschädigt": "beschädigt",
+ "noch keine ACL-Datei": "noch keine ACL-Datei",
+ "{0} ACLs": "{0} ACLs",
+ "keine Backups": "keine Backups",
+ "Datei": "Datei",
+ "geändert": "geändert",
+ "Backup": "Backup"
 }

@@ -1352,5 +1352,21 @@
  "weiter": "далее",
  "keine Treffer": "ничего не найдено",
  "Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.": "Уведомление о защите данных: аудит записывает персональные данные (кто, когда и какие файлы открывает, изменяет или удаляет). Включайте его только при наличии повода (например, устранение неисправностей или инцидентов безопасности) и после консультации с ответственным за защиту данных или представительством работников; храните записи недолго и ограничьте доступ администраторами.",
- "Audit jetzt einschalten?": "Включить аудит сейчас?"
+ "Audit jetzt einschalten?": "Включить аудит сейчас?",
+ "ACL-Datei": "Файл ACL",
+ "Die Zugriffsrechte (ACL) der Freigaben liegen in .smb-acl*.json-Dateien. Der Server prüft sie beim Laden per Prüfsumme, legt Backups an und kann ein Backup wiederherstellen. Die aktuelle Datei wird dabei als .pre-restore gesichert.": "Права доступа (ACL) общих ресурсов хранятся в файлах .smb-acl*.json. Сервер проверяет их контрольной суммой при загрузке, создаёт резервные копии и может восстановить копию. Текущий файл предварительно сохраняется как .pre-restore.",
+ "Backups behalten (Anzahl, 0 = keine)": "Хранить копий (число, 0 = нет)",
+ "Abstand": "Интервал",
+ "stündlich": "ежечасно",
+ "Jetzt prüfen": "Проверить сейчас",
+ "ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.": "Восстановить файл ACL {0} из {1}? Текущий файл будет сохранён как .pre-restore.",
+ "Wiederhergestellt": "Восстановлено",
+ "in Ordnung": "в порядке",
+ "beschädigt": "повреждён",
+ "noch keine ACL-Datei": "файла ACL ещё нет",
+ "{0} ACLs": "{0} ACL",
+ "keine Backups": "нет копий",
+ "Datei": "Файл",
+ "geändert": "изменён",
+ "Backup": "Копия"
 }
