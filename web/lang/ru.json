@@ -1368,5 +1368,18 @@
  "keine Backups": "нет копий",
  "Datei": "Файл",
  "geändert": "изменён",
- "Backup": "Копия"
+ "Backup": "Копия",
+ "ACL-Auswertung": "Анализ ACL",
+ "Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.": "Показывает сохранённые права (ACL) общих ресурсов, только чтение. Осиротевшие — записи для несуществующих учётных записей (включая заблокированные) и права для несуществующих файлов.",
+ "ACL des Benutzers": "ACL пользователя",
+ "Verwaiste ACLs": "Осиротевшие ACL",
+ "Liste gekürzt": "список сокращён",
+ "Art": "Тип",
+ "Konto": "Учётная запись",
+ "über": "через",
+ "geerbt": "унаследовано",
+ "Erlauben": "Разрешить",
+ "Verweigern": "Запретить",
+ "Konto fehlt": "учётная запись отсутствует",
+ "Datei fehlt": "файл отсутствует"
 }

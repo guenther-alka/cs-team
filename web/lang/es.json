@@ -1368,5 +1368,18 @@
  "keine Backups": "sin copias",
  "Datei": "Archivo",
  "geändert": "modificado",
- "Backup": "Copia"
+ "Backup": "Copia",
+ "ACL-Auswertung": "Evaluación de ACL",
+ "Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.": "Muestra los permisos (ACL) guardados de los recursos, solo lectura. Huérfanas son las entradas de cuentas que ya no existen (también cuentas bloqueadas) y los permisos de archivos que ya no existen.",
+ "ACL des Benutzers": "ACL del usuario",
+ "Verwaiste ACLs": "ACL huérfanas",
+ "Liste gekürzt": "lista truncada",
+ "Art": "Tipo",
+ "Konto": "Cuenta",
+ "über": "vía",
+ "geerbt": "heredado",
+ "Erlauben": "Permitir",
+ "Verweigern": "Denegar",
+ "Konto fehlt": "falta la cuenta",
+ "Datei fehlt": "falta el archivo"
 }

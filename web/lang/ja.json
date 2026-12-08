@@ -1368,5 +1368,18 @@
  "keine Backups": "バックアップなし",
  "Datei": "ファイル",
  "geändert": "更新日時",
- "Backup": "バックアップ"
+ "Backup": "バックアップ",
+ "ACL-Auswertung": "ACL 評価",
+ "Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.": "共有の保存済みアクセス権（ACL）を読み取り専用で表示します。孤立とは、存在しなくなったアカウント（無効化されたものを含む）のエントリと、存在しなくなったファイルの権限です。",
+ "ACL des Benutzers": "ユーザーの ACL",
+ "Verwaiste ACLs": "孤立した ACL",
+ "Liste gekürzt": "一覧を省略しました",
+ "Art": "種類",
+ "Konto": "アカウント",
+ "über": "経由",
+ "geerbt": "継承",
+ "Erlauben": "許可",
+ "Verweigern": "拒否",
+ "Konto fehlt": "アカウントなし",
+ "Datei fehlt": "ファイルなし"
 }

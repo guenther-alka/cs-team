@@ -1368,5 +1368,18 @@
  "keine Backups": "brak kopii",
  "Datei": "Plik",
  "geändert": "zmieniono",
- "Backup": "Kopia"
+ "Backup": "Kopia",
+ "ACL-Auswertung": "Analiza ACL",
+ "Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.": "Pokazuje zapisane uprawnienia (ACL) udziałów, tylko do odczytu. Osierocone są wpisy kont, które już nie istnieją (także zablokowanych), oraz uprawnienia do plików, które już nie istnieją.",
+ "ACL des Benutzers": "ACL użytkownika",
+ "Verwaiste ACLs": "Osierocone ACL",
+ "Liste gekürzt": "lista skrócona",
+ "Art": "Typ",
+ "Konto": "Konto",
+ "über": "przez",
+ "geerbt": "dziedziczone",
+ "Erlauben": "Zezwól",
+ "Verweigern": "Odmów",
+ "Konto fehlt": "brak konta",
+ "Datei fehlt": "brak pliku"
 }

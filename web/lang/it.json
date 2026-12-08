@@ -1368,5 +1368,18 @@
  "keine Backups": "nessun backup",
  "Datei": "File",
  "geändert": "modificato",
- "Backup": "Backup"
+ "Backup": "Backup",
+ "ACL-Auswertung": "Analisi ACL",
+ "Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.": "Mostra i permessi (ACL) salvati delle condivisioni, sola lettura. Sono orfane le voci di account che non esistono più (anche account disattivati) e i permessi di file che non esistono più.",
+ "ACL des Benutzers": "ACL dell’utente",
+ "Verwaiste ACLs": "ACL orfane",
+ "Liste gekürzt": "elenco troncato",
+ "Art": "Tipo",
+ "Konto": "Account",
+ "über": "tramite",
+ "geerbt": "ereditato",
+ "Erlauben": "Consenti",
+ "Verweigern": "Nega",
+ "Konto fehlt": "account mancante",
+ "Datei fehlt": "file mancante"
 }

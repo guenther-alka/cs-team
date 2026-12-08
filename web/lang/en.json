@@ -1366,5 +1366,18 @@
  "keine Backups": "no backups",
  "Datei": "File",
  "geändert": "modified",
- "Backup": "Backup"
+ "Backup": "Backup",
+ "ACL-Auswertung": "ACL evaluation",
+ "Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.": "Shows the stored permissions (ACL) of the shares, read-only. Orphaned are entries for accounts that no longer exist (disabled accounts too) and permissions for files that no longer exist.",
+ "ACL des Benutzers": "ACL of the user",
+ "Verwaiste ACLs": "Orphaned ACLs",
+ "Liste gekürzt": "list truncated",
+ "Art": "Type",
+ "Konto": "Account",
+ "über": "via",
+ "geerbt": "inherited",
+ "Erlauben": "Allow",
+ "Verweigern": "Deny",
+ "Konto fehlt": "account missing",
+ "Datei fehlt": "file missing"
 }

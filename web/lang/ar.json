@@ -1368,5 +1368,18 @@
  "keine Backups": "لا توجد نسخ احتياطية",
  "Datei": "الملف",
  "geändert": "تاريخ التعديل",
- "Backup": "نسخة احتياطية"
+ "Backup": "نسخة احتياطية",
+ "ACL-Auswertung": "تقييم ACL",
+ "Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.": "يعرض الصلاحيات (ACL) المخزّنة للمشاركات، للقراءة فقط. اليتيمة هي إدخالات الحسابات التي لم تعد موجودة (بما فيها الحسابات المعطّلة) وصلاحيات الملفات التي لم تعد موجودة.",
+ "ACL des Benutzers": "ACL للمستخدم",
+ "Verwaiste ACLs": "ACL اليتيمة",
+ "Liste gekürzt": "تم اختصار القائمة",
+ "Art": "النوع",
+ "Konto": "الحساب",
+ "über": "عبر",
+ "geerbt": "موروث",
+ "Erlauben": "سماح",
+ "Verweigern": "منع",
+ "Konto fehlt": "الحساب مفقود",
+ "Datei fehlt": "الملف مفقود"
 }

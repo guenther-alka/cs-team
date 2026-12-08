@@ -1368,5 +1368,18 @@
  "keine Backups": "yedek yok",
  "Datei": "Dosya",
  "geändert": "değiştirilme",
- "Backup": "Yedek"
+ "Backup": "Yedek",
+ "ACL-Auswertung": "ACL değerlendirmesi",
+ "Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.": "Paylaşımların kayıtlı izinlerini (ACL) salt okunur gösterir. Artık var olmayan hesapların (devre dışı hesaplar dahil) girdileri ve artık var olmayan dosyaların izinleri sahipsizdir.",
+ "ACL des Benutzers": "Kullanıcının ACL’si",
+ "Verwaiste ACLs": "Sahipsiz ACL’ler",
+ "Liste gekürzt": "liste kısaltıldı",
+ "Art": "Tür",
+ "Konto": "Hesap",
+ "über": "üzerinden",
+ "geerbt": "devralınan",
+ "Erlauben": "İzin ver",
+ "Verweigern": "Reddet",
+ "Konto fehlt": "hesap yok",
+ "Datei fehlt": "dosya yok"
 }

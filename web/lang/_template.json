@@ -1365,5 +1365,18 @@
  "keine Backups": "keine Backups",
  "Datei": "Datei",
  "geändert": "geändert",
- "Backup": "Backup"
+ "Backup": "Backup",
+ "ACL-Auswertung": "ACL-Auswertung",
+ "Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.": "Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.",
+ "ACL des Benutzers": "ACL des Benutzers",
+ "Verwaiste ACLs": "Verwaiste ACLs",
+ "Liste gekürzt": "Liste gekürzt",
+ "Art": "Art",
+ "Konto": "Konto",
+ "über": "über",
+ "geerbt": "geerbt",
+ "Erlauben": "Erlauben",
+ "Verweigern": "Verweigern",
+ "Konto fehlt": "Konto fehlt",
+ "Datei fehlt": "Datei fehlt"
 }

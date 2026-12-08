@@ -4008,7 +4008,11 @@ function smbPanel(o,s){
     '<div class="row">'+t('Von')+': <input type="datetime-local" id="af_from"> '+t('Bis')+': <input type="datetime-local" id="af_to"> '+t('Benutzer')+': <input id="af_user" style="width:110px"> '+t('Freigabe')+': <input id="af_share" style="width:100px"></div>'+
     '<div class="row">'+t('Aktion')+': <select id="af_op">'+aopts.map(o=>'<option value="'+o[0]+'">'+t(o[1])+'</option>').join('')+'</select> '+t('Pfad enthält')+': <input id="af_q" style="width:170px"> '+acb('af_fail',false,'nur Fehlschläge')+'</div>'+
     '<div class="row"><button id="af_go" type="button">'+t('Suchen')+'</button> <button id="af_csv" type="button">'+t('als CSV')+'</button> <span id="af_info" class="muted"></span></div>'+
-    '<div id="af_res"></div></div>';
+    '<div id="af_res"></div></div>'+
+    '<div class="panel"><b>'+t('ACL-Auswertung')+'</b>'+
+    '<div class="muted row">'+t('Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.')+'</div>'+
+    '<div class="row">'+t('Benutzer')+': <input id="as_user" style="width:140px"> <button id="as_go" type="button">'+t('ACL des Benutzers')+'</button> <button id="as_orph" type="button">'+t('Verwaiste ACLs')+'</button></div>'+
+    '<div id="as_res"></div></div>';
   return {audit:audit,main:'<div class="panel"><b>'+t('SMB')+'</b>'+
     '<div class="row">'+t('SMB-Betriebsart')+': <select id="smbmode">'+
       '<option value="osaccounts"'+sel('osaccounts')+'>'+t('cs-team-SMB deaktiviert (Betriebssystem-SMB mit cs-team-Konten)')+'</option>'+
@@ -4221,6 +4225,16 @@ S.set={
       if(!confirm(t('ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.',f.path,n)))return;
       if(await aclPost({action:'restore',path:f.path,name:n}))alert(t('Wiederhergestellt'));
     });
+    if($('#as_go')){
+      const kt={allow:'Erlauben',deny:'Verweigern',owner:'Besitzer',group:'Gruppe',sid:'Konto fehlt',path:'Datei fehlt'};
+      const show=async(mode)=>{
+        const u=$('#as_user').value.trim();if(mode==='user'&&!u){alert(t('Benutzer')+'?');return;}
+        const r=await J('GET','/api/settings/smb/aclscan?mode='+mode+'&user='+encodeURIComponent(u));if(!r)return;
+        const rows=r.rows||[],td=x=>'<td style="padding:2px 8px;border-bottom:1px solid #ddd;vertical-align:top">'+x+'</td>';
+        $('#as_res').innerHTML='<div class="muted row">'+t('{0} Treffer',r.total)+' · '+t('{0} ACLs',r.entries)+(r.truncated?' · '+t('Liste gekürzt'):'')+'</div>'+(rows.length?'<table style="border-collapse:collapse;font-size:90%"><tr>'+[t('Freigabe'),t('Pfad'),t('Art'),t('Konto'),t('Rechte'),t('über')].map(x=>'<th style="text-align:left;padding:2px 8px">'+x+'</th>').join('')+'</tr>'+rows.map(x=>'<tr>'+td(esc(x.share))+td(esc(x.path))+td(t(kt[x.kind]||x.kind)+(x.inherited?' ('+t('geerbt')+')':''))+td(esc(x.subject||''))+td(esc(x.rights||''))+td(esc(x.via||''))+'</tr>').join('')+'</table>':'<div class="row">'+t('keine Treffer')+'</div>');
+      };
+      $('#as_go').onclick=()=>show('user');$('#as_orph').onclick=()=>show('orphan');
+    }
     if($('#aud_save'))$('#aud_save').onclick=async()=>{
       const b={on:$('#aud_on').checked,login:$('#aud_login').checked,write:$('#aud_write').checked,delete:$('#aud_delete').checked,acl:$('#aud_acl').checked,read:$('#aud_read').checked,failOnly:$('#aud_fail').checked,keep:parseInt($('#aud_keep').value)||0,dir:$('#aud_dir').value.trim()};
       if(b.on&&!(this.smbs&&this.smbs.audit&&this.smbs.audit.on)&&!confirm(t('Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.')+'\n\n'+t('Audit jetzt einschalten?')))return;

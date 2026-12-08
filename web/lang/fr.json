@@ -1368,5 +1368,18 @@
  "keine Backups": "aucune sauvegarde",
  "Datei": "Fichier",
  "geändert": "modifié",
- "Backup": "Sauvegarde"
+ "Backup": "Sauvegarde",
+ "ACL-Auswertung": "Analyse des ACL",
+ "Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.": "Affiche les droits (ACL) enregistrés des partages, en lecture seule. Sont orphelines les entrées de comptes qui n’existent plus (comptes désactivés compris) et les droits de fichiers qui n’existent plus.",
+ "ACL des Benutzers": "ACL de l’utilisateur",
+ "Verwaiste ACLs": "ACL orphelines",
+ "Liste gekürzt": "liste tronquée",
+ "Art": "Type",
+ "Konto": "Compte",
+ "über": "via",
+ "geerbt": "hérité",
+ "Erlauben": "Autoriser",
+ "Verweigern": "Refuser",
+ "Konto fehlt": "compte manquant",
+ "Datei fehlt": "fichier manquant"
 }

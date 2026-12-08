@@ -1368,5 +1368,18 @@
  "keine Backups": "χωρίς αντίγραφα",
  "Datei": "Αρχείο",
  "geändert": "τροποποιήθηκε",
- "Backup": "Αντίγραφο"
+ "Backup": "Αντίγραφο",
+ "ACL-Auswertung": "Αξιολόγηση ACL",
+ "Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.": "Εμφανίζει τα αποθηκευμένα δικαιώματα (ACL) των κοινόχρηστων φακέλων, μόνο για ανάγνωση. Ορφανές είναι οι εγγραφές λογαριασμών που δεν υπάρχουν πια (και απενεργοποιημένων) και τα δικαιώματα αρχείων που δεν υπάρχουν πια.",
+ "ACL des Benutzers": "ACL του χρήστη",
+ "Verwaiste ACLs": "Ορφανά ACL",
+ "Liste gekürzt": "η λίστα περικόπηκε",
+ "Art": "Τύπος",
+ "Konto": "Λογαριασμός",
+ "über": "μέσω",
+ "geerbt": "κληρονομημένο",
+ "Erlauben": "Να επιτρέπεται",
+ "Verweigern": "Άρνηση",
+ "Konto fehlt": "λείπει ο λογαριασμός",
+ "Datei fehlt": "λείπει το αρχείο"
 }

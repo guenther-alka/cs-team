@@ -1368,5 +1368,18 @@
  "keine Backups": "无备份",
  "Datei": "文件",
  "geändert": "修改时间",
- "Backup": "备份"
+ "Backup": "备份",
+ "ACL-Auswertung": "ACL 评估",
+ "Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.": "只读显示共享已保存的权限（ACL）。孤立项是指已不存在的账户（包括已禁用账户）的条目，以及已不存在的文件的权限。",
+ "ACL des Benutzers": "用户的 ACL",
+ "Verwaiste ACLs": "孤立 ACL",
+ "Liste gekürzt": "列表已截断",
+ "Art": "类型",
+ "Konto": "账户",
+ "über": "经由",
+ "geerbt": "继承",
+ "Erlauben": "允许",
+ "Verweigern": "拒绝",
+ "Konto fehlt": "账户缺失",
+ "Datei fehlt": "文件缺失"
 }
