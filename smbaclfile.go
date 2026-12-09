@@ -75,6 +75,7 @@ func smbAclFileRoutes(mux *http.ServeMux, admin func(http.HandlerFunc) http.Hand
 			Hours  int    `json:"hours"`
 			Path   string `json:"path"`
 			Name   string `json:"name"`
+			Dry    bool   `json:"dry"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -100,6 +101,30 @@ func smbAclFileRoutes(mux *http.ServeMux, admin func(http.HandlerFunc) http.Hand
 			smbC.mu.Lock()
 			m["aclFiles"] = smbC.aclFilesLocked(true)
 			smbC.mu.Unlock()
+			json.NewEncoder(w).Encode(m)
+		case "cleanup": // leere Eintraege entfernen (dry = nur zaehlen)
+			smbC.mu.Lock()
+			files := smbC.aclFilesLocked(false)
+			smbC.mu.Unlock()
+			total, red := 0, 0
+			for _, f := range files {
+				p, _ := f["path"].(string)
+				if p == "" || f["exists"] != true {
+					continue
+				}
+				t, r2, err := smb.AclCleanup(p, in.Dry)
+				if err != nil {
+					http.Error(w, p+": "+err.Error(), http.StatusConflict)
+					return
+				}
+				total += t
+				red += r2
+			}
+			if !in.Dry {
+				log.Printf("audit: smb ACL files cleaned up by %s: %d of %d entries removed", auth.User(r.Context()), red, total)
+			}
+			m := smbC.status()
+			m["cleanup"] = map[string]int{"total": total, "redundant": red}
 			json.NewEncoder(w).Encode(m)
 		case "restore":
 			if err := smb.RestoreAclBackup(in.Path, in.Name); err != nil {

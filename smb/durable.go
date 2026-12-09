@@ -48,6 +48,9 @@ func (s *Server) dropOpen(of *openFile) {
 				removeStreams(of.path, of.isDir)
 			}
 			s.notifyRemoved(of.path, of.isDir)
+			if b := of.sh.acl(); b != nil {
+				_ = b.Delete(of.relPath) // sonst erbt eine neue Datei gleichen Namens die alte ACL
+			}
 		}
 	}
 }

@@ -1388,5 +1388,9 @@
  "gelesen": "gelesen",
  "geschrieben": "geschrieben",
  "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.",
- "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen."
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.",
+  "Leere Einträge entfernen": "",
+  "Keine leeren Einträge gefunden ({0} ACLs).": "",
+  "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "",
+  "Aufgeräumt": ""
 }

@@ -1391,5 +1391,9 @@
  "gelesen": "ανάγνωση",
  "geschrieben": "εγγραφή",
  "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "Αποσύνδεση του {0} ({1}); Τα ανοιχτά αρχεία κλείνουν, οι μη αποθηκευμένες αλλαγές μπορεί να χαθούν.",
- "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Κλείσιμο του αρχείου {0} του {1}; Οι μη αποθηκευμένες αλλαγές του χρήστη μπορεί να χαθούν."
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Κλείσιμο του αρχείου {0} του {1}; Οι μη αποθηκευμένες αλλαγές του χρήστη μπορεί να χαθούν.",
+  "Leere Einträge entfernen": "Αφαίρεση κενών εγγραφών",
+  "Keine leeren Einträge gefunden ({0} ACLs).": "Δεν βρέθηκαν κενές εγγραφές ({0} ACL).",
+  "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} από {1} αποθηκευμένα ACL είναι κενά (χωρίς ιδιοκτήτη, ομάδα ή δικαιώματα) και θα αφαιρεθούν. Τα ισχύοντα δικαιώματα δεν αλλάζουν. Η παλιά κατάσταση αποθηκεύεται ως .pre-cleanup. Συνέχεια;",
+  "Aufgeräumt": "Εκκαθαρίστηκε"
 }

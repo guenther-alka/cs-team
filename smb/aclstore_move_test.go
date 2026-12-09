@@ -10,7 +10,7 @@ import (
 func TestAclStoreDeleteRename(t *testing.T) {
 	p := filepath.Join(t.TempDir(), ".smb-acl.json")
 	s := NewJSONAclStore(p).(*jsonAclStore)
-	a := Acl{}
+	a := Acl{Owner: "S-1-5-32-544"} // mit Besitzer: ein ganz leerer Eintrag wird nicht mehr gespeichert (0.84.0)
 	for _, k := range []string{`dir\a.txt`, `dir\sub\b.txt`, `dir2`, `dirx.txt`, `ziel.txt`, `f.txt`} {
 		if err := s.Set(k, a); err != nil {
 			t.Fatal(err)

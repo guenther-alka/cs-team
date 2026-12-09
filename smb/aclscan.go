@@ -73,3 +73,15 @@ func SIDOf(domainSID string, id int, group bool) string {
 
 // EveryoneSID: Well-Known-SID "Jeder"
 const EveryoneSID = everyoneSID
+
+// AclCleanup (0.84.0): ueberfluessige Eintraege einer bekannten ACL-Datei zaehlen (dry) oder entfernen. Die
+// wirksamen Rechte aendern sich dadurch nicht; vor dem Entfernen wird der Stand als <datei>.pre-cleanup gesichert.
+func AclCleanup(path string, dry bool) (total, redundant int, err error) {
+	aclRegMu.Lock()
+	st := aclReg[path]
+	aclRegMu.Unlock()
+	if st == nil {
+		return 0, 0, errAclUnknown
+	}
+	return st.cleanup(dry)
+}

@@ -1391,5 +1391,9 @@
  "gelesen": "odczytano",
  "geschrieben": "zapisano",
  "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "Rozłączyć {0} ({1})? Otwarte pliki zostaną zamknięte, niezapisane zmiany mogą zostać utracone.",
- "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Zamknąć plik {0} użytkownika {1}? Niezapisane zmiany użytkownika mogą zostać utracone."
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Zamknąć plik {0} użytkownika {1}? Niezapisane zmiany użytkownika mogą zostać utracone.",
+  "Leere Einträge entfernen": "Usuń puste wpisy",
+  "Keine leeren Einträge gefunden ({0} ACLs).": "Nie znaleziono pustych wpisów ({0} ACL).",
+  "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} z {1} zapisanych ACL jest pustych (brak właściciela, grupy i praw) i zostanie usuniętych. Skuteczne uprawnienia się nie zmieniają. Stary stan zostanie zapisany jako .pre-cleanup. Kontynuować?",
+  "Aufgeräumt": "Wyczyszczono"
 }

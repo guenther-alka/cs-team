@@ -55,6 +55,11 @@ type jsonAclStore struct {
 	dirty  bool        // 0.83.5: Aenderungen im Speicher, Datei noch nicht geschrieben (write-behind)
 	timer  *time.Timer // geplantes Schreiben (aclFlushDelay nach der ersten Aenderung eines Schubs)
 	fold   bool // 0.77.7: Freigabe liegt auf einem Dateisystem ohne Gross-/Kleinschreibung (setFold)
+
+	pre     map[string]int // 0.84.0: je Ordner-Pfad die Zahl der gespeicherten Eintraege darunter (Delete/Rename ohne Durchlauf)
+	seq     uint64         // Nummer der letzten Momentaufnahme (mit mu)
+	ioMu    sync.Mutex     // 0.84.0: Schreiben der Datei, ohne mu; ein Schreiber zugleich
+	written uint64         // Nummer der zuletzt geschriebenen Momentaufnahme (mit ioMu)
 }
 
 // setFold (0.77.7): auf einem Dateisystem ohne Gross-/Kleinschreibung (NTFS, APFS, ZFS
@@ -100,6 +105,7 @@ func (s *jsonAclStore) refoldLocked() {
 		out[f] = s.m[k]
 	}
 	s.m = out
+	s.reindex()
 }
 
 func newJSONAclStore(path string) *jsonAclStore {
@@ -115,7 +121,7 @@ func newJSONAclStore(path string) *jsonAclStore {
 }
 
 func newJSONAclStore0(path string) *jsonAclStore {
-	return &jsonAclStore{path: path, m: map[string]Acl{}}
+	return &jsonAclStore{path: path, m: map[string]Acl{}, pre: map[string]int{}}
 }
 
 // NewJSONAclStore: exportierter Konstruktor fuer main.go (Mode="internal"-Verdrahtung, Server.Acl).
@@ -168,6 +174,7 @@ func (s *jsonAclStore) ensureLoaded() error {
 		}
 	}
 	s.m, s.bad, s.loaded = m, nil, true
+	s.reindex()
 	s.refoldLocked()
 	return nil
 }
@@ -211,20 +218,150 @@ func (s *jsonAclStore) Set(relPath string, acl Acl) error {
 		return fmt.Errorf("acl store: more than %d entries in one ACL", maxAcesPerAcl)
 	}
 	k := s.key(relPath)
-	if _, have := s.m[k]; !have && len(s.m) >= maxAclEntries {
+	old, had := s.m[k]
+	if s.redundantLocked(k, acl) { // 0.84.0: nichts Eigenes: kein Eintrag (ein vorhandener entfaellt)
+		if !had {
+			return nil
+		}
+		delete(s.m, k)
+		s.idxDel(k)
+		if err := s.persistLocked(); err != nil {
+			s.m[k] = old
+			s.idxAdd(k)
+			return err
+		}
+		return nil
+	}
+	if !had && len(s.m) >= maxAclEntries {
 		return fmt.Errorf("acl store: limit of %d stored ACLs reached", maxAclEntries)
 	}
-	old, had := s.m[k]
 	s.m[k] = acl
+	if !had {
+		s.idxAdd(k)
+	}
 	if err := s.persistLocked(); err != nil {
 		if had {
 			s.m[k] = old
 		} else {
 			delete(s.m, k)
+			s.idxDel(k)
 		}
 		return err
 	}
 	return nil
+}
+
+// --- 0.84.0: ueberfluessige Eintraege, Ordner-Index ----------------------------------------------------------
+
+// pinnedLocked: Besitzer und Gruppe, die die Vorfahren von k festlegen (naechster gespeicherter Eintrag mit
+// Besitzer bzw. Gruppe, die Freigabewurzel eingeschlossen). Leer = nicht festgelegt: dann haengt das Ergebnis vom
+// Ersatz der Wurzel ab (inherit.go resolveACL, der anfragende Benutzer).
+func (s *jsonAclStore) pinnedLocked(k string) (owner, group string) {
+	for k != "" {
+		k = parentKey(k)
+		if e, ok := s.m[k]; ok {
+			if owner == "" {
+				owner = e.Owner
+			}
+			if group == "" {
+				group = e.Group
+			}
+		}
+		if owner != "" && group != "" {
+			return
+		}
+	}
+	return
+}
+
+// redundantLocked: ein leerer Eintrag (nichts Eigenes: keine ACEs, nicht protected, weder Besitzer noch Gruppe).
+// resolveACL liefert mit und ohne ihn zu jedem Zeitpunkt dasselbe, auch wenn sich Vorfahren spaeter aendern.
+// Die Freigabewurzel bleibt immer stehen.
+func (s *jsonAclStore) redundantLocked(k string, a Acl) bool {
+	if k == "" || a.Protected || len(a.Aces) != 0 {
+		return false
+	}
+	// Ein Besitzer/Gruppe, der nur "zufaellig" dem der Vorfahren entspricht, ist trotzdem ein eigener Eintrag: aendert
+	// sich der Vorfahre spaeter, muss er bleiben (sonst wuerde sich das Ergebnis nachtraeglich aendern).
+	return a.Owner == "" && a.Group == ""
+}
+
+// idxAdd/idxDel: Zaehler aller Ordner-Pfade ueber k
+func (s *jsonAclStore) idxAdd(k string) {
+	for k != "" {
+		k = parentKey(k)
+		if k == "" {
+			return
+		}
+		s.pre[k]++
+	}
+}
+
+func (s *jsonAclStore) idxDel(k string) {
+	for k != "" {
+		k = parentKey(k)
+		if k == "" {
+			return
+		}
+		if s.pre[k] <= 1 {
+			delete(s.pre, k)
+		} else {
+			s.pre[k]--
+		}
+	}
+}
+
+func (s *jsonAclStore) reindex() {
+	s.pre = make(map[string]int, len(s.m)/8+1)
+	for k := range s.m {
+		s.idxAdd(k)
+	}
+}
+
+// hasUnder: gibt es einen Eintrag fuer k oder darunter?
+func (s *jsonAclStore) hasUnder(k string) bool {
+	if _, ok := s.m[k]; ok {
+		return true
+	}
+	return s.pre[k] > 0
+}
+
+// cleanup: ueberfluessige Eintraege zaehlen (dry) oder entfernen. Vor dem Entfernen wird der bisherige Stand als
+// <datei>.pre-cleanup gesichert. Die wirksamen Rechte aendern sich nicht (Beweis: redundantLocked).
+func (s *jsonAclStore) cleanup(dry bool) (total, redundant int, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err = s.ensureLoaded(); err != nil {
+		return
+	}
+	total = len(s.m)
+	var del []string
+	for k, a := range s.m {
+		if s.redundantLocked(k, a) {
+			del = append(del, k)
+		}
+	}
+	redundant = len(del)
+	if dry || redundant == 0 {
+		return
+	}
+	if s.dirty {
+		if err = s.saveLocked(); err != nil {
+			return
+		}
+		s.dirty = false
+	}
+	if _, serr := os.Stat(s.path); serr == nil {
+		if err = copyFile(s.path, s.path+".pre-cleanup"); err != nil {
+			return
+		}
+	}
+	for _, k := range del {
+		delete(s.m, k) // das Festgelegte der Vorfahren aendert sich dadurch nicht, die Reihenfolge ist gleichgueltig
+	}
+	s.reindex()
+	err = s.persistLocked()
+	return
 }
 
 // under: k ist key selbst oder liegt darunter (Verzeichnis).
@@ -242,13 +379,23 @@ func (s *jsonAclStore) Delete(relPath string) error {
 	if err := s.ensureLoaded(); err != nil {
 		return err
 	}
-	n := len(s.m)
-	for k := range s.m {
-		if under(k, key) {
-			delete(s.m, k)
+	changed := false
+	if _, ok := s.m[key]; ok {
+		delete(s.m, key)
+		s.idxDel(key)
+		changed = true
+	}
+	if s.pre[key] > 0 { // 0.84.0: nur Ordner mit Eintraegen darunter brauchen einen Durchlauf
+		prefix := key + "/"
+		for k := range s.m {
+			if strings.HasPrefix(k, prefix) {
+				delete(s.m, k)
+				s.idxDel(k)
+				changed = true
+			}
 		}
 	}
-	if len(s.m) == n {
+	if !changed {
 		return nil
 	}
 	return s.persistLocked()
@@ -265,6 +412,9 @@ func (s *jsonAclStore) Rename(oldRel, newRel string) error {
 	defer s.mu.Unlock()
 	if err := s.ensureLoaded(); err != nil {
 		return err
+	}
+	if !s.hasUnder(from) && !s.hasUnder(to) {
+		return nil // 0.84.0: nichts zu verschieben, kein Durchlauf
 	}
 	moved := map[string]Acl{}
 	changed := false
@@ -287,15 +437,38 @@ func (s *jsonAclStore) Rename(oldRel, newRel string) error {
 	if !changed {
 		return nil
 	}
+	s.reindex()
 	return s.persistLocked()
 }
 
-// saveLocked: Temp-Datei schreiben, fsync, umbenennen (0.83.4: mit fsync und Rechten 0600/0700 - die Datei nennt
-// SIDs und die Rechtestruktur, sie muss nicht fuer alle lokalen Benutzer lesbar sein).
+// saveLocked: Momentaufnahme machen und sofort schreiben (mit s.mu; nur fuer aclFlushDelay <= 0 und Aufraeumen).
 func (s *jsonAclStore) saveLocked() error {
-	b, err := json.Marshal(s.m)
+	b, seq, err := s.snapshotLocked()
 	if err != nil {
 		return err
+	}
+	return s.writeSnapshot(b, seq)
+}
+
+// snapshotLocked: Momentaufnahme der Map als JSON (mit s.mu) - der einzige Teil des Schreibens, der s.mu braucht.
+func (s *jsonAclStore) snapshotLocked() ([]byte, uint64, error) {
+	b, err := json.Marshal(s.m)
+	if err != nil {
+		return nil, 0, err
+	}
+	s.seq++
+	return b, s.seq, nil
+}
+
+// writeSnapshot: Temp-Datei schreiben, fsync, umbenennen (0.83.4: mit fsync und Rechten 0600/0700 - die Datei nennt
+// SIDs und die Rechtestruktur, sie muss nicht fuer alle lokalen Benutzer lesbar sein). 0.84.0: ohne s.mu (ACL-Abfragen
+// warten nicht auf Platte und fsync); ein Schreiber zugleich, und eine aeltere Momentaufnahme ueberschreibt nie eine
+// neuere.
+func (s *jsonAclStore) writeSnapshot(b []byte, seq uint64) error {
+	s.ioMu.Lock()
+	defer s.ioMu.Unlock()
+	if seq <= s.written {
+		return nil
 	}
 	tmp := s.path + ".tmp"
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
@@ -332,6 +505,31 @@ func (s *jsonAclStore) saveLocked() error {
 		_ = d.Sync()
 		d.Close()
 	}
+	s.written = seq
+	return nil
+}
+
+// saveAsync: ausstehende Aenderungen schreiben, ohne s.mu zu halten (nicht mit s.mu aufrufen). Bei einem Fehler
+// bleibt dirty gesetzt.
+func (s *jsonAclStore) saveAsync() error {
+	s.mu.Lock()
+	if !s.dirty {
+		s.mu.Unlock()
+		return nil
+	}
+	b, seq, err := s.snapshotLocked()
+	if err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	s.dirty = false
+	s.mu.Unlock()
+	if err := s.writeSnapshot(b, seq); err != nil {
+		s.mu.Lock()
+		s.dirty = true
+		s.mu.Unlock()
+		return err
+	}
 	return nil
 }
 
@@ -363,34 +561,31 @@ func (s *jsonAclStore) persistLocked() error {
 
 func (s *jsonAclStore) flushTimer() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.timer = nil
-	if !s.dirty {
-		return
-	}
-	if err := s.saveLocked(); err != nil {
+	s.mu.Unlock()
+	if err := s.saveAsync(); err != nil {
 		log.Printf("smb: ACL-Datei %s nicht geschrieben (neuer Versuch in 2 s): %v", s.path, err)
-		s.timer = time.AfterFunc(2*time.Second, s.flushTimer)
-		return
+		s.mu.Lock()
+		if s.timer == nil {
+			s.timer = time.AfterFunc(2*time.Second, s.flushTimer)
+		}
+		s.mu.Unlock()
 	}
-	s.dirty = false
 }
 
-// Flush schreibt ausstehende Aenderungen sofort.
+// Flush schreibt ausstehende Aenderungen sofort und wartet auf ein gerade laufendes Schreiben.
 func (s *jsonAclStore) Flush() error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.timer != nil {
 		s.timer.Stop()
 		s.timer = nil
 	}
-	if !s.dirty {
-		return nil
-	}
-	if err := s.saveLocked(); err != nil {
+	s.mu.Unlock()
+	if err := s.saveAsync(); err != nil {
 		return err
 	}
-	s.dirty = false
+	s.ioMu.Lock() // ein laufendes Schreiben (Timer) zu Ende abwarten
+	s.ioMu.Unlock()
 	return nil
 }
 

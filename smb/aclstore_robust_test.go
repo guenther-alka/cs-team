@@ -74,10 +74,10 @@ func TestACLStoreLimits(t *testing.T) {
 		s.m["f"+strconv.Itoa(i)] = Acl{}
 	}
 	s.mu.Unlock()
-	if err := s.Set("one-more", Acl{}); err == nil {
+	if err := s.Set("one-more", Acl{Owner: "S-1-5-32-544"}); err == nil {
 		t.Error("the limit of stored ACLs must be enforced")
 	}
-	if err := s.Set("ok", Acl{}); err != nil { // vorhandenen Eintrag aendern bleibt erlaubt
+	if err := s.Set("ok", Acl{Owner: "S-1-5-32-544"}); err != nil { // vorhandenen Eintrag aendern bleibt erlaubt
 		t.Errorf("changing an existing entry: %v", err)
 	}
 }

@@ -1391,5 +1391,9 @@
  "gelesen": "letto",
  "geschrieben": "scritto",
  "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "Disconnettere {0} ({1})? I file aperti vengono chiusi, le modifiche non salvate possono andare perse.",
- "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Chiudere il file {0} di {1}? Le modifiche non salvate dell’utente possono andare perse."
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Chiudere il file {0} di {1}? Le modifiche non salvate dell’utente possono andare perse.",
+  "Leere Einträge entfernen": "Rimuovi voci vuote",
+  "Keine leeren Einträge gefunden ({0} ACLs).": "Nessuna voce vuota trovata ({0} ACL).",
+  "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} di {1} ACL memorizzate sono vuote (nessun proprietario, gruppo o diritto) e verranno rimosse. I permessi effettivi non cambiano. Lo stato precedente viene salvato come .pre-cleanup. Continuare?",
+  "Aufgeräumt": "Ripulito"
 }

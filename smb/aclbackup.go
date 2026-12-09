@@ -255,6 +255,9 @@ func RestoreAclBackup(path, name string) error {
 	}
 	st.mu.Lock()
 	defer st.mu.Unlock()
+	st.ioMu.Lock() // kein laufendes Schreiben darf die zurueckgespielte Datei danach ueberschreiben
+	defer st.ioMu.Unlock()
+	st.written = st.seq
 	if st.timer != nil {
 		st.timer.Stop()
 		st.timer = nil
@@ -277,5 +280,6 @@ func RestoreAclBackup(path, name string) error {
 	}
 	st.loaded, st.bad = false, nil // beim naechsten Zugriff neu laden
 	st.m = map[string]Acl{}
+	st.pre = map[string]int{}
 	return nil
 }

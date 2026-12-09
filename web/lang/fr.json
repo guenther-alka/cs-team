@@ -1391,5 +1391,9 @@
  "gelesen": "lu",
  "geschrieben": "écrit",
  "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "Déconnecter {0} ({1}) ? Les fichiers ouverts sont fermés, les modifications non enregistrées peuvent être perdues.",
- "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Fermer le fichier {0} de {1} ? Les modifications non enregistrées de l’utilisateur peuvent être perdues."
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Fermer le fichier {0} de {1} ? Les modifications non enregistrées de l’utilisateur peuvent être perdues.",
+  "Leere Einträge entfernen": "Supprimer les entrées vides",
+  "Keine leeren Einträge gefunden ({0} ACLs).": "Aucune entrée vide trouvée ({0} ACL).",
+  "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} des {1} ACL enregistrées sont vides (ni propriétaire, ni groupe, ni droits) et seront supprimées. Les droits effectifs ne changent pas. L'ancien état est sauvegardé en .pre-cleanup. Continuer ?",
+  "Aufgeräumt": "Nettoyé"
 }

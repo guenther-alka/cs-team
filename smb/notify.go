@@ -20,6 +20,7 @@ package smb
 import (
 	"encoding/binary"
 	"log"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -374,11 +375,20 @@ func (c *conn) closeAll() {
 			c.s.parkDurable(of)
 			continue
 		}
-		if of.f != nil {
-			of.f.Close()
+		// Verbindung abgerissen (Client-Absturz, Netzausfall, Trennen): wie Close ohne Antwort. Auch "Beim Schliessen
+		// loeschen" (Office-/Explorer-Temp-Dateien) wird ausgefuehrt, wie bei einem Windows-Server (0.84.0)
+		written, del, aread := of.written.Load(), of.deleteOnClose && of.path != "" && of.relPath != "", of.audRead.Load()
+		c.s.dropOpen(of)
+		if aread {
+			c.auditOf("read", of, "", "", "ok")
 		}
-		c.s.locks.releaseOwner(of)
-		c.s.shares.release(of)
-		c.s.leaseRelease(of)
+		if written {
+			c.auditOf("write", of, "", "", "ok")
+		}
+		if del {
+			if _, err := os.Lstat(of.path); err != nil {
+				c.auditOf("delete", of, "", "", "ok")
+			}
+		}
 	}
 }

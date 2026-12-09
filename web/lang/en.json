@@ -1389,5 +1389,9 @@
  "gelesen": "read",
  "geschrieben": "written",
  "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "Disconnect {0} ({1})? Open files are closed, unsaved changes may be lost.",
- "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Close file {0} of {1}? Unsaved changes of the user may be lost."
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Close file {0} of {1}? Unsaved changes of the user may be lost.",
+  "Leere Einträge entfernen": "Remove empty entries",
+  "Keine leeren Einträge gefunden ({0} ACLs).": "No empty entries found ({0} ACLs).",
+  "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} of {1} stored ACLs are empty (no owner, no group, no rights) and will be removed. The effective permissions do not change. The old state is saved as .pre-cleanup. Continue?",
+  "Aufgeräumt": "Cleaned up"
 }
