@@ -22,7 +22,7 @@
  "Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).": "La connexion à cs-team est actuellement limitée au menu utilisateur (mot de passe, double authentification, données personnelles).",
  "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):": "Saisissez votre mot de passe pour confirmer (avec 2FA : ajoutez le code à la suite) :",
  "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)": "Mot de passe pour confirmer (avec 2FA : ajoutez le code à la suite)",
- "ZFS-Snaps": "Instantanés ZFS",
+ "ZFS-Snaps (sichtbar)": "Instantanés ZFS (visibles)",
  "wieder aktivieren (letzter Zustand)": "réactiver (dernier état)",
  "nur globaladmins": "globaladmins uniquement",
  "ZFS-Eigenschaft {0} von {1} auf {2} setzen?": "Définir la propriété ZFS {0} de {1} sur {2} ?",

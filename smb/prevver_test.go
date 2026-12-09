@@ -66,6 +66,22 @@ func TestGMTToken(t *testing.T) {
 	}
 }
 
+func TestTwrpTime(t *testing.T) {
+	tm := time.Date(2026, 12, 9, 7, 5, 3, 0, time.UTC)
+	ft := uint64(tm.Unix()+11644473600) * 10_000_000
+	d := make([]byte, 8)
+	binary.LittleEndian.PutUint64(d, ft+5) // Bruchteil einer Sekunde faellt weg
+	if got, ok := twrpTime(d); !ok || !got.Equal(tm) {
+		t.Fatal(got, ok)
+	}
+	if _, ok := twrpTime(d[:4]); ok {
+		t.Fatal("zu kurz")
+	}
+	if _, ok := twrpTime(make([]byte, 8)); ok {
+		t.Fatal("0 ist kein Token")
+	}
+}
+
 func TestSnapFilePath(t *testing.T) {
 	ds, root, t1, t2 := pvSetup(t)
 	if b, sub, ok := snapBase(root); !ok || b != ds || sub != "share" {
@@ -152,11 +168,12 @@ func TestEnumSnapshotsIoctl(t *testing.T) {
 	if st, _ = run(8); st != statusBufferTooSmall {
 		t.Fatalf("Puffer < 12: %x", st)
 	}
-	// der Schalter Snapshots (.zfs) ist ohne Einfluss (ZFS-abgeleitete Freigaben haben ihn nicht)
+	// Schalter Snapshots (.zfs) aus: leere Liste
 	c.files[id].sh = &Share{Name: "s", Root: root}
-	if st, out = run(4096); st != 0 || binary.LittleEndian.Uint32(out[0:4]) != 2 {
-		t.Fatalf("ohne Schalter: Status %x, %d Byte", st, len(out))
+	if st, out = run(4096); st != 0 || binary.LittleEndian.Uint32(out[0:4]) != 0 || len(out) != 12 {
+		t.Fatalf("Schalter aus: Status %x, %d Byte", st, len(out))
 	}
+	c.files[id].sh = &Share{Name: "s", Root: t.TempDir(), Snaps: true}
 	// Dataset ohne Snapshots: erfolgreich, aber leer
 	c.files[id].sh = &Share{Name: "s", Root: t.TempDir()}
 	if st, out = run(4096); st != 0 || binary.LittleEndian.Uint32(out[0:4]) != 0 || len(out) != 12 {

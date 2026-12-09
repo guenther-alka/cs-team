@@ -22,7 +22,7 @@
  "Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).": "cs-team'e oturum açma şu anda kullanıcı menüsüyle sınırlıdır (parola, iki aşamalı doğrulama, kendi verileri).",
  "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):": "Onaylamak için parolanızı girin (2FA ile: kodu hemen arkasına ekleyin):",
  "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)": "Onay için parola (2FA ile: kodu hemen arkasına ekleyin)",
- "ZFS-Snaps": "ZFS anlık görüntüleri",
+ "ZFS-Snaps (sichtbar)": "ZFS anlık görüntüleri (görünür)",
  "wieder aktivieren (letzter Zustand)": "yeniden etkinleştir (son durum)",
  "nur globaladmins": "yalnızca globaladmins",
  "ZFS-Eigenschaft {0} von {1} auf {2} setzen?": "{1} için ZFS özelliği {0} değeri {2} olarak ayarlansın mı?",

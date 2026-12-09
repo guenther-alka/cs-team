@@ -4,7 +4,8 @@ package smb
 // FSCTL_SRV_ENUMERATE_SNAPSHOTS ab (MS-SMB2 2.2.32.2, MS-FSCC 2.3.x) und oeffnet eine alte Version, indem er dem Pfad
 // eine Zeitmarke "@GMT-JJJJ.MM.TT-HH.MM.SS" (UTC) voranstellt. Beides wird auf die ZFS-Snapshots abgebildet:
 //   <Dataset>/.zfs/snapshot/<Name>/<Pfad der Freigabe im Dataset>/<Rest>
-// Nur lesend und nur bei Freigaben mit eingeschalteten Snapshots (Share.Snaps, wie der Ordner .zfs). Die Zeitmarke eines
+// Nur lesend und nur bei Freigaben mit eingeschalteten Snapshots (Share.Snaps, wie der Ordner .zfs; bei aus ZFS
+// uebernommenen Freigaben Vorgabe an). Die Zeitmarke eines
 // Snapshots ist die Aenderungszeit seines Ordners unter .zfs/snapshot (bei ZFS = Erstellzeit). Rechte: es gelten die
 // aktuellen ACLs der Freigabe fuer den Pfad (die ACL-Datei wird nicht versioniert).
 
@@ -103,6 +104,18 @@ func splitGMT(rel string) (time.Time, string, bool) {
 	return time.Time{}, rel, false
 }
 
+// twrpTime: SMB2_CREATE_TIMEWARP_TOKEN (MS-SMB2 2.2.13.2.7): 8 Byte FILETIME (100 ns seit 1601, UTC) -> Zeit.
+func twrpTime(d []byte) (time.Time, bool) {
+	if len(d) < 8 {
+		return time.Time{}, false
+	}
+	ft := binary.LittleEndian.Uint64(d[:8])
+	if ft == 0 {
+		return time.Time{}, false
+	}
+	return time.Unix(int64(ft/10_000_000)-11644473600, 0).UTC(), true
+}
+
 // snapFilePath: echter Pfad der Datei rest (ohne Zeitmarke) im Snapshot mit der Zeit tm. ok=false: kein solcher Snapshot
 // oder ungueltiger Pfad.
 func snapFilePath(root string, tm time.Time, rest string) (string, bool) {
@@ -135,7 +148,7 @@ func (c *conn) handleEnumSnapshots(fid [16]byte, maxOut int, h parsedHeader) []b
 		return fail(cmdIoctl, statusBufferTooSmall, h)
 	}
 	var list []snapInfo
-	if of.sh != nil { // unabhaengig vom Schalter Snapshots (.zfs): wie der Kernel-SMB zeigt cs-team die Vorgaengerversionen immer
+	if of.sh != nil && of.sh.Snaps { // Schalter Snapshots (.zfs) der Freigabe, sonst leere Liste
 		if base, _, ok := snapBase(of.sh.Root); ok {
 			list = listSnaps(base)
 		}

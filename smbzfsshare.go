@@ -69,7 +69,10 @@ func zfsDerive(c smbSettings, zl []zfsFS) ([]zfsDerived, []zfsSkip) {
 		if !ok {
 			continue
 		}
-		in := smbShare{Name: sp.Name, Path: z.Mount, Mode: sp.Mode}
+		in := smbShare{Name: sp.Name, Path: z.Mount, Mode: sp.Mode, Snaps: true}
+		if v, ok := c.ZFSSnaps[strings.ToLower(sp.Name)]; ok {
+			in.Snaps = v
+		}
 		dup := false
 		for _, x := range c.Shares { // von Hand angelegt (aeltere Version): bleibt wie es ist
 			dup = dup || x.Path == z.Mount || strings.EqualFold(x.Name, in.Name)

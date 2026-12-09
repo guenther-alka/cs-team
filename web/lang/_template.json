@@ -22,7 +22,7 @@
  "Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).": "Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).",
  "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):": "Zur Bestätigung dein Passwort eingeben (mit 2FA: Code direkt anhängen):",
  "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)": "Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)",
- "ZFS-Snaps": "ZFS-Snaps",
+ "ZFS-Snaps (sichtbar)": "ZFS-Snaps (sichtbar)",
  "wieder aktivieren (letzter Zustand)": "wieder aktivieren (letzter Zustand)",
  "nur globaladmins": "nur globaladmins",
  "ZFS-Eigenschaft {0} von {1} auf {2} setzen?": "ZFS-Eigenschaft {0} von {1} auf {2} setzen?",

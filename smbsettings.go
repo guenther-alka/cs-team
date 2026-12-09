@@ -51,7 +51,9 @@ type smbSettings struct {
 	Bonjour     bool                    `json:"bonjour,omitempty"`     // nur zum Lesen alter Dateien (0.80.0/0.80.1) -> MacOS
 	MacModel    string                  `json:"macModel,omitempty"`    // Finder-Symbol: "" = Xserve, Macmini, MacPro, iMac, none
 	Shares      []smbShare              `json:"shares,omitempty"`      // weitere Freigaben (0.79.0), die cs-team-Freigabe steht nicht darin
-	Snaps       bool                    `json:"snaps,omitempty"`       // .zfs in der cs-team-Freigabe anzeigen
+	Snaps       bool                    `json:"snaps,omitempty"`       // alt (bis 0.83): ersetzt durch SnapsOff, Vorgabe jetzt an
+	SnapsOff    bool                    `json:"snapsOff,omitempty"`    // .zfs und Vorgaengerversionen der cs-team-Freigabe aus (0.84.0, Vorgabe: an)
+	ZFSSnaps    map[string]bool         `json:"zfsSnaps,omitempty"`    // Schalter Snapshots (.zfs) je aus ZFS uebernommener Freigabe (Name klein), Vorgabe: an (0.84.0)
 	ZFSOff      bool                    `json:"zfsOff,omitempty"`      // Freigaben nicht aus ZFS sharesmb uebernehmen (0.83.0, Vorgabe: uebernehmen)
 	PrimaryMode string                  `json:"primaryMode,omitempty"` // Modus der cs-team-Freigabe (0.82.1): "" = files, read, root, off (nie guest)
 	Host        map[string]smbHostSaved `json:"host,omitempty"`
@@ -64,7 +66,8 @@ type smbShare struct {
 	Name  string `json:"name"`
 	Path  string `json:"path"`
 	Mode  string `json:"mode"`
-	Snaps bool   `json:"snaps,omitempty"` // virtueller Ordner .zfs (ZFS-Snapshots)
+	Snaps bool   `json:"snaps,omitempty"` // Anfrage der Oberflaeche: Schalter an/aus; gespeichert wird SnapsOff; bei abgeleiteten Freigaben der wirksame Wert
+	SnapsOff bool `json:"snapsOff,omitempty"` // .zfs und Vorgaengerversionen aus (0.84.0, Vorgabe: an)
 	TM    bool   `json:"tm,omitempty"`    // Time-Machine-Ziel (0.80.2)
 }
 
@@ -369,6 +372,9 @@ func (k *smbCtl) pushShares() {
 	}
 	var l []*smb.Share
 	all := append([]smbShare{}, k.cfg.Shares...)
+	for i := range all {
+		all[i].Snaps = !all[i].SnapsOff
+	}
 	for _, d := range k.zfsSh {
 		all = append(all, d.Share)
 	}
@@ -384,7 +390,7 @@ func (k *smbCtl) pushShares() {
 		l = append(l, sh)
 	}
 	k.srv.SetShares(l)
-	k.srv.SetPrimarySnaps(k.cfg.Snaps)
+	k.srv.SetPrimarySnaps(!k.cfg.SnapsOff)
 	k.srv.SetPrimaryMode(k.cfg.PrimaryMode)
 	k.srv.SetMac(k.cfg.MacOS, macModelOf(k.cfg), k.cfg.MacOS && k.cfg.TimeMachine)
 }
@@ -404,6 +410,18 @@ func (k *smbCtl) shareAction(ctx context.Context, action string, in smbShare) er
 	c := k.cfg
 	if d := k.zfsByName(in.Name); d != nil && (action == "mode" || action == "delete") { // ZFS ist die Quelle: Property setzen
 		return k.zfsShareAction(ctx, d, action, in.Mode)
+	}
+	if d := k.zfsByName(in.Name); d != nil && action == "snaps" { // abgeleitete Freigabe: Schalter je Name speichern
+		m := map[string]bool{}
+		for n, v := range c.ZFSSnaps {
+			m[n] = v
+		}
+		m[strings.ToLower(d.Share.Name)] = in.Snaps
+		c.ZFSSnaps = m
+		k.cfg = c
+		k.syncZFS()
+		k.checkedAt = time.Time{}
+		return saveSMBSettings(ctx, k.st, c)
 	}
 	switch action {
 	case "add":
@@ -443,14 +461,14 @@ func (k *smbCtl) shareAction(ctx context.Context, action string, in smbShare) er
 		c.Shares = l
 	case "snaps": // .zfs anzeigen ja/nein (auch fuer die cs-team-Freigabe)
 		if pn, _ := primaryShare(); strings.EqualFold(in.Name, pn) {
-			c.Snaps = in.Snaps
+			c.Snaps, c.SnapsOff = false, !in.Snaps
 			break
 		}
 		l := append([]smbShare{}, c.Shares...)
 		found := false
 		for i := range l {
 			if strings.EqualFold(l[i].Name, in.Name) {
-				l[i].Snaps, found = in.Snaps, true
+				l[i].Snaps, l[i].SnapsOff, found = false, !in.Snaps, true
 			}
 		}
 		if !found {
@@ -671,15 +689,15 @@ func (k *smbCtl) status() map[string]any {
 		}
 		return m
 	}
-	sl := []map[string]any{{"name": pn, "path": pr, "mode": pm, "fixed": true, "zfs": zfsInfo(zfsOf(zl, pr)), "snaps": c.Snaps, "snapsOK": zfsRoot(zl, pr), "warn": k.checks[pn]}}
+	sl := []map[string]any{{"name": pn, "path": pr, "mode": pm, "fixed": true, "zfs": zfsInfo(zfsOf(zl, pr)), "snaps": !c.SnapsOff, "snapsOK": zfsRoot(zl, pr), "warn": k.checks[pn]}}
 	used := map[string]bool{strings.ToLower(pn): true, pr: true}
 	for _, x := range c.Shares {
-		sl = append(sl, map[string]any{"name": x.Name, "path": x.Path, "mode": x.Mode, "zfs": zfsInfo(zfsOf(zl, x.Path)), "snaps": x.Snaps, "tm": x.TM, "snapsOK": zfsRoot(zl, x.Path), "warn": k.checks[x.Name]})
+		sl = append(sl, map[string]any{"name": x.Name, "path": x.Path, "mode": x.Mode, "zfs": zfsInfo(zfsOf(zl, x.Path)), "snaps": !x.SnapsOff, "tm": x.TM, "snapsOK": zfsRoot(zl, x.Path), "warn": k.checks[x.Name]})
 		used[strings.ToLower(x.Name)], used[x.Path] = true, true
 	}
 	// aus ZFS sharesmb abgeleitete Freigaben (0.83.0): Modus aendern/loeschen setzt die Property
 	for _, d := range k.zfsSh {
-		sl = append(sl, map[string]any{"name": d.Share.Name, "path": d.Share.Path, "mode": d.Share.Mode, "zfsShare": true, "zfs": zfsInfo(zfsOf(zl, d.Share.Path)), "warn": k.checks[d.Share.Name]})
+		sl = append(sl, map[string]any{"name": d.Share.Name, "path": d.Share.Path, "mode": d.Share.Mode, "zfsShare": true, "snaps": d.Share.Snaps, "snapsOK": zfsRoot(zl, d.Share.Path), "zfs": zfsInfo(zfsOf(zl, d.Share.Path)), "warn": k.checks[d.Share.Name]})
 		used[strings.ToLower(d.Share.Name)], used[d.Share.Path] = true, true
 	}
 	// ZFS-Datasets mit sharesmb, aus denen keine Freigabe wurde (Name/Pfad belegt, Ordner fehlt, Ueberlappung, Server aus): nur Anzeige

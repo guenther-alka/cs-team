@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 type session struct {
@@ -507,11 +508,28 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 		}
 	}
 	snapP := "" // Vorgaengerversion: Pfad mit @GMT-Zeitmarke (prevver.go), nur lesend
-	if tm, rest, has := splitGMT(req.name); has {
+	tm, rest, has := splitGMT(req.name)
+	if !has { // SMB3-Clients (Windows 8 und neuer) schicken die Zeit als Create-Kontext TWrp (prevver.go)
+		if d, ok := createCtx(msg, "TWrp"); ok {
+			if t2, ok := twrpTime(d); ok {
+				tm, rest, has = t2, req.name, true
+			}
+		}
+	}
+	if has {
+		if t.sh == nil || !t.sh.Snaps { // Schalter Snapshots (.zfs) der Freigabe aus: keine Vorgaengerversionen
+			return fail(cmdCreate, statusObjectNameNotFound, h)
+		}
 		if req.disposition != 1 || req.delOnClose || req.access&snapDenyMask != 0 {
+			if trace {
+				log.Printf("smb trace: previous version %q denied: disposition %d delOnClose %v access 0x%08x", rest, req.disposition, req.delOnClose, req.access)
+			}
 			return fail(cmdCreate, statusAccessDenied, h)
 		}
 		sp, ok := snapFilePath(t.root, tm, rest)
+		if trace {
+			log.Printf("smb trace: previous version %q at %s -> %q ok=%v", rest, tm.UTC().Format(time.RFC3339), sp, ok)
+		}
 		if !ok {
 			return fail(cmdCreate, statusObjectNameNotFound, h)
 		}
@@ -598,8 +616,8 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 			return fail(cmdCreate, statusSharingViolation, h)
 		}
 		flag := os.O_RDWR
-		if t.sh != nil && t.sh.Mode == ShareRead {
-			flag = os.O_RDONLY // auch auf schreibgeschuetzten Dateisystemen (Snapshots)
+		if snapP != "" || (t.sh != nil && t.sh.Mode == ShareRead) {
+			flag = os.O_RDONLY // auch auf schreibgeschuetzten Dateisystemen (Snapshots, Vorgaengerversionen)
 		} else if !exists || req.disposition == 4 || req.disposition == 5 || req.disposition == 0 {
 			flag |= os.O_CREATE | os.O_TRUNC
 		}
