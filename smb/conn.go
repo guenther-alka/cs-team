@@ -540,7 +540,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	}
 	p, ok := resolvePath(t.root, req.name)
 	if !ok {
-		return fail(cmdCreate, statusAccessDenied, h)
+		return fail(cmdCreate, nameFailStatus(req.name), h)
 	}
 	if isHiddenRoot(req.name) {
 		return fail(cmdCreate, statusObjectNameNotFound, h)

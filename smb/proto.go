@@ -45,6 +45,8 @@ const (
 	statusAccessDenied        uint32 = 0xC0000022
 	statusObjectNameNotFound  uint32 = 0xC0000034
 	statusObjectNameCollision uint32 = 0xC0000035
+	statusObjectNameInvalid   uint32 = 0xC0000033
+	statusNameTooLong         uint32 = 0xC0000106
 	statusObjectPathNotFound  uint32 = 0xC000003A
 	statusLogonFailure        uint32 = 0xC000006D
 	statusInvalidHandle       uint32 = 0xC0000008

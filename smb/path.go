@@ -48,6 +48,25 @@ func validateComponent(name string) bool {
 	return !winReserved[strings.ToLower(base)]
 }
 
+// nameFailStatus: Status fuer einen Pfad, den resolvePath abgelehnt hat. Wie ein Windows-Server meldet cs-team
+// zu lange Namen mit STATUS_NAME_TOO_LONG und ungueltige Namen (reservierte Geraetenamen, Punkt oder Leerzeichen
+// am Ende, Steuerzeichen) mit STATUS_OBJECT_NAME_INVALID. Alles andere (".." und Aehnliches, Symlink aus der
+// Freigabe heraus) bleibt STATUS_ACCESS_DENIED, damit ein Angreifer nichts ueber die Verzeichnisstruktur lernt.
+func nameFailStatus(smbPath string) uint32 {
+	for _, seg := range strings.Split(smbPath, `\`) {
+		if seg == "" || seg == "." || seg == ".." {
+			continue
+		}
+		if len(seg) > 255 {
+			return statusNameTooLong
+		}
+		if !validateComponent(seg) && !strings.EqualFold(seg, streamDirName) {
+			return statusObjectNameInvalid
+		}
+	}
+	return statusAccessDenied
+}
+
 // resolvePath: smbPath wie im Create/QueryDirectory-Request (Backslash-getrennt, leer = die
 // Freigabe selbst). Liefert den echten Pfad unterhalb von root, oder ok=false bei einem
 // ungueltigen/unerlaubten Pfad (der Aufrufer antwortet dann mit STATUS_OBJECT_NAME_NOT_FOUND bzw.

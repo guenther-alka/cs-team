@@ -150,7 +150,7 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 		}
 		dst, ok := resolvePath(t.root, newRel)
 		if !ok {
-			return statusAccessDenied
+			return nameFailStatus(newRel)
 		}
 		if dst == of.path {
 			return statusSuccess
