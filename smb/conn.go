@@ -773,7 +773,11 @@ func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
 	}
 	c.own().mu.Lock()
 	of, ok := c.own().files[id]
-	delete(c.own().files, id)
+	if ok && !c.sessionMayUse(of, h.sessionID) {
+		ok = false
+	} else {
+		delete(c.own().files, id)
+	}
 	c.own().mu.Unlock()
 	if !ok {
 		return fail(cmdClose, statusInvalidHandle, h)
@@ -831,6 +835,28 @@ func (c *conn) openOf(id [16]byte) (*openFile, bool) {
 	return of, ok
 }
 
+// sessionMayUse: ein Handle gehoert der Sitzung, die es geoeffnet hat (MS-SMB2 3.3.5.9: FileId ist an SessionId gebunden).
+// Verglichen wird der Benutzer (nicht der Zeiger), damit eine erneute Anmeldung derselben Sitzung nichts bricht;
+// Handles ohne Sitzung (Pipes) bleiben frei. Mit gehaltenem own().mu aufrufen.
+func (c *conn) sessionMayUse(of *openFile, sid uint64) bool {
+	if of.sess == nil || sid == 0 {
+		return true
+	}
+	ss := c.own().sessions[sid]
+	return ss == nil || strings.EqualFold(ss.user, of.sess.user)
+}
+
+// openOfS: wie openOf, aber nur fuer die Sitzung sid zugaenglich (SEC-01 der Pruefung 0.84).
+func (c *conn) openOfS(id [16]byte, sid uint64) (*openFile, bool) {
+	c.own().mu.Lock()
+	defer c.own().mu.Unlock()
+	of, ok := c.own().files[id]
+	if ok && !c.sessionMayUse(of, sid) {
+		return nil, false
+	}
+	return of, ok
+}
+
 // --- Read ---
 
 func (c *conn) handleRead(msg []byte, h parsedHeader) []byte {
@@ -841,7 +867,7 @@ func (c *conn) handleRead(msg []byte, h parsedHeader) []byte {
 	if !ok {
 		return fail(cmdRead, statusInvalidHandle, h)
 	}
-	of, ok := c.openOf(req.fileID)
+	of, ok := c.openOfS(req.fileID, h.sessionID)
 	if !ok {
 		return fail(cmdRead, statusInvalidHandle, h)
 	}
@@ -902,7 +928,7 @@ func (c *conn) handleWrite(msg []byte, h parsedHeader) []byte {
 	if !ok {
 		return fail(cmdWrite, statusInvalidHandle, h)
 	}
-	of, ok := c.openOf(req.fileID)
+	of, ok := c.openOfS(req.fileID, h.sessionID)
 	if !ok {
 		return fail(cmdWrite, statusInvalidHandle, h)
 	}
@@ -946,7 +972,7 @@ func (c *conn) handleQueryDirectory(msg []byte, h parsedHeader) []byte {
 	if !ok {
 		return fail(cmdQueryDirectory, statusInvalidHandle, h)
 	}
-	of, ok := c.openOf(req.fileID)
+	of, ok := c.openOfS(req.fileID, h.sessionID)
 	if !ok || !of.isDir {
 		return fail(cmdQueryDirectory, statusInvalidHandle, h)
 	}
@@ -1026,7 +1052,7 @@ func (c *conn) handleQueryInfo(msg []byte, h parsedHeader) []byte {
 	if !ok {
 		return fail(cmdQueryInfo, statusInvalidHandle, h)
 	}
-	of, ok := c.openOf(req.fileID)
+	of, ok := c.openOfS(req.fileID, h.sessionID)
 	if !ok {
 		return fail(cmdQueryInfo, statusInvalidHandle, h)
 	}
@@ -1115,7 +1141,7 @@ func (c *conn) handleSetInfo(msg []byte, h parsedHeader) []byte {
 	if !ok {
 		return fail(cmdSetInfo, statusInvalidHandle, h)
 	}
-	of, ok := c.openOf(req.fileID)
+	of, ok := c.openOfS(req.fileID, h.sessionID)
 	if !ok {
 		return fail(cmdSetInfo, statusInvalidHandle, h)
 	}

@@ -33,7 +33,7 @@ func (c *conn) resumeKey(fid [16]byte) []byte {
 }
 
 // sourceOf: offenes Handle zu einem Fortsetzungsschluessel dieser Verbindung
-func (c *conn) sourceOf(key []byte) (*openFile, bool) {
+func (c *conn) sourceOf(key []byte, sid uint64) (*openFile, bool) {
 	if len(key) != ccResumeKeyLen {
 		return nil, false
 	}
@@ -43,13 +43,13 @@ func (c *conn) sourceOf(key []byte) (*openFile, bool) {
 	}
 	var fid [16]byte
 	copy(fid[:], key[:16])
-	return c.openOf(fid)
+	return c.openOfS(fid, sid)
 }
 
 // handleResumeKey: FSCTL_SRV_REQUEST_RESUME_KEY auf einer geoeffneten Datei -> SRV_REQUEST_RESUME_KEY_RESPONSE
 // (ResumeKey 24 Byte, ContextLength 0).
 func (c *conn) handleResumeKey(fid [16]byte, maxOut int, h parsedHeader) []byte {
-	of, ok := c.openOf(fid)
+	of, ok := c.openOfS(fid, h.sessionID)
 	if !ok || of.isPipe || of.isDir || of.f == nil {
 		return fail(cmdIoctl, statusInvalidHandle, h)
 	}
@@ -83,7 +83,7 @@ func (c *conn) handleCopyChunk(ctl uint32, msg []byte, h parsedHeader) []byte {
 	if _, ok := c.authed(h.sessionID); !ok {
 		return fail(cmdIoctl, statusAccessDenied, h)
 	}
-	dst, ok := c.openOf(fid)
+	dst, ok := c.openOfS(fid, h.sessionID)
 	if !ok || dst.isPipe || dst.isDir || dst.f == nil {
 		return fail(cmdIoctl, statusInvalidHandle, h)
 	}
@@ -115,7 +115,7 @@ func (c *conn) handleCopyChunk(ctl uint32, msg []byte, h parsedHeader) []byte {
 	if maxOut < 12 {
 		return fail(cmdIoctl, statusBufferTooSmall, h)
 	}
-	src, ok := c.sourceOf(in[:ccResumeKeyLen])
+	src, ok := c.sourceOf(in[:ccResumeKeyLen], h.sessionID)
 	if !ok {
 		return fail(cmdIoctl, statusObjectNameNotFound, h)
 	}

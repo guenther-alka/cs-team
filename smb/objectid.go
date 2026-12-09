@@ -47,7 +47,7 @@ func (c *conn) handleObjectIDIoctl(ctl uint32, fid [16]byte, maxOut int, h parse
 	if ctl != fsctlGetObjectID && ctl != fsctlDeleteObjectID && ctl != fsctlCreateOrGetObjectID {
 		return nil
 	}
-	of, ok := c.openOf(fid)
+	of, ok := c.openOfS(fid, h.sessionID)
 	if !ok || of.isPipe {
 		return fail(cmdIoctl, statusInvalidHandle, h)
 	}

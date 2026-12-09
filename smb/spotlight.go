@@ -106,7 +106,7 @@ func slUnpack(b []byte) ([]any, bool) {
 	if !ok || tt.typ != slTypeTOC || tt.count != 0 {
 		return nil, false
 	}
-	_, items, ok := slUnpackLoop(body, 0, 1, toc+8) // ToC-Eintraege beginnen hinter dem ToC-Tag
+	_, items, ok := slUnpackLoop(body, 0, 1, toc+8, 0) // ToC-Eintraege beginnen hinter dem ToC-Tag
 	return items, ok
 }
 
@@ -117,7 +117,13 @@ func slU64(b []byte, off int) (uint64, bool) {
 	return binary.LittleEndian.Uint64(b[off:]), true
 }
 
-func slUnpackLoop(b []byte, off, count, toc int) (int, []any, bool) {
+// slMaxDepth: Verschachtelungstiefe der Plist-Objekte (SMB-DOS-03).
+const slMaxDepth = 32
+
+func slUnpackLoop(b []byte, off, count, toc, depth int) (int, []any, bool) {
+	if depth > slMaxDepth {
+		return 0, nil, false
+	}
 	var out []any
 	for count > 0 {
 		if off >= toc {
@@ -136,7 +142,7 @@ func slUnpackLoop(b []byte, off, count, toc int) (int, []any, bool) {
 			if !ok {
 				return 0, nil, false
 			}
-			n, v, ok := slUnpackCpx(b, off+8, ct.typ, ct.count, toc)
+			n, v, ok := slUnpackCpx(b, off+8, ct.typ, ct.count, toc, depth)
 			if !ok {
 				return 0, nil, false
 			}
@@ -199,10 +205,10 @@ func slUnpackLoop(b []byte, off, count, toc int) (int, []any, bool) {
 }
 
 // slUnpackCpx: off steht hinter dem COMPLEX-Tag; Rueckgabe ist die Stelle hinter dem Wert.
-func slUnpackCpx(b []byte, off, typ, count, toc int) (int, any, bool) {
+func slUnpackCpx(b []byte, off, typ, count, toc, depth int) (int, any, bool) {
 	switch typ {
 	case slCpxArray, slCpxDict:
-		n, items, ok := slUnpackLoop(b, off, count, toc)
+		n, items, ok := slUnpackLoop(b, off, count, toc, depth+1)
 		if !ok {
 			return 0, nil, false
 		}

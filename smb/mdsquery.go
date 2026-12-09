@@ -29,9 +29,12 @@ type mdsItem struct {
 }
 
 type mdsParser struct {
-	s   string
-	pos int
+	s     string
+	pos   int
+	depth int // Rekursionstiefe (unary: "!" und "("), begrenzt auf mdsMaxDepth (SMB-DOS-03)
 }
+
+const mdsMaxDepth = 64
 
 func parseMdsQuery(s string) (*mdsNode, error) {
 	p := &mdsParser{s: norm.NFC.String(s)}
@@ -90,6 +93,11 @@ func (p *mdsParser) and() (*mdsNode, error) {
 }
 
 func (p *mdsParser) unary() (*mdsNode, error) {
+	p.depth++
+	defer func() { p.depth-- }()
+	if p.depth > mdsMaxDepth {
+		return nil, errors.New("query nested too deep")
+	}
 	p.ws()
 	if p.pos >= len(p.s) {
 		return nil, errors.New("query ends early")

@@ -137,7 +137,7 @@ func snapFilePath(root string, tm time.Time, rest string) (string, bool) {
 // SnapShotArraySize (je 4 Byte), dann die Zeitmarken als UTF-16, jede mit 0 abgeschlossen, am Ende eine zusaetzliche 0.
 // Passt das Feld nicht in MaxOutputResponse, kommt nur der Kopf mit der noetigen Groesse und STATUS_BUFFER_OVERFLOW.
 func (c *conn) handleEnumSnapshots(fid [16]byte, maxOut int, h parsedHeader) []byte {
-	of, ok := c.openOf(fid)
+	of, ok := c.openOfS(fid, h.sessionID)
 	if !ok || of.isPipe {
 		return fail(cmdIoctl, statusInvalidHandle, h)
 	}

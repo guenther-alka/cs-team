@@ -254,7 +254,7 @@ func (c *conn) handleChangeNotify(msg []byte, h parsedHeader) []byte {
 	b := msg[64:]
 	var id [16]byte
 	copy(id[:], b[8:24])
-	of, ok := c.openOf(id)
+	of, ok := c.openOfS(id, h.sessionID)
 	if !ok {
 		return fail(cmdChangeNotify, statusInvalidHandle, h)
 	}

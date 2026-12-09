@@ -52,7 +52,7 @@ func (c *conn) handleIoctl(msg []byte, h parsedHeader) []byte {
 	}
 	var fid [16]byte
 	copy(fid[:], b[8:24])
-	of, ok := c.openOf(fid)
+	of, ok := c.openOfS(fid, h.sessionID)
 	if !ok || !of.isPipe {
 		return fail(cmdIoctl, statusInvalidHandle, h)
 	}

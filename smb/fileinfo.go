@@ -247,32 +247,30 @@ func wildMatch(pat, name string) bool {
 	}
 	p := []rune(strings.ToLower(strings.NewReplacer("<", "*", ">", "?", "\"", ".").Replace(pat)))
 	n := []rune(strings.ToLower(name))
-	var m func(i, j int) bool
-	m = func(i, j int) bool {
-		for i < len(p) {
-			switch p[i] {
-			case '*':
-				for k := j; k <= len(n); k++ {
-					if m(i+1, k) {
-						return true
-					}
-				}
-				return false
-			case '?':
-				if j >= len(n) {
-					return false
-				}
-			default:
-				if j >= len(n) || p[i] != n[j] {
-					return false
-				}
-			}
+	if len(p) > 1024 { // Musterlaenge begrenzen (SMB-DOS-01)
+		return false
+	}
+	// linearer Glob-Abgleich mit Stern-Ruecksprung (O(len(p)*len(n)), kein exponentielles Backtracking)
+	i, j, star, mark := 0, 0, -1, 0
+	for j < len(n) {
+		switch {
+		case i < len(p) && (p[i] == '?' || p[i] == n[j]):
 			i++
 			j++
+		case i < len(p) && p[i] == '*':
+			star, mark = i, j
+			i++
+		case star >= 0:
+			mark++
+			i, j = star+1, mark
+		default:
+			return false
 		}
-		return j == len(n)
 	}
-	return m(0, 0)
+	for i < len(p) && p[i] == '*' {
+		i++
+	}
+	return i == len(p)
 }
 
 // dirClassOK: von dirEntry unterstuetzte FileInformationClass-Werte.

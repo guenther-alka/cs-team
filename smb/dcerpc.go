@@ -96,6 +96,9 @@ func handleDCERPC(c *conn, sess *session, pipe *pipeState, data []byte) {
 	}
 	switch h.ptype {
 	case rpcPTypeBind:
+		if len(data) < h.bodyOff+8 { // zu kurze BIND-PDU (SMB-DOS-02): sonst Slice-Panic bei data[bodyOff+8:]
+			return
+		}
 		pipe.out = buildBindAck(data, h)
 		pipe.bound = pipe.out != nil
 		if els, ok := parseBindContElems(data[h.bodyOff+8:]); pipe.bound && ok && len(els) > 0 && els[0].ifUUID == dssetupUUID {

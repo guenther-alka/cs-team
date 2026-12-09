@@ -37,7 +37,7 @@ func (c *conn) handleSparseIoctl(ctl uint32, msg []byte, h parsedHeader) []byte 
 	var fid [16]byte
 	copy(fid[:], b[8:24])
 	maxOut := int(binary.LittleEndian.Uint32(b[44:48]))
-	of, ok := c.openOf(fid)
+	of, ok := c.openOfS(fid, h.sessionID)
 	if !ok || of.isPipe {
 		return fail(cmdIoctl, statusInvalidHandle, h)
 	}

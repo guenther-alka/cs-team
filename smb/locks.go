@@ -136,7 +136,7 @@ func (c *conn) handleLock(msg []byte, h parsedHeader) []byte {
 	b := msg[64:]
 	var id [16]byte
 	copy(id[:], b[8:24])
-	of, ok := c.openOf(id)
+	of, ok := c.openOfS(id, h.sessionID)
 	if !ok || of.isPipe {
 		return fail(cmdLock, statusInvalidHandle, h)
 	}

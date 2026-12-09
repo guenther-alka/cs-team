@@ -48,7 +48,7 @@ func (c *conn) handleFlush(msg []byte, h parsedHeader) []byte {
 	}
 	var id [16]byte
 	copy(id[:], msg[64+8:64+24])
-	of, ok := c.openOf(id)
+	of, ok := c.openOfS(id, h.sessionID)
 	if !ok {
 		return fail(cmdFlush, statusInvalidHandle, h)
 	}
