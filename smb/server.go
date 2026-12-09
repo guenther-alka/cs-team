@@ -342,20 +342,42 @@ func (s *Server) handleConn(c net.Conn) {
 			return
 		}
 		enc := false
+		var encSid uint64
 		if len(msg) >= 4 && msg[0] == 0xFD && msg[1] == 'S' && msg[2] == 'M' && msg[3] == 'B' {
 			sid, plain, err := transformOpen(msg, cn.decKey)
 			if err != nil {
 				drop(fmt.Sprintf("%v (session 0x%x)", err, sid))
 				return
 			}
-			if len(plain) < 64 || binary.LittleEndian.Uint64(plain[40:48]) != sid {
-				drop("transform session mismatch")
-				return
-			}
-			msg, enc = plain, true
+			msg, enc, encSid = plain, true, sid
 			if trace && cn.firstEnc.CompareAndSwap(false, true) {
 				log.Printf("smb trace %s: first encrypted request (session 0x%x)", ra, sid)
 			}
+		}
+		// Kompression (compress.go): Windows komprimiert zuerst und verschluesselt danach, die Nachricht in der
+		// Verschluesselung ist also ein 0xFC-Rahmen; auf einer unverschluesselten Verbindung ist 0xFC aussen.
+		if len(msg) >= 4 && msg[0] == 0xFC && msg[1] == 'S' && msg[2] == 'M' && msg[3] == 'B' {
+			limit := maxFrame
+			if !cn.anyAuthed() {
+				limit = preAuthFrame
+			}
+			plain, err := decompressFrame(msg, uint16(cn.comp.Load()), limit)
+			if err != nil {
+				drop("decompress: " + err.Error())
+				return
+			}
+			if len(plain) < 64 || plain[0] != 0xFE {
+				drop("decompress: not an SMB2 message")
+				return
+			}
+			if trace {
+				log.Printf("smb trace %s: compressed request %d -> %d bytes (encrypted=%v)", ra, len(msg), len(plain), enc)
+			}
+			msg = plain
+		}
+		if enc && (len(msg) < 64 || binary.LittleEndian.Uint64(msg[40:48]) != encSid) {
+			drop("transform session mismatch")
+			return
 		}
 		if parallelOK(msg) && cn.anyAuthed() && cn.diskTree(binary.LittleEndian.Uint32(msg[36:40])) {
 			sem <- struct{}{}
@@ -368,6 +390,9 @@ func (s *Server) handleConn(c net.Conn) {
 					return
 				}
 				if len(resp) > 0 {
+					if !enc {
+						resp = cn.compressRead(msg, resp)
+					}
 					send(resp, enc)
 				}
 			}(msg, enc)
@@ -381,6 +406,9 @@ func (s *Server) handleConn(c net.Conn) {
 		}
 		if len(resp) == 0 {
 			continue // z.B. reines CANCEL: bekommt keine Antwort (MS-SMB2 3.3.5.16)
+		}
+		if !enc {
+			resp = cn.compressRead(msg, resp)
 		}
 		send(resp, enc)
 	}
@@ -673,15 +701,32 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 	// Verschluesselung (crypt.go): nur antworten, wenn der Client den Kontext schickt; Cipher 0 =
 	// keine gemeinsame (dann bleibt die Verbindung unverschluesselt, bzw. Encrypt weist sie beim Anmelden ab)
 	var cph uint16
+	last := len(c2) // Laenge des zuletzt angehaengten Kontexts (fuer die 8-Byte-Ausrichtung des naechsten)
 	if cs := clientCiphers(msg); cs != nil {
 		for _, x := range cs {
 			if x == cipherAES128GCM {
 				cph = cipherAES128GCM
 			}
 		}
-		b = append(b, pad8(len(c2))...)
-		b = append(b, ctx(ctxEncryption, []byte{1, 0, byte(cph), byte(cph >> 8)})...)
-		nctx = 3
+		b = append(b, pad8(last)...)
+		ec := ctx(ctxEncryption, []byte{1, 0, byte(cph), byte(cph >> 8)})
+		b = append(b, ec...)
+		last = len(ec)
+		nctx++
+	}
+	// Kompression (compress.go): nur LZ77 und nur, wenn der Client es anbietet; Flags 0 = keine verkettete Kompression
+	var cmp uint16
+	if algs, ok := clientCompression(msg); ok && !compressOff() {
+		for _, x := range algs {
+			if x == compLZ77 {
+				cmp = compLZ77
+			}
+		}
+		if cmp != 0 {
+			b = append(b, pad8(last)...)
+			b = append(b, ctx(ctxCompression, []byte{1, 0, 0, 0, 0, 0, 0, 0, byte(cmp), byte(cmp >> 8)})...)
+			nctx++
+		}
 	}
 	binary.LittleEndian.PutUint16(b[6:8], uint16(nctx)) // NegotiateContextCount
 	binary.LittleEndian.PutUint32(b[60:64], uint32(ctxOff))
@@ -691,6 +736,7 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 	cn.mu.Lock()
 	cn.dialect = dialect311
 	cn.cipher = cph
+	cn.comp.Store(uint32(cmp))
 	cn.preauth = preauthUpdate(preauthUpdate([64]byte{}, msg), resp)
 	cn.mu.Unlock()
 	return resp

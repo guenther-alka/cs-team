@@ -101,6 +101,7 @@ type conn struct {
 	dialect uint16   // ausgehandelter Dialekt (0x0210 oder 0x0311), 0 vor dem Negotiate
 	preauth [64]byte // Preauth-Hash der Verbindung nach Negotiate (nur 0x0311)
 	cipher  uint16   // ausgehandelte Verschluesselung (crypt.go), 0 = keine gemeinsame
+	comp    atomic.Uint32 // ausgehandelter Kompressionsalgorithmus (compress.go), 0 = keiner
 
 	firstEnc atomic.Bool // nur fuer Trace: erste verschluesselte Anfrage gemeldet
 
