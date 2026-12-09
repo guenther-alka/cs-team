@@ -1025,7 +1025,14 @@ func (c *conn) handleQueryInfo(msg []byte, h parsedHeader) []byte {
 		}
 		st := statusSuccess
 		if req.outBufLen > 0 && uint32(len(data)) > req.outBufLen {
-			data, st = data[:req.outBufLen], statusBufferOverflow // variable Laenge: gekuerzt + Warnung
+			if req.infoType == infoTypeFile && req.class == 22 { // FileStreamInformation: nur ganze Eintraege (Windows-Server, MS-FSA)
+				// passt schon der erste Eintrag nicht: leere Antwort mit STATUS_BUFFER_OVERFLOW, der Client fragt
+				// dann mit groesserem Puffer erneut (BUFFER_TOO_SMALL wuerde er als Fehler melden)
+				data, _ = truncChain(data, int(req.outBufLen))
+				st = statusBufferOverflow
+			} else {
+				data, st = data[:req.outBufLen], statusBufferOverflow // variable Laenge: gekuerzt + Warnung
+			}
 		}
 		return append(header(cmdQueryInfo, st, h.messageID, h.treeID, h.sessionID), queryInfoBody(data)...)
 	}

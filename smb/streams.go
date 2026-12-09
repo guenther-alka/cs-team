@@ -10,6 +10,7 @@ package smb
 
 import (
 	"encoding/binary"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -147,8 +148,38 @@ func streamList(of *openFile, fi os.FileInfo) []byte {
 	return b
 }
 
+// truncChain kuerzt eine Kette von Eintraegen mit NextEntryOffset (am Anfang jedes Eintrags) auf ganze Eintraege,
+// die in max Byte passen; beim letzten behaltenen steht NextEntryOffset 0. fit=false: schon der erste passt nicht.
+func truncChain(data []byte, max int) ([]byte, bool) {
+	end, last := 0, -1
+	for off := 0; off < len(data); {
+		next := int(binary.LittleEndian.Uint32(data[off : off+4]))
+		entEnd := len(data)
+		if next != 0 {
+			entEnd = off + next
+		}
+		if entEnd > max || entEnd > len(data) {
+			break
+		}
+		end, last = entEnd, off
+		if next == 0 {
+			break
+		}
+		off += next
+	}
+	if last < 0 {
+		return nil, false
+	}
+	out := append([]byte(nil), data[:end]...)
+	binary.LittleEndian.PutUint32(out[last:last+4], 0)
+	return out, true
+}
+
 // createStream: Create auf "datei:strom" - die Datei/der Ordner muss vorhanden sein, Rechte gelten wie fuer die Datei
 func (c *conn) createStream(h parsedHeader, sess *session, t *tree, req createReq, base, name string) []byte {
+	if trace {
+		log.Printf("smb trace: create stream %q of %q disposition=%d access=%#x share=%#x nonDir=%v", name, base, req.disposition, req.access, req.share, req.nonDir)
+	}
 	if isHiddenRoot(base) || isZFSDir(base) {
 		return fail(cmdCreate, statusObjectNameNotFound, h)
 	}
@@ -171,6 +202,7 @@ func (c *conn) createStream(h parsedHeader, sess *session, t *tree, req createRe
 	}
 	rq := req
 	rq.disposition = 1 // Rechte an der Hauptdatei wie beim Oeffnen
+	rq.name = base     // die ACL der Hauptdatei gilt, nicht die eines Pfades "datei:strom" (der hat keinen Eintrag)
 	granted, checked, st := c.createAccess(t.sh, sess, rq, p0, fi0, true)
 	if st != statusSuccess {
 		return fail(cmdCreate, st, h)
