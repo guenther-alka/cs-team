@@ -158,7 +158,9 @@ func (c *conn) finishBind(msg, resp []byte, h parsedHeader, sc *session, p *conn
 		}
 		return drop(statusAccessDenied)
 	}
-	key := signingKey311(orig.sessionKey, pre)
+	// Kanalschluessel: aus dem Sitzungsschluessel der NEUEN Authentifizierung dieser Verbindung (so rechnen Linux-cifs und Windows;
+	// mit dem Schluessel der Erstsitzung stimmen die Signaturen der Kanal-Anfragen nicht - live mit cifs.ko geprueft)
+	key := signingKey311(sc.sessionKey, pre)
 	for { // Zustandstraeger noch am Leben?
 		g := p.grp.Load()
 		if g <= 0 {

@@ -1055,6 +1055,9 @@ func (c *conn) handleQueryInfo(msg []byte, h parsedHeader) []byte {
 				if trace {
 					log.Printf("smb trace: queryinfo FILE class %d not supported", req.class)
 				}
+				if req.class == 15 { // FileFullEaInformation: keine erweiterten Attribute (Windows: STATUS_NO_EAS_ON_FILE) - sonst liefert Linux-ls -l EIO
+					return fail(cmdQueryInfo, 0xC0000052, h)
+				}
 				return fail(cmdQueryInfo, statusInvalidInfo, h)
 			}
 		} else {

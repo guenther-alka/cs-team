@@ -57,7 +57,7 @@ func TestBindChannel(t *testing.T) {
 	if _, ok := f.c2.sessions[5]; ok {
 		t.Fatal("scratch session remains")
 	}
-	if want := signingKey311(f.origKey, f.pre2); !bytes.Equal(f.c2.signKey(5), want) {
+	if want := signingKey311(f.newKey, f.pre2); !bytes.Equal(f.c2.signKey(5), want) {
 		t.Fatal("channel key not used for signing")
 	}
 	if f.c2.signKey(6) != nil || f.c2.encrypted(6) {
