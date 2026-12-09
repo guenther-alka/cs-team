@@ -100,8 +100,8 @@ type conn struct {
 
 	firstEnc atomic.Bool // nur fuer Trace: erste verschluesselte Anfrage gemeldet
 
-	ip string // Gegenstelle ohne Port (Anmeldedrossel, limits.go)
-	liveInfo // Verbindungs-Nr., Beginn, TCP-Anschluss (live.go)
+	ip       string // Gegenstelle ohne Port (Anmeldedrossel, limits.go)
+	liveInfo        // Verbindungs-Nr., Beginn, TCP-Anschluss (live.go)
 
 	send func(resp []byte) // asynchrone Antworten (ChangeNotify, notify.go), gesetzt in handleConn
 }
@@ -506,6 +506,20 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 			req.name = base
 		}
 	}
+	snapP := "" // Vorgaengerversion: Pfad mit @GMT-Zeitmarke (prevver.go), nur lesend
+	if tm, rest, has := splitGMT(req.name); has {
+		if t.sh == nil || !t.sh.Snaps {
+			return fail(cmdCreate, statusObjectNameNotFound, h)
+		}
+		if req.disposition != 1 || req.delOnClose || req.access&snapDenyMask != 0 {
+			return fail(cmdCreate, statusAccessDenied, h)
+		}
+		sp, ok := snapFilePath(t.root, tm, rest)
+		if !ok {
+			return fail(cmdCreate, statusObjectNameNotFound, h)
+		}
+		snapP, req.name = sp, rest
+	}
 	p, ok := resolvePath(t.root, req.name)
 	if !ok {
 		return fail(cmdCreate, statusAccessDenied, h)
@@ -513,7 +527,9 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	if isHiddenRoot(req.name) {
 		return fail(cmdCreate, statusObjectNameNotFound, h)
 	}
-	if isZFSDir(req.name) { // Snapshots nur, wenn fuer die Freigabe eingeschaltet; .zfs zeigt direkt auf .zfs/snapshot
+	if snapP != "" {
+		p = snapP
+	} else if isZFSDir(req.name) { // Snapshots nur, wenn fuer die Freigabe eingeschaltet; .zfs zeigt direkt auf .zfs/snapshot
 		if t.sh == nil || !t.sh.Snaps {
 			return fail(cmdCreate, statusObjectNameNotFound, h)
 		}

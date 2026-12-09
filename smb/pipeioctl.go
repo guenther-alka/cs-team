@@ -20,6 +20,11 @@ func (c *conn) handleIoctl(msg []byte, h parsedHeader) []byte {
 		return nil // dispatch antwortet NOT_SUPPORTED, die Verbindung bleibt bestehen
 	}
 	ctl := binary.LittleEndian.Uint32(b[4:8])
+	if ctl == fsctlEnumSnapshots { // Vorgaengerversionen (prevver.go)
+		var sid [16]byte
+		copy(sid[:], b[8:24])
+		return c.handleEnumSnapshots(sid, int(binary.LittleEndian.Uint32(b[44:48])), h)
+	}
 	if ctl != fsctlPipeTransceive {
 		var oid [16]byte
 		copy(oid[:], b[8:24])
