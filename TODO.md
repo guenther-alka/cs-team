@@ -246,3 +246,12 @@ STAND 2026-12-06 (0.82.1): Modus der cs-team-Freigabe (files/read/root/off, nie 
 STAND 2026-12-06 (0.82.5): Audit "niedrig" Teil 1 erledigt (S-21, S-15, F13, F-25; Rest begruendet nicht geaendert, siehe CHANGELOG). Naechste Punkte: Schritt 7 (Durable Reconnect/macOS, nur dokumentieren), danach napp-it CS (SMB-Neustart nach enc unlock, AnyRAID).
 STAND 2026-12-06 (0.82.7): SMB-Lesen mit einer Allokation statt drei Puffern/zwei Kopien (Loopback 247 -> 271 MB/s), Messwerkzeug smb/bench_io_test.go (CS_BENCH=1). Auf .203 installiert; my-w11 wie gehabt ohne D:. Gesamte Testsuite gruen. Noch nichts committet.
 VERSCHOBEN 2026-12-06 (Gea): AnyRAID-Test (napp-it CS Create Pool/Add Vdev, anymirror1/anymirror2) auf echten Platten: my-w11 hat OpenZFS on Windows 2.4.4 (Release, ohne anyraid), Test erst mit einem Release, dessen "zpool upgrade -v" anyraid listet. Code seit cs_rc_26.11.06.13 vorhanden, nur perl -c geprueft. SMB-Neustart nach enc unlock: gestrichen.
+
+OPTIONALE TODOs SMB (Gea 2026-12-09, nur falls gewuenscht, nicht eingeplant; Vergleich mit Windows-Server):
+ 1. DFS (Namespaces, Referrals; im Code nicht vorhanden).
+ 2. SMB Multichannel (mehrere Netzkarten/Verbindungen je Sitzung; gross, nur Rand-Erwaehnung im Code).
+ 3. SMB-Kompression (kaum vorhanden).
+ 4. Klassische Oplocks, ODX (FSCTL_OFFLOAD_READ/WRITE), Reflink-Clone, Extended Attributes, 8.3-Kurznamen.
+ 5. Transparent Failover mit Persistent Handles ueber einen Clusterwechsel hinweg.
+ 6. NTFS-Kompression und Reparse-Points zum Anlegen (Symlinks/Junctions); Sparse-Kennzeichen wird nur angenommen (Leerlauf).
+ 7. Handbuch: dynamische ACL-Vererbung als bewusste Abweichung von Windows beschreiben.
