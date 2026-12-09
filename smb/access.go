@@ -44,7 +44,8 @@ func (c *conn) aclAt(ctx context.Context, sh *Share, sess *session, p, rel strin
 	if sh.acl() == nil {
 		return Acl{}, "", nil, false
 	}
-	if _, err := os.Stat(p); err != nil {
+	pfi, err := os.Stat(p)
+	if err != nil {
 		return Acl{}, "", nil, false
 	}
 	user, groups, ok = c.userToken(ctx, sess.user)
@@ -55,7 +56,9 @@ func (c *conn) aclAt(ctx context.Context, sh *Share, sess *session, p, rel strin
 	if len(groups) > 0 {
 		groupSID = groups[0]
 	}
-	acl, err := resolveACL(sh.acl(), sh.Root, rel, user, groupSID) // inkl. Vererbung (inherit.go)
+	// p kann ein Pfad in einem Snapshot sein (Vorgaengerversion): die Datei muss live nicht mehr da sein,
+	// deshalb Art des Objekts aus p, nicht aus dem Livepfad (sonst "Zugriff verweigert" bei geloeschten Dateien)
+	acl, err = resolveACLDir(sh.acl(), sh.Root, rel, user, groupSID, pfi.IsDir()) // inkl. Vererbung (inherit.go)
 	if err != nil {
 		return Acl{}, "", nil, false
 	}

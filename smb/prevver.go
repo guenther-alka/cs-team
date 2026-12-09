@@ -68,9 +68,16 @@ func listSnaps(base string) []snapInfo {
 		if n == "." || n == ".." {
 			continue
 		}
-		fi, err := os.Stat(filepath.Join(dir, n))
+		sp := filepath.Join(dir, n)
+		fi, err := os.Stat(sp)
 		if err != nil || !fi.IsDir() {
 			continue
+		}
+		if fi.ModTime().Year() < 1980 { // OpenZFS on Windows: ein noch nicht eingehaengter Snapshot meldet Zeit 0 (1601/1970)
+			os.ReadDir(sp) // Zugriff haengt ihn ein, danach stimmt die Zeit
+			if fi2, err := os.Stat(sp); err == nil {
+				fi = fi2
+			}
 		}
 		l = append(l, snapInfo{name: n, t: fi.ModTime().UTC().Truncate(time.Second)})
 	}

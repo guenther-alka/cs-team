@@ -103,15 +103,26 @@ func resolveACL(b AclBackend, root, rel, ownerSID, groupSID string) (Acl, error)
 	if err != nil {
 		return Acl{}, err
 	}
+	return resolveACLDir(b, root, rel, ownerSID, groupSID, fi.IsDir())
+}
+
+// resolveACLDir: wie resolveACL, aber die Art des Objekts (Ordner/Datei) kommt vom Aufrufer. Der Pfad
+// muss unter root nicht mehr existieren: bei einer Vorgaengerversion (prevver.go) kann die Datei oder
+// der Ordner inzwischen geloescht sein; die uebergeordneten Ebenen sind immer Ordner.
+func resolveACLDir(b AclBackend, root, rel, ownerSID, groupSID string, isDir bool) (Acl, error) {
 	stored, has := b.Lookup(rel)
 	key := normACLKey(rel)
 	if key == "" {
 		if has {
 			return stored, nil
 		}
+		fi, err := os.Stat(root)
+		if err != nil {
+			return Acl{}, err
+		}
 		return defaultACLFromMode(fi, ownerSID, groupSID), nil
 	}
-	parent, err := resolveACL(b, root, parentKey(key), ownerSID, groupSID)
+	parent, err := resolveACLDir(b, root, parentKey(key), ownerSID, groupSID, true)
 	if err != nil {
 		return Acl{}, err
 	}
@@ -127,7 +138,7 @@ func resolveACL(b AclBackend, root, rel, ownerSID, groupSID string) (Acl, error)
 		}
 	}
 	if !acl.Protected {
-		acl.Aces = append(acl.Aces, inheritAces(parent.Aces, fi.IsDir(), acl.Owner, acl.Group)...)
+		acl.Aces = append(acl.Aces, inheritAces(parent.Aces, isDir, acl.Owner, acl.Group)...)
 	}
 	return acl, nil
 }
