@@ -197,9 +197,9 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 			moveStreams(of.path, dst, of.isDir) // benannte Stroeme folgen der Datei (streams.go)
 		}
 		oldRel := of.relPath
-		c.mu.Lock()
+		c.own().mu.Lock()
 		of.path, of.relPath = dst, newRel
-		c.mu.Unlock()
+		c.own().mu.Unlock()
 		c.s.notifier()
 		c.s.shares.rename(of, dst)
 		if b := of.sh.acl(); b != nil {
@@ -226,9 +226,9 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 		if del && of.isDir && !dirEmpty(of.path) {
 			return statusDirectoryNotEmpty
 		}
-		c.mu.Lock()
+		c.own().mu.Lock()
 		of.deleteOnClose = del
-		c.mu.Unlock()
+		c.own().mu.Unlock()
 		return statusSuccess
 	case 19, 20: // FileAllocationInformation / FileEndOfFileInformation
 		if !of.may(RightWrite) {

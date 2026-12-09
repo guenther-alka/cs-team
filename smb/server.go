@@ -77,6 +77,7 @@ type Server struct {
 	dur     durables           // geparkte Durable Handles (durable.go)
 	leases  leaseTab           // gewaehrte Leases (leases.go)
 	connCtr atomic.Uint64 // Verbindungsnummern (live.go)
+	sessCtr atomic.Uint64 // serverweit eindeutige Sitzungsnummern (Multichannel bindet ueber die Nummer, multichannel.go)
 	fileCtr atomic.Uint64      // serverweiter Zaehler fuer FileIds (newFileID), damit uebernommene Handles nicht kollidieren
 
 	// weitere Freigaben (shares.go, 0.79.0)
@@ -103,10 +104,15 @@ type Server struct {
 
 	// Audit (0.84.0, audit.go): nil = aus
 	Audit *Auditor
+
+	// Multichannel (multichannel.go): an, ausser CS_SMB_MULTICHANNEL=0; chReg: bindbare Sitzungen
+	Multichannel bool
+	chMu         sync.Mutex
+	chReg        map[uint64]*conn
 }
 
 func NewServer() *Server {
-	s := &Server{}
+	s := &Server{Multichannel: !multichannelOff()}
 	rand.Read(s.guid[:]) // Fehler hier egal: eine Null-GUID waere nur kosmetisch falsch, kein Sicherheitsproblem
 	return s
 }
@@ -484,6 +490,7 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 		prevFile   [16]byte
 		prevStatus uint32
 		haveFile   bool
+		logoffKeys map[int][]byte
 	)
 	for off := 0; off < len(msg); {
 		if len(msg)-off < 64 || msg[off] != 0xFE || msg[off+1] != 'S' {
@@ -551,6 +558,14 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 			resp = append(header(cmd, prevStatus, binary.LittleEndian.Uint64(el[24:32]),
 				binary.LittleEndian.Uint32(el[36:40]), sess), errorBody()...)
 		} else {
+			if cmd == cmdLogoff { // Antwort wird mit dem Schluessel der (danach geloeschten) Sitzung signiert
+				if lk := cn.signKey(sess); lk != nil {
+					if logoffKeys == nil {
+						logoffKeys = map[int][]byte{}
+					}
+					logoffKeys[len(resps)] = lk
+				}
+			}
 			resp = s.dispatch(cn, el)
 			if resp == nil {
 				return nil, fmt.Sprintf("no response for cmd 0x%04x", cmd)
@@ -593,7 +608,11 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 		}
 		// Negotiate und Zwischenantworten (STATUS_PENDING, MS-SMB2 3.3.4.1.1) bleiben unsigniert
 		if binary.LittleEndian.Uint16(r[12:14]) != cmdNegotiate && binary.LittleEndian.Uint32(r[8:12]) != statusPending {
-			if key := cn.signKey(binary.LittleEndian.Uint64(r[40:48])); key != nil {
+			key := cn.signKey(binary.LittleEndian.Uint64(r[40:48]))
+			if key == nil {
+				key = logoffKeys[i]
+			}
+			if key != nil {
 				signMsg(r, key)
 			}
 		}
@@ -661,9 +680,9 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 	b := negotiateBody(s.guid)
 	b[24] |= capLeasing // Leases immer anbieten (0.80.5): Time Machine R/W/H, sonst nur R (leases.go plainLease)
 	if !want311 {
-		cn.mu.Lock()
+		cn.own().mu.Lock()
 		cn.dialect = dialect210
-		cn.mu.Unlock()
+		cn.own().mu.Unlock()
 		return append(header(cmdNegotiate, statusSuccess, h.messageID, 0, 0), b...)
 	}
 	// SecurityMode: SIGNING_ENABLED|SIGNING_REQUIRED. Nur "enabled" reicht nicht: Windows 3.1.1 signiert
@@ -672,6 +691,9 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 	// und die Sitzung ist gegen Manipulation unterwegs geschuetzt.
 	binary.LittleEndian.PutUint16(b[2:4], 0x0003)
 	binary.LittleEndian.PutUint16(b[4:6], dialect311)
+	if s.Multichannel {
+		b[24] |= byte(capMultiChannel)
+	}
 
 	var salt [32]byte
 	rand.Read(salt[:])
@@ -733,12 +755,12 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 
 	resp := append(header(cmdNegotiate, statusSuccess, h.messageID, 0, 0), b...)
 	grantCredits(msg, resp)
-	cn.mu.Lock()
+	cn.own().mu.Lock()
 	cn.dialect = dialect311
 	cn.cipher = cph
 	cn.comp.Store(uint32(cmp))
 	cn.preauth = preauthUpdate(preauthUpdate([64]byte{}, msg), resp)
-	cn.mu.Unlock()
+	cn.own().mu.Unlock()
 	return resp
 }
 

@@ -363,10 +363,15 @@ func (c *conn) closeAll() {
 	c.s.leaseConnGone(c)
 	c.s.locks.takeWaiters(func(w *lockWaiter) bool { return w.cn == c }) // ohne Antwort verwerfen
 	defer c.s.wakeLocks()                                                // freigegebene Sperren: Wartende anderer Verbindungen
-	c.mu.Lock()
-	files := c.files
-	c.files = map[[16]byte]*openFile{}
-	c.mu.Unlock()
+	o := c.own()
+	if o.grp.Add(-1) > 0 { // andere Kanaele (multichannel.go) halten die Sitzungen und Handles
+		return
+	}
+	c.s.chUnregConn(o)
+	o.mu.Lock()
+	files := o.files
+	o.files = map[[16]byte]*openFile{}
+	o.mu.Unlock()
 	for _, of := range files {
 		if of.isPipe && of.pipe != nil {
 			of.pipe.mdsClose()

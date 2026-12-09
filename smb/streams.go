@@ -232,9 +232,9 @@ func (c *conn) createStream(h parsedHeader, sess *session, t *tree, req createRe
 	of.f = f
 	id := c.newFileID()
 	of.id = id
-	c.mu.Lock()
-	c.files[id] = of
-	c.mu.Unlock()
+	c.own().mu.Lock()
+	c.own().files[id] = of
+	c.own().mu.Unlock()
 	nfi, err := os.Stat(sp)
 	if err != nil {
 		return append(header(cmdCreate, statusSuccess, h.messageID, h.treeID, h.sessionID), createBody(false, 0, id)...)

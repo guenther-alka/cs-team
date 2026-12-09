@@ -26,6 +26,9 @@ func (c *conn) handleIoctl(msg []byte, h parsedHeader) []byte {
 	if trace {
 		log.Printf("smb trace: ioctl 0x%08x", ctl)
 	}
+	if ctl == fsctlQueryNetworkInterfaceInfo { // Multichannel (multichannel.go)
+		return c.handleQueryNetIf(b, h)
+	}
 	if ctl == fsctlEnumSnapshots { // Vorgaengerversionen (prevver.go)
 		var sid [16]byte
 		copy(sid[:], b[8:24])

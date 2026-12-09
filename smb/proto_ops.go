@@ -23,6 +23,7 @@ func sliceAt(msg []byte, off, l int) ([]byte, bool) {
 
 type sessionSetupReq struct {
 	secBuf []byte
+	flags  byte // Request.Flags (Bit 0 = BINDING, multichannel.go)
 }
 
 func parseSessionSetupReq(msg []byte) (sessionSetupReq, bool) {
@@ -33,7 +34,7 @@ func parseSessionSetupReq(msg []byte) (sessionSetupReq, bool) {
 	off := int(binary.LittleEndian.Uint16(b[12:14]))
 	l := int(binary.LittleEndian.Uint16(b[14:16]))
 	buf, ok := sliceAt(msg, off, l)
-	return sessionSetupReq{secBuf: buf}, ok
+	return sessionSetupReq{secBuf: buf, flags: b[2]}, ok
 }
 
 // sessionSetupBody: SessionFlags=0 (kein Gast/anonym), SecurityBuffer direkt dahinter (Offset 64+8=72).

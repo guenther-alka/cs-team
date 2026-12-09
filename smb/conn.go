@@ -32,6 +32,7 @@ type session struct {
 	preauth    [64]byte
 	sessionKey []byte
 	signingKey []byte
+	bindTo     *conn // Zwischensitzung einer Kanal-Anmeldung (multichannel.go): Zustandstraeger der echten Sitzung
 
 	// Verschluesselung (crypt.go): nil = Sitzung unverschluesselt; nonce zaehlt die gesendeten Nachrichten
 	enc, dec cipher.AEAD
@@ -109,13 +110,27 @@ type conn struct {
 	liveInfo        // Verbindungs-Nr., Beginn, TCP-Anschluss (live.go)
 
 	send func(resp []byte) // asynchrone Antworten (ChangeNotify, notify.go), gesetzt in handleConn
+
+	// Multichannel (multichannel.go): prim != nil = Kanal-Verbindung, Sitzungen/Baeume/Handles liegen in prim;
+	// grp zaehlt die Verbindungen, die den Zustand dieser Verbindung nutzen (sie selbst eingerechnet)
+	prim     atomic.Pointer[conn]
+	grp      atomic.Int32
+	chmu     sync.Mutex
+	chanKeys map[uint64][]byte // Kanal-Signierschluessel je gebundener Sitzung
 }
 
 // signKey: Signierschluessel der Sitzung oder nil.
 func (c *conn) signKey(sessID uint64) []byte {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if s, ok := c.sessions[sessID]; ok {
+	o := c.own()
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if s, ok := c.getSess(sessID); ok {
+		if o != c { // Kanal-Verbindung: eigener Kanalschluessel (multichannel.go)
+			c.chmu.Lock()
+			k := c.chanKeys[sessID]
+			c.chmu.Unlock()
+			return k
+		}
 		return s.signingKey
 	}
 	return nil
@@ -127,12 +142,12 @@ func (c *conn) signKey(sessID uint64) []byte {
 // letzten Anfrage und dem NTLM-Sitzungsschluessel entsteht der Signierschluessel; signiert wird die
 // Erfolgsantwort danach zentral in handleConn (wie jede weitere Antwort dieser Sitzung).
 func (c *conn) sessionSetup311(msg []byte, h parsedHeader) []byte {
-	c.mu.Lock()
+	c.own().mu.Lock()
 	base := c.preauth
-	if s, ok := c.sessions[h.sessionID]; ok && h.sessionID != 0 {
+	if s, ok := c.own().sessions[h.sessionID]; ok && h.sessionID != 0 {
 		base = s.preauth
 	}
-	c.mu.Unlock()
+	c.own().mu.Unlock()
 	pre := preauthUpdate(base, msg)
 
 	resp := c.handleSessionSetup(msg, h)
@@ -142,12 +157,14 @@ func (c *conn) sessionSetup311(msg []byte, h parsedHeader) []byte {
 	grantCredits(msg, resp) // vor dem Hash: die gehashten Bytes muessen die gesendeten sein
 	sid := binary.LittleEndian.Uint64(resp[40:48])
 	status := binary.LittleEndian.Uint32(resp[8:12])
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	s, ok := c.sessions[sid]
+	o := c.own()
+	o.mu.Lock()
+	s, ok := o.sessions[sid]
 	if !ok {
+		o.mu.Unlock()
 		return resp
 	}
+	bt := s.bindTo
 	switch status {
 	case statusMoreProcessingReq:
 		s.preauth = preauthUpdate(pre, resp)
@@ -155,7 +172,7 @@ func (c *conn) sessionSetup311(msg []byte, h parsedHeader) []byte {
 		s.preauth = pre
 		if len(s.sessionKey) == 16 {
 			s.signingKey = signingKey311(s.sessionKey, pre)
-			if c.s.Encrypt && c.cipher == cipherAES128GCM && len(resp) >= 64+4 {
+			if bt == nil && c.s.Encrypt && c.cipher == cipherAES128GCM && len(resp) >= 64+4 {
 				s.enc, s.dec = cipherKeys311(s.sessionKey, pre)
 				f := binary.LittleEndian.Uint16(resp[66:68])
 				binary.LittleEndian.PutUint16(resp[66:68], f|sessFlagEncrypt)
@@ -165,16 +182,27 @@ func (c *conn) sessionSetup311(msg []byte, h parsedHeader) []byte {
 			}
 		}
 	}
+	o.mu.Unlock()
+	if status == statusSuccess {
+		if bt != nil { // Kanal-Anmeldung: an die bestehende Sitzung binden (multichannel.go)
+			return c.finishBind(msg, resp, h, s, bt, base, pre)
+		}
+		if c.s.Multichannel {
+			c.s.chRegister(sid, o)
+		}
+	}
 	return resp
 }
 
 func newConn(s *Server) *conn {
-	return &conn{
+	c := &conn{
 		s:        s,
 		sessions: map[uint64]*session{},
 		trees:    map[uint32]*tree{},
 		files:    map[[16]byte]*openFile{},
 	}
+	c.grp.Store(1)
+	return c
 }
 
 func (c *conn) newFileID() [16]byte {
@@ -193,24 +221,25 @@ func (c *conn) handle(msg []byte, h parsedHeader) []byte {
 		}
 		return c.handleSessionSetup(msg, h)
 	case cmdLogoff:
-		c.mu.Lock()
+		c.own().mu.Lock()
 		lu := ""
-		if ls, ok := c.sessions[h.sessionID]; ok && ls.authenticated {
+		if ls, ok := c.getSess(h.sessionID); ok && ls.authenticated {
 			lu = ls.user
+			delete(c.own().sessions, h.sessionID)
+			c.s.chUnreg(h.sessionID)
 		}
-		delete(c.sessions, h.sessionID)
-		c.mu.Unlock()
+		c.own().mu.Unlock()
 		if lu != "" {
 			c.auditAt("logoff", lu, "", "", "", "ok")
 		}
-		return header(cmdLogoff, statusSuccess, h.messageID, h.treeID, h.sessionID)
+		return append(header(cmdLogoff, statusSuccess, h.messageID, h.treeID, h.sessionID), 4, 0, 0, 0) // Body: StructureSize 4 + Reserved
 	case cmdTreeConnect:
 		return c.handleTreeConnect(msg, h)
 	case cmdTreeDisconnect:
-		c.mu.Lock()
-		delete(c.trees, h.treeID)
-		c.mu.Unlock()
-		return header(cmdTreeDisconnect, statusSuccess, h.messageID, h.treeID, h.sessionID)
+		c.own().mu.Lock()
+		delete(c.own().trees, h.treeID)
+		c.own().mu.Unlock()
+		return append(header(cmdTreeDisconnect, statusSuccess, h.messageID, h.treeID, h.sessionID), 4, 0, 0, 0) // Body: StructureSize 4 + Reserved
 	case cmdCreate:
 		return c.handleCreate(msg, h)
 	case cmdClose:
@@ -254,25 +283,42 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 	}
 
 	sessID := h.sessionID
-	c.mu.Lock()
-	sess, exists := c.sessions[sessID]
-	c.mu.Unlock()
+	c.own().mu.Lock()
+	sess, exists := c.getSess(sessID)
+	c.own().mu.Unlock()
+
+	// Multichannel (multichannel.go): SESSION_SETUP mit Flag BINDING bindet diese Verbindung an eine bestehende Sitzung;
+	// die Anmeldung laeuft wie gewohnt, aber in einer Zwischensitzung mit der Nummer der echten (bindTo)
+	var bindTo *conn
+	if req.flags&sessFlagBinding != 0 && sessID != 0 && !exists {
+		var st uint32
+		if bindTo, st = c.bindCheck(sessID); bindTo == nil {
+			return fail(cmdSessionSetup, st, h)
+		}
+	} else if !exists && c.prim.Load() != nil { // auf einer Kanal-Verbindung keine eigene neue Sitzung
+		return fail(cmdSessionSetup, statusRequestNotAccepted, h)
+	}
+	newID := func() uint64 {
+		if bindTo != nil {
+			return sessID
+		}
+		return c.s.sessCtr.Add(1)
+	}
 
 	if (sessID == 0 || !exists) && isRawNTLM(req.secBuf) {
 		// erste Runde ohne SPNEGO: rohes NTLM-NEGOTIATE -> rohe CHALLENGE
 		if !isNTLMNegotiate(req.secBuf) {
 			return fail(cmdSessionSetup, statusLogonFailure, h)
 		}
-		c.mu.Lock()
-		if len(c.sessions) >= maxSessionsPerConn { // H2
-			c.mu.Unlock()
+		c.own().mu.Lock()
+		if len(c.own().sessions) >= maxSessionsPerConn { // H2
+			c.own().mu.Unlock()
 			return fail(cmdSessionSetup, statusInsufficientResources, h)
 		}
-		c.nextSessionID++
-		sessID = c.nextSessionID
-		sess = &session{challenge: newServerChallenge(), raw: true}
-		c.sessions[sessID] = sess
-		c.mu.Unlock()
+		sessID = newID()
+		sess = &session{challenge: newServerChallenge(), raw: true, bindTo: bindTo}
+		c.own().sessions[sessID] = sess
+		c.own().mu.Unlock()
 		return append(header(cmdSessionSetup, statusMoreProcessingReq, h.messageID, h.treeID, sessID), sessionSetupBody(buildChallenge(sess.challenge, workgroup()))...)
 	}
 
@@ -289,16 +335,15 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 			}
 			return fail(cmdSessionSetup, statusLogonFailure, h)
 		}
-		c.mu.Lock()
-		if len(c.sessions) >= maxSessionsPerConn { // H2
-			c.mu.Unlock()
+		c.own().mu.Lock()
+		if len(c.own().sessions) >= maxSessionsPerConn { // H2
+			c.own().mu.Unlock()
 			return fail(cmdSessionSetup, statusInsufficientResources, h)
 		}
-		c.nextSessionID++
-		sessID = c.nextSessionID
-		sess = &session{challenge: newServerChallenge()}
-		c.sessions[sessID] = sess
-		c.mu.Unlock()
+		sessID = newID()
+		sess = &session{challenge: newServerChallenge(), bindTo: bindTo}
+		c.own().sessions[sessID] = sess
+		c.own().mu.Unlock()
 		if tok != nil && !isNTLMNegotiate(tok) {
 			// optimistischer Token fuer einen anderen Mechanismus (Kerberos/NegoEx): nicht ablehnen,
 			// sondern per SPNEGO auf NTLMSSP umlenken (accept-incomplete + supportedMech, ohne
@@ -323,14 +368,14 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 	if sess.wantNegotiate {
 		// nach der Umlenkung oben: jetzt muss das NTLM-NEGOTIATE kommen -> CHALLENGE wie in Runde 1
 		if !isNTLMNegotiate(tok) {
-			c.mu.Lock()
-			delete(c.sessions, sessID)
-			c.mu.Unlock()
+			c.own().mu.Lock()
+			delete(c.own().sessions, sessID)
+			c.own().mu.Unlock()
 			return fail(cmdSessionSetup, statusLogonFailure, h)
 		}
-		c.mu.Lock()
+		c.own().mu.Lock()
 		sess.wantNegotiate = false
-		c.mu.Unlock()
+		c.own().mu.Unlock()
 		resp := buildNegTokenResp(spnegoAcceptIncomplete, false, buildChallenge(sess.challenge, workgroup()))
 		return append(header(cmdSessionSetup, statusMoreProcessingReq, h.messageID, h.treeID, sessID), sessionSetupBody(resp)...)
 	}
@@ -360,9 +405,9 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 		if trace {
 			log.Printf("smb trace: logon failed user=%q domain=%q known=%v hash=%v ntresp=%d", am.user, am.domain, known, ntHash != "", len(am.ntResponse))
 		}
-		c.mu.Lock()
-		delete(c.sessions, sessID)
-		c.mu.Unlock()
+		c.own().mu.Lock()
+		delete(c.own().sessions, sessID)
+		c.own().mu.Unlock()
 		if sess.raw {
 			return fail(cmdSessionSetup, statusLogonFailure, h)
 		}
@@ -373,20 +418,20 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 	if trace {
 		log.Printf("smb trace: logon ok user=%q domain=%q", am.user, am.domain)
 	}
-	c.mu.Lock()
+	c.own().mu.Lock()
 	canEncrypt := c.dialect == dialect311 && c.cipher == cipherAES128GCM
-	c.mu.Unlock()
+	c.own().mu.Unlock()
 	if c.s.Encrypt && !canEncrypt { // Verschluesselung verlangt (crypt.go), Client kann kein SMB 3.1.1 mit AES-128-GCM
 		log.Printf("smb: logon user=%q rejected: client does not support SMB 3.1.1 AES-128-GCM encryption (CS_SMB_ENCRYPT=0 allows it)", am.user)
-		c.mu.Lock()
-		delete(c.sessions, sessID)
-		c.mu.Unlock()
+		c.own().mu.Lock()
+		delete(c.own().sessions, sessID)
+		c.own().mu.Unlock()
 		return fail(cmdSessionSetup, statusAccessDenied, h)
 	}
-	c.mu.Lock()
+	c.own().mu.Lock()
 	sess.authenticated, sess.user = true, am.user
 	sess.sessionKey = exportedSessionKey(baseKey, am)
-	c.mu.Unlock()
+	c.own().mu.Unlock()
 	c.auditAt("login", am.user, "", "", "", "ok")
 
 	var resp []byte // roh: leerer Sicherheitspuffer
@@ -399,18 +444,18 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 // diskTree: ist treeID ein Datei-Baum (nicht IPC$)? Pipe-Read/Write (lsarpc, gepufferte Antwort in
 // pipe.out) bleiben in handleConn strikt nacheinander.
 func (c *conn) diskTree(treeID uint32) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	t, ok := c.trees[treeID]
+	c.own().mu.Lock()
+	defer c.own().mu.Unlock()
+	t, ok := c.own().trees[treeID]
 	return ok && !t.isIPC
 }
 
 // anyAuthed: hat diese Verbindung schon eine angemeldete Sitzung? (Rahmengroesse, handleConn)
 func (c *conn) anyAuthed() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for _, s := range c.sessions {
-		if s.authenticated {
+	c.own().mu.Lock()
+	defer c.own().mu.Unlock()
+	for id, s := range c.own().sessions {
+		if s.authenticated && (c.prim.Load() == nil || c.isBound(id)) {
 			return true
 		}
 	}
@@ -418,9 +463,9 @@ func (c *conn) anyAuthed() bool {
 }
 
 func (c *conn) authed(sessID uint64) (*session, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	s, ok := c.sessions[sessID]
+	c.own().mu.Lock()
+	defer c.own().mu.Unlock()
+	s, ok := c.getSess(sessID)
 	if !ok || !s.authenticated {
 		return nil, false
 	}
@@ -463,18 +508,18 @@ func (c *conn) handleTreeConnect(msg []byte, h parsedHeader) []byte {
 	default:
 		return fail(cmdTreeConnect, statusBadNetworkName, h)
 	}
-	c.mu.Lock()
-	c.nextTreeID++
-	treeID := c.nextTreeID
-	c.trees[treeID] = t
-	c.mu.Unlock()
+	c.own().mu.Lock()
+	c.own().nextTreeID++
+	treeID := c.own().nextTreeID
+	c.own().trees[treeID] = t
+	c.own().mu.Unlock()
 	return append(header(cmdTreeConnect, statusSuccess, h.messageID, treeID, h.sessionID), treeConnectBody(shareType)...)
 }
 
 func (c *conn) treeOf(treeID uint32) (*tree, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	t, ok := c.trees[treeID]
+	c.own().mu.Lock()
+	defer c.own().mu.Unlock()
+	t, ok := c.own().trees[treeID]
 	return t, ok
 }
 
@@ -638,9 +683,9 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 
 	id := c.newFileID()
 	of.id = id
-	c.mu.Lock()
-	c.files[id] = of
-	c.mu.Unlock()
+	c.own().mu.Lock()
+	c.own().files[id] = of
+	c.own().mu.Unlock()
 	if nfi, err := os.Stat(p); err == nil {
 		var action uint32 = 1 // FILE_OPENED
 		if !exists {
@@ -697,9 +742,9 @@ func (c *conn) createPipe(name string, h parsedHeader) []byte {
 	}
 	of := &openFile{isPipe: true, pipe: &pipeState{srvsvc: srv, mds: mds, wks: wks, samr: sam, svc: svc}}
 	id := c.newFileID()
-	c.mu.Lock()
-	c.files[id] = of
-	c.mu.Unlock()
+	c.own().mu.Lock()
+	c.own().files[id] = of
+	c.own().mu.Unlock()
 	return append(header(cmdCreate, statusSuccess, h.messageID, h.treeID, h.sessionID), createBody(false, 0, id)...)
 }
 
@@ -726,10 +771,10 @@ func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
 	if !ok {
 		return fail(cmdClose, statusInvalidHandle, h)
 	}
-	c.mu.Lock()
-	of, ok := c.files[id]
-	delete(c.files, id)
-	c.mu.Unlock()
+	c.own().mu.Lock()
+	of, ok := c.own().files[id]
+	delete(c.own().files, id)
+	c.own().mu.Unlock()
 	if !ok {
 		return fail(cmdClose, statusInvalidHandle, h)
 	}
@@ -780,9 +825,9 @@ func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
 }
 
 func (c *conn) openOf(id [16]byte) (*openFile, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	of, ok := c.files[id]
+	c.own().mu.Lock()
+	defer c.own().mu.Unlock()
+	of, ok := c.own().files[id]
 	return of, ok
 }
 

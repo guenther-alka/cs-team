@@ -61,29 +61,33 @@ func (s *Server) liveConns() []*conn {
 func (s *Server) LiveSessions() []SessionInfo {
 	out := []SessionInfo{}
 	for _, c := range s.liveConns() {
-		c.mu.Lock()
+		if c.prim.Load() != nil { // Kanal-Verbindung: Zustand steht beim Zustandstraeger
+			continue
+		}
+		st := c.own()
+		st.mu.Lock()
 		shares := []string{}
 		seen := map[string]bool{}
-		for _, t := range c.trees {
+		for _, t := range st.trees {
 			if !t.isIPC && t.sh != nil && !seen[t.sh.Name] {
 				seen[t.sh.Name] = true
 				shares = append(shares, t.sh.Name)
 			}
 		}
 		sort.Strings(shares)
-		for _, ss := range c.sessions {
+		for _, ss := range st.sessions {
 			if !ss.authenticated {
 				continue
 			}
 			n := 0
-			for _, of := range c.files {
+			for _, of := range st.files {
 				if of.sess == ss && !of.isDir && !of.isPipe {
 					n++
 				}
 			}
 			out = append(out, SessionInfo{Conn: c.id, User: ss.user, IP: c.ip, Since: c.since, Shares: shares, Files: n})
 		}
-		c.mu.Unlock()
+		st.mu.Unlock()
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Since.After(out[j].Since) })
 	return out
@@ -93,8 +97,12 @@ func (s *Server) LiveSessions() []SessionInfo {
 func (s *Server) LiveFiles(max int) (list []OpenInfo, total int) {
 	list = []OpenInfo{}
 	for _, c := range s.liveConns() {
-		c.mu.Lock()
-		for id, of := range c.files {
+		if c.prim.Load() != nil { // Kanal-Verbindung: Zustand steht beim Zustandstraeger
+			continue
+		}
+		st := c.own()
+		st.mu.Lock()
+		for id, of := range st.files {
 			if of.isDir || of.isPipe {
 				continue
 			}
@@ -116,7 +124,7 @@ func (s *Server) LiveFiles(max int) (list []OpenInfo, total int) {
 			list = append(list, OpenInfo{Conn: c.id, ID: hex.EncodeToString(id[:]), User: u, IP: c.ip, Share: share,
 				Path: strings.ReplaceAll(of.relPath, `\`, "/"), Read: of.audRead.Load(), Wrote: of.written.Load(), Opened: opened})
 		}
-		c.mu.Unlock()
+		st.mu.Unlock()
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].Opened.After(list[j].Opened) })
 	return list, total
@@ -146,15 +154,16 @@ func (s *Server) CloseHandle(conn uint64, id string) bool {
 		if c.id != conn {
 			continue
 		}
-		c.mu.Lock()
-		of, ok := c.files[fid]
+		st := c.own()
+		st.mu.Lock()
+		of, ok := st.files[fid]
 		if ok && (of.isDir || of.isPipe) {
 			ok = false
 		}
 		if ok {
-			delete(c.files, fid)
+			delete(st.files, fid)
 		}
-		c.mu.Unlock()
+		st.mu.Unlock()
 		if !ok {
 			return false
 		}

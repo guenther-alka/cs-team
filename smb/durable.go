@@ -142,15 +142,16 @@ func (s *Server) stealDurable(self *conn, guid [16]byte, ok func(*openFile) bool
 	}
 	s.liveMu.Unlock()
 	for _, c := range list {
-		c.mu.Lock()
-		for id, of := range c.files {
+		st := c.own()
+		st.mu.Lock()
+		for id, of := range st.files {
 			if of.durable && of.createGuid == guid && ok(of) {
-				delete(c.files, id)
-				c.mu.Unlock()
+				delete(st.files, id)
+				st.mu.Unlock()
 				return of
 			}
 		}
-		c.mu.Unlock()
+		st.mu.Unlock()
 	}
 	return nil
 }
@@ -189,14 +190,14 @@ func (c *conn) reconnectDurable(msg []byte, h parsedHeader, sess *session, t *tr
 		return fail(cmdCreate, statusObjectNameNotFound, h)
 	}
 	of.sess, of.sh = sess, t.sh
-	c.mu.Lock()
-	c.files[of.id] = of
-	c.mu.Unlock()
+	c.own().mu.Lock()
+	c.own().files[of.id] = of
+	c.own().mu.Unlock()
 	nfi, err := os.Stat(of.path)
 	if err != nil {
-		c.mu.Lock()
-		delete(c.files, of.id)
-		c.mu.Unlock()
+		c.own().mu.Lock()
+		delete(c.own().files, of.id)
+		c.own().mu.Unlock()
 		c.s.dropOpen(of)
 		return fail(cmdCreate, statusObjectNameNotFound, h)
 	}

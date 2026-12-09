@@ -112,11 +112,11 @@ func transformOpen(frame []byte, dec func(sessID uint64) cipher.AEAD) (uint64, [
 	return sid, plain, nil
 }
 
-// decKey/seal: Verdrahtung mit conn (Sitzungen unter c.mu).
+// decKey/seal: Verdrahtung mit conn (Sitzungen unter c.own().mu).
 func (c *conn) decKey(sessID uint64) cipher.AEAD {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if s, ok := c.sessions[sessID]; ok {
+	c.own().mu.Lock()
+	defer c.own().mu.Unlock()
+	if s, ok := c.getSess(sessID); ok {
 		return s.dec
 	}
 	return nil
@@ -136,13 +136,13 @@ func (c *conn) seal(resp []byte, force bool) []byte {
 		return resp
 	}
 	sid := binary.LittleEndian.Uint64(resp[40:48])
-	c.mu.Lock()
-	s := c.sessions[sid]
+	c.own().mu.Lock()
+	s, _ := c.getSess(sid)
 	var g cipher.AEAD
 	if s != nil {
 		g = s.enc
 	}
-	c.mu.Unlock()
+	c.own().mu.Unlock()
 	if g == nil {
 		return resp
 	}
