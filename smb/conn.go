@@ -508,9 +508,6 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	}
 	snapP := "" // Vorgaengerversion: Pfad mit @GMT-Zeitmarke (prevver.go), nur lesend
 	if tm, rest, has := splitGMT(req.name); has {
-		if t.sh == nil || !t.sh.Snaps {
-			return fail(cmdCreate, statusObjectNameNotFound, h)
-		}
 		if req.disposition != 1 || req.delOnClose || req.access&snapDenyMask != 0 {
 			return fail(cmdCreate, statusAccessDenied, h)
 		}

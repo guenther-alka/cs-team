@@ -135,7 +135,7 @@ func (c *conn) handleEnumSnapshots(fid [16]byte, maxOut int, h parsedHeader) []b
 		return fail(cmdIoctl, statusBufferTooSmall, h)
 	}
 	var list []snapInfo
-	if of.sh != nil && of.sh.Snaps {
+	if of.sh != nil { // unabhaengig vom Schalter Snapshots (.zfs): wie der Kernel-SMB zeigt cs-team die Vorgaengerversionen immer
 		if base, _, ok := snapBase(of.sh.Root); ok {
 			list = listSnaps(base)
 		}
@@ -153,8 +153,11 @@ func (c *conn) handleEnumSnapshots(fid [16]byte, maxOut int, h parsedHeader) []b
 	binary.LittleEndian.PutUint32(out[0:4], uint32(len(list)))
 	binary.LittleEndian.PutUint32(out[8:12], uint32(size))
 	st := statusSuccess
-	if 12+size > maxOut {
-		st = statusBufferOverflow // nur der Kopf, NumberOfSnapShotsReturned = 0
+	if maxOut <= 16 {
+		// erste Abfrage des Windows-Clients (MaxOutputResponse 16): nur Anzahl und noetige Groesse, Status ERFOLG wie bei
+		// Samba; mit BUFFER_OVERFLOW fragt der Explorer nicht nach (Trace .203 09.12.26: 210 Snapshots, keine Liste)
+	} else if 12+size > maxOut {
+		st = statusBufferOverflow // Liste passt nicht: nur der Kopf, NumberOfSnapShotsReturned = 0
 	} else {
 		binary.LittleEndian.PutUint32(out[4:8], uint32(len(list)))
 		for _, w := range u {

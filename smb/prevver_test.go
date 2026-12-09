@@ -143,12 +143,23 @@ func TestEnumSnapshotsIoctl(t *testing.T) {
 		int(binary.LittleEndian.Uint32(out[8:12])) != size {
 		t.Fatalf("Overflow: Status %x, %d Byte", st, len(out))
 	}
+	// erste Abfrage des Explorers (16 Byte): Erfolg mit Anzahl und Groesse, keine Liste
+	st, out = run(16)
+	if st != 0 || len(out) != 12 || binary.LittleEndian.Uint32(out[0:4]) != 2 || binary.LittleEndian.Uint32(out[4:8]) != 0 ||
+		int(binary.LittleEndian.Uint32(out[8:12])) != size {
+		t.Fatalf("16-Byte-Abfrage: Status %x, %d Byte", st, len(out))
+	}
 	if st, _ = run(8); st != statusBufferTooSmall {
 		t.Fatalf("Puffer < 12: %x", st)
 	}
-	// ohne eingeschaltete Snapshots: erfolgreich, aber leer
+	// der Schalter Snapshots (.zfs) ist ohne Einfluss (ZFS-abgeleitete Freigaben haben ihn nicht)
 	c.files[id].sh = &Share{Name: "s", Root: root}
+	if st, out = run(4096); st != 0 || binary.LittleEndian.Uint32(out[0:4]) != 2 {
+		t.Fatalf("ohne Schalter: Status %x, %d Byte", st, len(out))
+	}
+	// Dataset ohne Snapshots: erfolgreich, aber leer
+	c.files[id].sh = &Share{Name: "s", Root: t.TempDir()}
 	if st, out = run(4096); st != 0 || binary.LittleEndian.Uint32(out[0:4]) != 0 || len(out) != 12 {
-		t.Fatalf("Snaps aus: Status %x, %d Byte", st, len(out))
+		t.Fatalf("keine Snapshots: Status %x, %d Byte", st, len(out))
 	}
 }
