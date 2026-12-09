@@ -133,7 +133,9 @@ func snapFilePath(root string, tm time.Time, rest string) (string, bool) {
 	tm = tm.UTC().Truncate(time.Second)
 	for _, s := range listSnaps(base) {
 		if s.t.Equal(tm) {
-			sroot := filepath.Join(base, ".zfs", "snapshot", s.name, sub)
+			mnt := filepath.Join(base, ".zfs", "snapshot", s.name)
+			os.ReadDir(mnt) // OpenZFS on Windows: Zugriff haengt den Snapshot ein; vorher meldet Stat Unsinn (kein Verzeichnis, Zeit 1601/2185)
+			sroot := filepath.Join(mnt, sub)
 			return resolvePath(sroot, rest)
 		}
 	}

@@ -606,6 +606,18 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 		}
 	}
 	fi, statErr := os.Stat(p)
+	if snapP != "" && rest == "" && (statErr != nil || !fi.IsDir()) { // Snapshot-Wurzel noch nicht eingehaengt: kurz warten und neu pruefen (Windows-Client schliesst sonst ohne Listing)
+		for i := 0; i < 5; i++ {
+			time.Sleep(100 * time.Millisecond)
+			os.ReadDir(p)
+			if fi, statErr = os.Stat(p); statErr == nil && fi.IsDir() {
+				break
+			}
+		}
+		if trace {
+			log.Printf("smb trace: snapshot stat retry %q -> err=%v isdir=%v", p, statErr, fi != nil && fi.IsDir())
+		}
+	}
 	exists := statErr == nil
 	if exists && req.disposition == 2 { // FILE_CREATE: muss neu sein
 		return fail(cmdCreate, statusObjectNameCollision, h)
@@ -1056,6 +1068,9 @@ func (c *conn) handleQueryInfo(msg []byte, h parsedHeader) []byte {
 	if !ok {
 		return fail(cmdQueryInfo, statusInvalidHandle, h)
 	}
+	if trace {
+		log.Printf("smb trace: queryinfo %q type %d class %d outbuf %d", of.relPath, req.infoType, req.class, req.outBufLen)
+	}
 	if req.infoType == infoTypeFile || req.infoType == infoTypeFilesystem {
 		var data []byte
 		if of.isPipe {
@@ -1076,6 +1091,9 @@ func (c *conn) handleQueryInfo(msg []byte, h parsedHeader) []byte {
 			fi, err := os.Stat(of.path)
 			if err != nil {
 				return fail(cmdQueryInfo, statusObjectNameNotFound, h)
+			}
+			if trace && strings.Contains(of.path, ".zfs") {
+				log.Printf("smb trace: queryinfo snapshot %q mode %v isdir %v mtime %s", of.path, fi.Mode(), fi.IsDir(), fi.ModTime().UTC().Format(time.RFC3339))
 			}
 			if data, ok = fileInfo(req.class, of, fi); !ok {
 				if trace {
