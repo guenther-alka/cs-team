@@ -53,6 +53,7 @@ const (
 	statusNotADirectory       uint32 = 0xC0000103
 	statusFileIsADirectory    uint32 = 0xC00000BA
 	statusNotSupported        uint32 = 0xC00000BB
+	statusInfoLenMismatch     uint32 = 0xC0000004 // STATUS_INFO_LENGTH_MISMATCH
 	statusBufferTooSmall      uint32 = 0xC0000023 // QueryInfo: Client-Puffer (OutputBufferLength) reicht nicht fuer die SD
 )
 

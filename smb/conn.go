@@ -987,6 +987,17 @@ func (c *conn) handleQueryInfo(msg []byte, h parsedHeader) []byte {
 	if req.infoType == infoTypeFile || req.infoType == infoTypeFilesystem {
 		var data []byte
 		if of.isPipe {
+			if req.infoType == infoTypeFile && req.class == 5 { // FileStandardInformation: der Windows-Client fragt sie bei jeder SID-Aufloesung (lsarpc) ab
+				data = make([]byte, 24) // Belegung 0, Laenge 0, ein Link, nicht zum Loeschen, keine Datei im Ordner-Sinn
+				binary.LittleEndian.PutUint32(data[16:20], 1)
+				if req.outBufLen > 0 && uint32(len(data)) > req.outBufLen {
+					return fail(cmdQueryInfo, statusInfoLenMismatch, h)
+				}
+				return append(header(cmdQueryInfo, statusSuccess, h.messageID, h.treeID, h.sessionID), queryInfoBody(data)...)
+			}
+			if trace {
+				log.Printf("smb trace: queryinfo on pipe %q type %d class %d not supported", of.relPath, req.infoType, req.class)
+			}
 			return fail(cmdQueryInfo, statusNotSupported, h)
 		}
 		if req.infoType == infoTypeFile {
@@ -1019,6 +1030,9 @@ func (c *conn) handleQueryInfo(msg []byte, h parsedHeader) []byte {
 		return append(header(cmdQueryInfo, st, h.messageID, h.treeID, h.sessionID), queryInfoBody(data)...)
 	}
 	if req.infoType != infoTypeSecurity {
+		if trace {
+			log.Printf("smb trace: queryinfo type %d class %d not supported (pipe=%v dir=%v)", req.infoType, req.class, of.isPipe, of.isDir)
+		}
 		return fail(cmdQueryInfo, statusNotSupported, h)
 	}
 	ctx := context.Background()

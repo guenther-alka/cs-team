@@ -7,7 +7,10 @@ package smb
 // Antwort nicht in MaxOutputResponse, geht der Anfang mit STATUS_BUFFER_OVERFLOW zurueck und der
 // Rest bleibt fuer den naechsten Read in pipe.out (Nachrichtenmodus wie bei Windows).
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"log"
+)
 
 const fsctlPipeTransceive uint32 = 0x0011C017
 
@@ -20,6 +23,9 @@ func (c *conn) handleIoctl(msg []byte, h parsedHeader) []byte {
 		return nil // dispatch antwortet NOT_SUPPORTED, die Verbindung bleibt bestehen
 	}
 	ctl := binary.LittleEndian.Uint32(b[4:8])
+	if trace {
+		log.Printf("smb trace: ioctl 0x%08x", ctl)
+	}
 	if ctl == fsctlEnumSnapshots { // Vorgaengerversionen (prevver.go)
 		var sid [16]byte
 		copy(sid[:], b[8:24])
