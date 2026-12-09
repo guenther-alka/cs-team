@@ -25,6 +25,14 @@ func (c *conn) handleIoctl(msg []byte, h parsedHeader) []byte {
 		copy(sid[:], b[8:24])
 		return c.handleEnumSnapshots(sid, int(binary.LittleEndian.Uint32(b[44:48])), h)
 	}
+	switch ctl { // serverseitiges Kopieren (copychunk.go)
+	case fsctlRequestResumeKey:
+		var rid [16]byte
+		copy(rid[:], b[8:24])
+		return c.handleResumeKey(rid, int(binary.LittleEndian.Uint32(b[44:48])), h)
+	case fsctlSrvCopyChunk, fsctlSrvCopyChunkWrite:
+		return c.handleCopyChunk(ctl, msg, h)
+	}
 	if ctl != fsctlPipeTransceive {
 		var oid [16]byte
 		copy(oid[:], b[8:24])

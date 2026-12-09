@@ -95,6 +95,9 @@ type conn struct {
 	trees         map[uint32]*tree
 	files         map[[16]byte]*openFile
 
+	ccOnce  sync.Once // serverseitiges Kopieren (copychunk.go): Wert dieser Verbindung im Fortsetzungsschluessel
+	ccNonce [8]byte
+
 	dialect uint16   // ausgehandelter Dialekt (0x0210 oder 0x0311), 0 vor dem Negotiate
 	preauth [64]byte // Preauth-Hash der Verbindung nach Negotiate (nur 0x0311)
 	cipher  uint16   // ausgehandelte Verschluesselung (crypt.go), 0 = keine gemeinsame
