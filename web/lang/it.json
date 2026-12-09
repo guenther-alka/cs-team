@@ -1395,5 +1395,6 @@
   "Leere Einträge entfernen": "Rimuovi voci vuote",
   "Keine leeren Einträge gefunden ({0} ACLs).": "Nessuna voce vuota trovata ({0} ACL).",
   "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} di {1} ACL memorizzate sono vuote (nessun proprietario, gruppo o diritto) e verranno rimosse. I permessi effettivi non cambiano. Lo stato precedente viene salvato come .pre-cleanup. Continuare?",
-  "Aufgeräumt": "Ripulito"
+  "Aufgeräumt": "Ripulito",
+  "Journal {0} KB": "Journal {0} KB"
 }

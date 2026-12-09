@@ -1395,5 +1395,6 @@
   "Leere Einträge entfernen": "Eliminar entradas vacías",
   "Keine leeren Einträge gefunden ({0} ACLs).": "No se encontraron entradas vacías ({0} ACL).",
   "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} de {1} ACL almacenadas están vacías (sin propietario, grupo ni derechos) y se eliminarán. Los permisos efectivos no cambian. El estado anterior se guarda como .pre-cleanup. ¿Continuar?",
-  "Aufgeräumt": "Limpiado"
+  "Aufgeräumt": "Limpiado",
+  "Journal {0} KB": "Diario {0} KB"
 }

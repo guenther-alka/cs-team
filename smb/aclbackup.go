@@ -160,14 +160,17 @@ type AclBackupInfo struct {
 
 // AclFileStatus: Zustand einer ACL-Datei
 type AclFileStatus struct {
-	Path     string          `json:"path"`
-	Exists   bool            `json:"exists"`
-	Bytes    int64           `json:"bytes"`
-	Modified time.Time       `json:"modified"`
-	Entries  int             `json:"entries"` // nur bei deep
-	OK       bool            `json:"ok"`
-	Err      string          `json:"err,omitempty"`
-	Backups  []AclBackupInfo `json:"backups"`
+	Path       string          `json:"path"`
+	Exists     bool            `json:"exists"`
+	Bytes      int64           `json:"bytes"`
+	Modified   time.Time       `json:"modified"`
+	Entries    int             `json:"entries"` // nur bei deep
+	OK         bool            `json:"ok"`
+	Err        string          `json:"err,omitempty"`
+	Journal    int64           `json:"journal"`              // Groesse der Journaldatei (0.84.0)
+	JournalOps int             `json:"journalOps,omitempty"` // nur bei deep: abgespielte Aenderungen
+	Note       string          `json:"note,omitempty"`       // nur bei deep: Hinweis (z.B. ignorierte letzte Journalzeile)
+	Backups    []AclBackupInfo `json:"backups"`
 }
 
 // AclFiles: alle dem Server bekannten ACL-Dateien (sortiert)
@@ -199,20 +202,23 @@ func AclFileInfo(path string, deep bool) AclFileStatus {
 	fi, err := os.Stat(path)
 	if err == nil {
 		st.Exists, st.Bytes, st.Modified = true, fi.Size(), fi.ModTime()
-		if deep {
-			b, rerr := os.ReadFile(path)
-			if rerr != nil {
-				st.OK, st.Err = false, rerr.Error()
-			} else if cerr := checkSum(path, b); cerr != nil {
-				st.OK, st.Err = false, cerr.Error()
-			} else if n, perr := parseAclMap(b); perr != nil {
-				st.OK, st.Err = false, perr.Error()
-			} else {
-				st.Entries = n
-			}
-		}
 	} else if !os.IsNotExist(err) {
 		st.OK, st.Err = false, err.Error()
+	}
+	if ji, jerr := os.Stat(path + ".journal"); jerr == nil {
+		st.Journal = ji.Size()
+	}
+	if deep && (st.Exists || st.Journal > 0) { // Momentaufnahme (Summe, JSON) und Journal pruefen, nichts veraendern
+		t := newJSONAclStore0(path)
+		t.ro = true
+		t.mu.Lock()
+		lerr := t.ensureLoaded()
+		t.mu.Unlock()
+		if lerr != nil {
+			st.OK, st.Err = false, lerr.Error()
+		} else {
+			st.Entries, st.JournalOps, st.Note = len(t.m), t.jops, t.jwarn
+		}
 	}
 	for i := 1; i <= 50; i++ {
 		bp := fmt.Sprintf("%s.bak%d", path, i)
@@ -253,11 +259,11 @@ func RestoreAclBackup(path, name string) error {
 	if _, err := parseAclMap(b); err != nil {
 		return fmt.Errorf("backup %s is not valid: %v", name, err)
 	}
+	st.ioMu.Lock() // kein laufendes Schreiben darf die zurueckgespielte Datei danach ueberschreiben (Reihenfolge ioMu -> mu)
+	defer st.ioMu.Unlock()
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	st.ioMu.Lock() // kein laufendes Schreiben darf die zurueckgespielte Datei danach ueberschreiben
-	defer st.ioMu.Unlock()
-	st.written = st.seq
+	st.jbuf, st.forceSnap = nil, false
 	if st.timer != nil {
 		st.timer.Stop()
 		st.timer = nil
@@ -278,6 +284,8 @@ func RestoreAclBackup(path, name string) error {
 		os.Remove(tmp)
 		return err
 	}
+	os.Remove(path + ".journal") // gehoert zur ueberschriebenen Momentaufnahme
+	st.jSize, st.baseSum = 0, ""
 	st.loaded, st.bad = false, nil // beim naechsten Zugriff neu laden
 	st.m = map[string]Acl{}
 	st.pre = map[string]int{}

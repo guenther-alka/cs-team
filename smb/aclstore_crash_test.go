@@ -97,6 +97,8 @@ func TestAclCrashBetweenSteps(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, ".smb-acl.json")
 	aclFlushDelay = 0
+	aclJournalOn = false
+	defer func() { aclJournalOn = true }()
 	s := newJSONAclStore(p)
 	a := Acl{Owner: tOwnA, Aces: []Ace{{Type: Allow, Subject: tOwnB, Rights: RightRead}}}
 	if err := s.Set("one", a); err != nil {

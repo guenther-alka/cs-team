@@ -1395,5 +1395,6 @@
   "Leere Einträge entfernen": "Видалити порожні записи",
   "Keine leeren Einträge gefunden ({0} ACLs).": "Порожніх записів не знайдено ({0} ACL).",
   "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} з {1} збережених ACL порожні (немає власника, групи, прав) і будуть видалені. Дійсні права не змінюються. Старий стан буде збережено як .pre-cleanup. Продовжити?",
-  "Aufgeräumt": "Очищено"
+  "Aufgeräumt": "Очищено",
+  "Journal {0} KB": "Журнал {0} КБ"
 }

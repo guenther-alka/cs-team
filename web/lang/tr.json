@@ -1395,5 +1395,6 @@
   "Leere Einträge entfernen": "Boş kayıtları kaldır",
   "Keine leeren Einträge gefunden ({0} ACLs).": "Boş kayıt bulunamadı ({0} ACL).",
   "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} / {1} kayıtlı ACL boş (sahip, grup, hak yok) ve kaldırılacak. Etkin izinler değişmez. Eski durum .pre-cleanup olarak saklanır. Devam edilsin mi?",
-  "Aufgeräumt": "Temizlendi"
+  "Aufgeräumt": "Temizlendi",
+  "Journal {0} KB": "Günlük {0} KB"
 }

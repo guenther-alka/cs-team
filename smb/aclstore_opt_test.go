@@ -336,6 +336,8 @@ func TestAclRestoreNotOverwritten(t *testing.T) {
 	old := aclFlushDelay
 	aclFlushDelay = time.Hour
 	defer func() { aclFlushDelay = old }()
+	aclJournalOn = false
+	defer func() { aclJournalOn = true }()
 	oldKeep := aclBackupKeep.Load()
 	oldEvery := aclBackupEvery.Load()
 	SetAclBackup(3, time.Minute)

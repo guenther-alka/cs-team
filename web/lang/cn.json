@@ -1395,5 +1395,6 @@
   "Leere Einträge entfernen": "删除空条目",
   "Keine leeren Einträge gefunden ({0} ACLs).": "未找到空条目（{0} 个 ACL）。",
   "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "已存储的 {1} 个 ACL 中有 {0} 个为空（无所有者、无组、无权限），将被删除。有效权限不变。旧状态会保存为 .pre-cleanup。继续？",
-  "Aufgeräumt": "已清理"
+  "Aufgeräumt": "已清理",
+  "Journal {0} KB": "日志 {0} KB"
 }

@@ -11,6 +11,8 @@ func TestAclBackupChecksumRestore(t *testing.T) {
 	oldDelay := aclFlushDelay
 	aclFlushDelay = 0
 	defer func() { aclFlushDelay = oldDelay; SetAclBackup(7, 24*time.Hour) }()
+	aclJournalOn = false
+	defer func() { aclJournalOn = true }()
 	SetAclBackup(3, time.Minute)
 
 	path := filepath.Join(t.TempDir(), ".smb-acl.json")
@@ -84,6 +86,8 @@ func TestAclBackupOffAndOldFile(t *testing.T) {
 	oldDelay := aclFlushDelay
 	aclFlushDelay = 0
 	defer func() { aclFlushDelay = oldDelay; SetAclBackup(7, 24*time.Hour) }()
+	aclJournalOn = false
+	defer func() { aclJournalOn = true }()
 	SetAclBackup(0, time.Hour)
 	path := filepath.Join(t.TempDir(), ".smb-acl.json")
 	// Datei aus einer Version ohne Pruefsumme: wird akzeptiert, die Summe entsteht beim ersten Speichern

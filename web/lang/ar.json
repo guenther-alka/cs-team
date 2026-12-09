@@ -1395,5 +1395,6 @@
   "Leere Einträge entfernen": "إزالة الإدخالات الفارغة",
   "Keine leeren Einträge gefunden ({0} ACLs).": "لم يتم العثور على إدخالات فارغة ({0} ACL).",
   "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} من {1} من قوائم ACL المخزّنة فارغة (بدون مالك أو مجموعة أو صلاحيات) وستُحذف. الصلاحيات الفعّالة لا تتغير. الحالة القديمة تُحفظ كـ .pre-cleanup. هل تريد المتابعة؟",
-  "Aufgeräumt": "تم التنظيف"
+  "Aufgeräumt": "تم التنظيف",
+  "Journal {0} KB": "السجل {0} KB"
 }

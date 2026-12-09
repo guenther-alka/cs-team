@@ -1395,5 +1395,6 @@
   "Leere Einträge entfernen": "空のエントリを削除",
   "Keine leeren Einträge gefunden ({0} ACLs).": "空のエントリはありません（{0} ACL）。",
   "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "保存されている {1} 件の ACL のうち {0} 件は空（所有者・グループ・権限なし）で、削除されます。有効な権限は変わりません。以前の状態は .pre-cleanup として保存されます。続行しますか？",
-  "Aufgeräumt": "整理しました"
+  "Aufgeräumt": "整理しました",
+  "Journal {0} KB": "ジャーナル {0} KB"
 }
