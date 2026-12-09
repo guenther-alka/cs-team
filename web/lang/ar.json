@@ -1396,5 +1396,8 @@
   "Keine leeren Einträge gefunden ({0} ACLs).": "لم يتم العثور على إدخالات فارغة ({0} ACL).",
   "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} من {1} من قوائم ACL المخزّنة فارغة (بدون مالك أو مجموعة أو صلاحيات) وستُحذف. الصلاحيات الفعّالة لا تتغير. الحالة القديمة تُحفظ كـ .pre-cleanup. هل تريد المتابعة؟",
   "Aufgeräumt": "تم التنظيف",
-  "Journal {0} KB": "السجل {0} KB"
+  "Journal {0} KB": "السجل {0} KB",
+ "In Betriebssystem übertragen": "نقل إلى نظام التشغيل",
+ "Alle gespeicherten ACLs der Freigaben jetzt in die ACL des Betriebssystems übertragen? Die ACL-Datei bleibt maßgeblich. Die Übertragung läuft im Hintergrund, Fehler stehen im Log.": "هل تريد نقل كل قوائم ACL المحفوظة للمشاركات الآن إلى ACL نظام التشغيل؟ يبقى ملف ACL هو المرجع. تتم العملية في الخلفية وتظهر الأخطاء في السجل.",
+ "{0} ACLs vorgemerkt": "تمت جدولة {0} ACL"
 }

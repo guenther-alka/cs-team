@@ -1396,5 +1396,8 @@
   "Keine leeren Einträge gefunden ({0} ACLs).": "未找到空条目（{0} 个 ACL）。",
   "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "已存储的 {1} 个 ACL 中有 {0} 个为空（无所有者、无组、无权限），将被删除。有效权限不变。旧状态会保存为 .pre-cleanup。继续？",
   "Aufgeräumt": "已清理",
-  "Journal {0} KB": "日志 {0} KB"
+  "Journal {0} KB": "日志 {0} KB",
+ "In Betriebssystem übertragen": "同步到操作系统",
+ "Alle gespeicherten ACLs der Freigaben jetzt in die ACL des Betriebssystems übertragen? Die ACL-Datei bleibt maßgeblich. Die Übertragung läuft im Hintergrund, Fehler stehen im Log.": "现在将共享的所有已保存 ACL 写入操作系统的 ACL？ACL 文件仍然是唯一依据。同步在后台进行，错误会记录在日志中。",
+ "{0} ACLs vorgemerkt": "已排队 {0} 个 ACL"
 }

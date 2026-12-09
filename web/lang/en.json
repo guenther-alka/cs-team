@@ -1394,5 +1394,8 @@
   "Keine leeren Einträge gefunden ({0} ACLs).": "No empty entries found ({0} ACLs).",
   "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} of {1} stored ACLs are empty (no owner, no group, no rights) and will be removed. The effective permissions do not change. The old state is saved as .pre-cleanup. Continue?",
   "Aufgeräumt": "Cleaned up",
-  "Journal {0} KB": "Journal {0} KB"
+  "Journal {0} KB": "Journal {0} KB",
+ "In Betriebssystem übertragen": "Transfer to operating system",
+ "Alle gespeicherten ACLs der Freigaben jetzt in die ACL des Betriebssystems übertragen? Die ACL-Datei bleibt maßgeblich. Die Übertragung läuft im Hintergrund, Fehler stehen im Log.": "Write all stored ACLs of the shares into the ACL of the operating system now? The ACL file stays authoritative. The transfer runs in the background, errors are written to the log.",
+ "{0} ACLs vorgemerkt": "{0} ACLs queued"
 }

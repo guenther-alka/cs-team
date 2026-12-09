@@ -252,3 +252,60 @@ func TestMirrorLive(t *testing.T) {
 		t.Fatalf("Datei nicht mehr lesbar: %v", err)
 	}
 }
+
+// MirrorAll: alle gespeicherten ACLs einer ACL-Datei werden vorgemerkt und ausgefuehrt
+func TestMirrorAll(t *testing.T) {
+	oldOn, oldExec, oldOS := aclMirrorOn, mirrorExec, mirrorGoos
+	defer func() { aclMirrorOn, mirrorExec, mirrorGoos = oldOn, oldExec, oldOS }()
+	aclMirrorOn, mirrorGoos = true, "linux"
+	var mu sync.Mutex
+	var calls []string
+	mirrorExec = func(argv []string) (string, error) {
+		mu.Lock()
+		calls = append(calls, strings.Join(argv, " "))
+		mu.Unlock()
+		return "", nil
+	}
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "ordner"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "ordner", "a.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	aclFile := filepath.Join(t.TempDir(), ".smb-acl-mirrorall.json")
+	st := newJSONAclStore(aclFile)
+	stm := store.NewMem()
+	dom, _ := DomainSID(context.Background(), stm)
+	acl := Acl{Aces: []Ace{{Type: Allow, Subject: UserSID(dom, 10005), Rights: RightRead}, {Type: Allow, Subject: everyoneSID, Rights: RightRead}}}
+	if err := st.Set("ordner", acl); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Set(`ordner\a.txt`, acl); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Set("weg.txt", acl); err != nil { // gibt es nicht auf der Platte: wird uebersprungen
+		t.Fatal(err)
+	}
+	s := &Server{Store: stm, LookupID: func(_ context.Context, id int, group bool) (string, bool) { return "alice", true }}
+	n, err := s.MirrorAll(aclFile, root)
+	if err != nil || n != 2 {
+		t.Fatalf("vorgemerkt %d, Fehler %v (erwartet 2)", n, err)
+	}
+	if !aclMirrorQ.waitIdle(5 * time.Second) {
+		t.Fatal("Warteschlange wurde nicht leer")
+	}
+	mu.Lock()
+	// Ordner: setfacl -b -m, -k, -d -m (3 Befehle) + Datei: -b -m (1 Befehl)
+	if len(calls) != 4 {
+		t.Fatalf("Befehle: %q", calls)
+	}
+	mu.Unlock()
+	if _, err := s.MirrorAll(filepath.Join(t.TempDir(), "unbekannt.json"), root); err == nil {
+		t.Fatal("unbekannte ACL-Datei muss einen Fehler liefern")
+	}
+	aclMirrorOn = false
+	if _, err := s.MirrorAll(aclFile, root); err != ErrMirrorOff {
+		t.Fatalf("abgeschaltet: %v", err)
+	}
+}

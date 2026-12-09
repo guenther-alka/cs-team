@@ -1396,5 +1396,8 @@
   "Keine leeren Einträge gefunden ({0} ACLs).": "Boş kayıt bulunamadı ({0} ACL).",
   "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} / {1} kayıtlı ACL boş (sahip, grup, hak yok) ve kaldırılacak. Etkin izinler değişmez. Eski durum .pre-cleanup olarak saklanır. Devam edilsin mi?",
   "Aufgeräumt": "Temizlendi",
-  "Journal {0} KB": "Günlük {0} KB"
+  "Journal {0} KB": "Günlük {0} KB",
+ "In Betriebssystem übertragen": "İşletim sistemine aktar",
+ "Alle gespeicherten ACLs der Freigaben jetzt in die ACL des Betriebssystems übertragen? Die ACL-Datei bleibt maßgeblich. Die Übertragung läuft im Hintergrund, Fehler stehen im Log.": "Paylaşımların kayıtlı tüm ACL’leri şimdi işletim sisteminin ACL’sine aktarılsın mı? ACL dosyası geçerli kaynak olmaya devam eder. Aktarma arka planda yapılır, hatalar günlüğe yazılır.",
+ "{0} ACLs vorgemerkt": "{0} ACL sıraya alındı"
 }

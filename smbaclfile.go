@@ -5,6 +5,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"path/filepath"
@@ -125,6 +126,32 @@ func smbAclFileRoutes(mux *http.ServeMux, admin func(http.HandlerFunc) http.Hand
 			}
 			m := smbC.status()
 			m["cleanup"] = map[string]int{"total": total, "redundant": red}
+			json.NewEncoder(w).Encode(m)
+		case "mirror": // alle gespeicherten ACLs ins Betriebssystem uebertragen (smb/aclmirror.go)
+			smbC.mu.Lock()
+			srv := smbC.srv
+			roots := smbC.aclRootsLocked()
+			smbC.mu.Unlock()
+			if srv == nil {
+				http.Error(w, "SMB server is not running", http.StatusConflict)
+				return
+			}
+			queued := 0
+			for p, nr := range roots {
+				n, err := srv.MirrorAll(p, nr[1])
+				if errors.Is(err, smb.ErrMirrorOff) {
+					http.Error(w, err.Error(), http.StatusConflict)
+					return
+				}
+				if err != nil {
+					log.Printf("smb: ACL mirror of %s: %v", p, err)
+					continue
+				}
+				queued += n
+			}
+			log.Printf("audit: smb ACLs queued for mirroring into the OS by %s: %d paths", auth.User(r.Context()), queued)
+			m := smbC.status()
+			m["mirror"] = map[string]int{"queued": queued}
 			json.NewEncoder(w).Encode(m)
 		case "restore":
 			if err := smb.RestoreAclBackup(in.Path, in.Name); err != nil {

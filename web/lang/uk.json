@@ -1396,5 +1396,8 @@
   "Keine leeren Einträge gefunden ({0} ACLs).": "Порожніх записів не знайдено ({0} ACL).",
   "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} з {1} збережених ACL порожні (немає власника, групи, прав) і будуть видалені. Дійсні права не змінюються. Старий стан буде збережено як .pre-cleanup. Продовжити?",
   "Aufgeräumt": "Очищено",
-  "Journal {0} KB": "Журнал {0} КБ"
+  "Journal {0} KB": "Журнал {0} КБ",
+ "In Betriebssystem übertragen": "Перенести в операційну систему",
+ "Alle gespeicherten ACLs der Freigaben jetzt in die ACL des Betriebssystems übertragen? Die ACL-Datei bleibt maßgeblich. Die Übertragung läuft im Hintergrund, Fehler stehen im Log.": "Перенести зараз усі збережені ACL спільних ресурсів у ACL операційної системи? Файл ACL залишається основним. Перенесення виконується у фоні, помилки записуються в журнал.",
+ "{0} ACLs vorgemerkt": "У чергу поставлено ACL: {0}"
 }

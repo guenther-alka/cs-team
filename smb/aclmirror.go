@@ -19,12 +19,15 @@ package smb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
 	"os/exec"
 	"os/user"
+	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -604,15 +607,69 @@ func runMirrorJob(j mirrorJob) error {
 }
 
 // mirrorACL: wirksame ACL eines Pfads zur Nachfuehrung vormerken (kehrt sofort zurueck)
-func (s *Server) mirrorACL(path string, isDir bool, eff Acl) {
+func (s *Server) mirrorACL(path string, isDir bool, eff Acl) bool {
 	if !aclMirrorOn || path == "" || strings.Contains(filepathToSlash(path), "/.zfs/") {
-		return
+		return false
 	}
 	ents := s.mirrorEnts(context.Background(), eff)
 	if len(ents) == 0 {
-		return
+		return false
 	}
 	aclMirrorQ.add(mirrorJob{path: path, isDir: isDir, protected: eff.Protected, ents: ents})
+	return true
+}
+
+// ErrMirrorOff: die Nachfuehrung ist abgeschaltet (CS_ACL_MIRROR=0)
+var ErrMirrorOff = errors.New("ACL mirroring is switched off (CS_ACL_MIRROR=0)")
+
+// storedKeys: alle Pfade mit gespeicherter ACL, Eltern vor Kindern
+func (s *jsonAclStore) storedKeys() ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.ensureLoaded(); err != nil {
+		return nil, err
+	}
+	keys := make([]string, 0, len(s.m))
+	for k := range s.m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys, nil
+}
+
+// MirrorAll: alle gespeicherten ACLs der ACL-Datei path (Freigabewurzel root) zur Nachfuehrung vormerken
+// (Aktion "In Betriebssystem uebertragen", etwa nach einem Wechsel oder nach Fehlern). Es sind die Objekte mit eigener
+// ACL; Unterobjekte ohne eigene ACL folgen ihrer Vererbung nicht nachtraeglich. Liefert die Zahl der vorgemerkten Pfade.
+func (s *Server) MirrorAll(path, root string) (int, error) {
+	if !aclMirrorOn {
+		return 0, ErrMirrorOff
+	}
+	aclRegMu.Lock()
+	st := aclReg[path]
+	aclRegMu.Unlock()
+	if st == nil {
+		return 0, fmt.Errorf("unknown ACL file %q", path)
+	}
+	keys, err := st.storedKeys()
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, k := range keys {
+		p := filepath.Join(root, filepath.FromSlash(k))
+		fi, err := os.Lstat(p)
+		if err != nil || fi.Mode()&os.ModeSymlink != 0 {
+			continue
+		}
+		eff, err := resolveACL(st, root, k, "", "")
+		if err != nil {
+			continue
+		}
+		if s.mirrorACL(p, fi.IsDir(), eff) {
+			n++
+		}
+	}
+	return n, nil
 }
 
 func filepathToSlash(p string) string { return strings.ReplaceAll(p, `\`, "/") }

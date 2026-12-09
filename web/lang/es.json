@@ -1396,5 +1396,8 @@
   "Keine leeren Einträge gefunden ({0} ACLs).": "No se encontraron entradas vacías ({0} ACL).",
   "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} de {1} ACL almacenadas están vacías (sin propietario, grupo ni derechos) y se eliminarán. Los permisos efectivos no cambian. El estado anterior se guarda como .pre-cleanup. ¿Continuar?",
   "Aufgeräumt": "Limpiado",
-  "Journal {0} KB": "Diario {0} KB"
+  "Journal {0} KB": "Diario {0} KB",
+ "In Betriebssystem übertragen": "Transferir al sistema operativo",
+ "Alle gespeicherten ACLs der Freigaben jetzt in die ACL des Betriebssystems übertragen? Die ACL-Datei bleibt maßgeblich. Die Übertragung läuft im Hintergrund, Fehler stehen im Log.": "¿Transferir ahora todas las ACL guardadas de los recursos compartidos a la ACL del sistema operativo? El archivo ACL sigue siendo la referencia. La transferencia se hace en segundo plano y los errores quedan en el registro.",
+ "{0} ACLs vorgemerkt": "{0} ACL en cola"
 }

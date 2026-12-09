@@ -1396,5 +1396,8 @@
   "Keine leeren Einträge gefunden ({0} ACLs).": "Nie znaleziono pustych wpisów ({0} ACL).",
   "{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?": "{0} z {1} zapisanych ACL jest pustych (brak właściciela, grupy i praw) i zostanie usuniętych. Skuteczne uprawnienia się nie zmieniają. Stary stan zostanie zapisany jako .pre-cleanup. Kontynuować?",
   "Aufgeräumt": "Wyczyszczono",
-  "Journal {0} KB": "Dziennik {0} KB"
+  "Journal {0} KB": "Dziennik {0} KB",
+ "In Betriebssystem übertragen": "Przenieś do systemu operacyjnego",
+ "Alle gespeicherten ACLs der Freigaben jetzt in die ACL des Betriebssystems übertragen? Die ACL-Datei bleibt maßgeblich. Die Übertragung läuft im Hintergrund, Fehler stehen im Log.": "Przenieść teraz wszystkie zapisane listy ACL udziałów do ACL systemu operacyjnego? Plik ACL pozostaje wiążący. Przenoszenie odbywa się w tle, błędy trafiają do dziennika.",
+ "{0} ACLs vorgemerkt": "Zakolejkowano {0} ACL"
 }

@@ -3987,7 +3987,7 @@ function smbPanel(o,s){
   const abk=s.aclBak||{keep:7,hours:24},afl=s.aclFiles||[];
   const aclSet='<div class="panel"><b>'+t('ACL-Datei')+'</b>'+
     '<div class="muted row">'+t('Die Zugriffsrechte (ACL) der Freigaben liegen in .smb-acl*.json-Dateien. Der Server prüft sie beim Laden per Prüfsumme, legt Backups an und kann ein Backup wiederherstellen. Die aktuelle Datei wird dabei als .pre-restore gesichert.')+'</div>'+
-    '<div class="row">'+t('Backups behalten (Anzahl, 0 = keine)')+': <input id="acl_keep" type="number" min="0" max="50" style="width:60px" value="'+(abk.keep||0)+'"> '+t('Abstand')+': <select id="acl_hours"><option value="1"'+(abk.hours==1?' selected':'')+'>'+t('stündlich')+'</option><option value="24"'+(abk.hours!=1?' selected':'')+'>'+t('täglich')+'</option></select> <button id="acl_save" type="button">'+t('Speichern')+'</button> <button id="acl_check" type="button">'+t('Jetzt prüfen')+'</button> <button id="acl_clean" type="button">'+t('Leere Einträge entfernen')+'</button></div>'+
+    '<div class="row">'+t('Backups behalten (Anzahl, 0 = keine)')+': <input id="acl_keep" type="number" min="0" max="50" style="width:60px" value="'+(abk.keep||0)+'"> '+t('Abstand')+': <select id="acl_hours"><option value="1"'+(abk.hours==1?' selected':'')+'>'+t('stündlich')+'</option><option value="24"'+(abk.hours!=1?' selected':'')+'>'+t('täglich')+'</option></select> <button id="acl_save" type="button">'+t('Speichern')+'</button> <button id="acl_check" type="button">'+t('Jetzt prüfen')+'</button> <button id="acl_clean" type="button">'+t('Leere Einträge entfernen')+'</button> <button id="acl_mirror" type="button">'+t('In Betriebssystem übertragen')+'</button></div>'+
     (afl.length?'<table style="border-collapse:collapse;width:100%"><tr>'+['Freigabe','Datei','Größe','geändert','Status','Backup'].map(h=>'<th style="text-align:left;padding:2px 8px">'+t(h)+'</th>').join('')+'</tr>'+
       afl.map((f,i)=>{const td=x=>'<td style="padding:2px 8px;border-bottom:1px solid #ddd;vertical-align:top">'+x+'</td>';
         const st=!f.exists?t('noch keine ACL-Datei'):(f.ok?t('in Ordnung')+(f.deep?' ('+t('{0} ACLs',f.entries||0)+')':'')+(f.journal?' · '+t('Journal {0} KB',Math.round(f.journal/102.4)/10):'')+(f.note?' · '+esc(f.note):''):'<b>'+t('beschädigt')+'</b>: '+esc(f.err||''));
@@ -4230,6 +4230,10 @@ S.set={
       if(!c.redundant){alert(t('Keine leeren Einträge gefunden ({0} ACLs).',c.total));return;}
       if(!confirm(t('{0} von {1} gespeicherten ACLs sind leer (kein Besitzer, keine Gruppe, keine Rechte) und werden entfernt. Die wirksamen Rechte ändern sich nicht. Der alte Stand wird als .pre-cleanup gesichert. Fortfahren?',c.redundant,c.total)))return;
       if(await aclPost({action:'cleanup'}))alert(t('Aufgeräumt'));
+    };
+    if($('#acl_mirror'))$('#acl_mirror').onclick=async()=>{
+      if(!confirm(t('Alle gespeicherten ACLs der Freigaben jetzt in die ACL des Betriebssystems übertragen? Die ACL-Datei bleibt maßgeblich. Die Übertragung läuft im Hintergrund, Fehler stehen im Log.')))return;
+      const r=await aclPost({action:'mirror'});if(r)alert(t('{0} ACLs vorgemerkt',(r.mirror||{}).queued||0));
     };
     document.querySelectorAll('.acl_rest').forEach(b=>b.onclick=async()=>{
       const i=parseInt(b.dataset.i),f=((this.smbs||{}).aclFiles||[])[i];if(!f)return;const n=$('#acl_b'+i).value;
