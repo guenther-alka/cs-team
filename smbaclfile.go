@@ -38,7 +38,7 @@ func (k *smbCtl) aclFilesLocked(deep bool) []map[string]any {
 	label := map[string]string{}
 	pn, pr := primaryShare()
 	if pr != "" {
-		label[filepath.Join(filepath.Dir(pr), ".smb-acl.json")] = pn
+		label[primaryACLFile(pr)] = pn
 	}
 	for _, s := range k.cfg.Shares {
 		label[k.shareACLFile(s.Name)] = s.Name

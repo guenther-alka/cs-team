@@ -55,8 +55,8 @@ func (k *smbCtl) auditStatus(c smbSettings) map[string]any {
 	return m
 }
 
-// newSMBAuditor: Ordner CS_AUDIT_DIR oder "audit" neben der team.cfg
-func newSMBAuditor() *smb.Auditor {
+// newSMBAuditor: Ordner CS_AUDIT_DIR, sonst <CS_DIR>/.csteam/audit, ohne Ordner-Speicher "audit" neben der team.cfg
+func newSMBAuditor(standby bool) *smb.Auditor {
 	dir := os.Getenv("CS_AUDIT_DIR")
 	if dir == "" {
 		base := "."
@@ -64,6 +64,12 @@ func newSMBAuditor() *smb.Auditor {
 			base = filepath.Dir(confFile)
 		}
 		dir = filepath.Join(base, "audit")
+		if d := dataSub("audit"); d != "" { // im Speicherordner: repliziert, im Failover vorhanden
+			if !standby {
+				migrateAuditDir(d, dir)
+			}
+			dir = d
+		}
 	}
 	a, err := smb.NewAuditor(dir)
 	if err != nil {

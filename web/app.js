@@ -3803,7 +3803,7 @@ function oidcPanel(o){
   const sec=set=>t('Secret')+(set?' ✓':'');
   return '<div class="panel"><b>'+t('Anmeldung mit Anbieter (OIDC)')+'</b> <small class="muted">'+t('Google und Microsoft: Client-ID und Secret aus der Entwicklerkonsole des Anbieters eintragen. Ist ein Anbieter ausgefüllt, steht er auf der Anmeldeseite und bei der Passwortwahl zur Wahl; die Benutzer verknüpfen ihr Konto danach selbst.')+'</small>'+
    (o.form?'':'<div class="row">'+t('Das Anmeldeformular ist aus (CS_LOGIN_FORM=0): OIDC ist nicht möglich.')+'</div>')+
-   '<div class="row">'+(o.redirect?t('Rücksprungadresse (beim Anbieter eintragen): ')+'<code>'+esc(o.redirect)+'</code>':'<b>'+t('Es fehlt eine öffentliche Adresse mit https:// (Netzwerk, oben). Ohne sie bleibt OIDC aus.')+'</b>')+'</div>'+
+   '<div class="row">'+(o.redirect?t('Rücksprungadresse (beim Anbieter eintragen): ')+'<code>'+esc(o.redirect)+'</code>':'<b>'+t('Es fehlt eine öffentliche Adresse mit https:// (Pfad, oben). Ohne sie bleibt OIDC aus.')+'</b>')+'</div>'+
    '<div class="row"><b>Google</b>'+st(o.googleOn)+'<br><input id="soi_gid" style="width:330px" autocomplete="off" placeholder="'+esc(t('Google Client-ID'))+'" value="'+esc(o.googleId||'')+'"> '+
     '<input id="soi_gsec" type="password" autocomplete="new-password" style="width:260px" placeholder="'+esc(t('Google Client-Secret (leer = unverändert)'))+(o.googleSet?' ✓':'')+'"> '+
     '<button id="soigclr" type="button">'+t('Entfernen')+'</button></div>'+
@@ -4097,7 +4097,7 @@ S.set={
        '<div class="panel"><b>'+t('Anmeldung an cs-team')+'</b>'+
        '<div class="row"><select id="slmode">'+[['regular','Normal (alle Benutzer)'],['admins','Nur Admins'],['usermenu','Nur Benutzermenü']].map(x=>'<option value="'+x[0]+'"'+((c.loginMode||'regular')==x[0]?' selected':'')+'>'+esc(t(x[1]))+'</option>').join('')+'</select></div>'+
        '<div class="muted">'+t('Nur Admins: nur globale Admins können sich anmelden (auch WebDAV/CalDAV), z.B. kurz für Wartung. Nur Benutzermenü: alle anderen sehen nur ihre Konto-Seite (Passwort, Zwei-Faktor, eigene Daten), z.B. für reinen SMB-Betrieb. SMB-Anmeldungen sind nicht betroffen, Admins nie.')+'</div></div>'+
-       '<div class="panel"><b>'+t('Netzwerk')+'</b>'+
+       '<div class="panel"><b>'+t('Pfad')+'</b>'+
        '<div class="row"><input disabled style="width:380px" value="'+esc((c.napp||{}).dir||t('(Objektspeicher/S3 oder Arbeitsspeicher, kein Ordner)'))+'"> '+t('Speicherordner')+'</div>'+
        '<div class="row"><input disabled style="width:90px" value="'+esc((c.napp||{}).listen||'')+'"> '+t('Port')+'</div>'+
        '<div class="muted row">'+t('Speicherordner und Port werden im napp-it-Menü eingestellt (Startparameter von cs-team); hier nur zur Anzeige.')+'</div>'+

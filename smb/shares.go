@@ -50,6 +50,15 @@ func (sh *Share) acl() AclBackend {
 // SetShares: weitere Freigaben (ohne die cs-team-Freigabe) ersetzen. Bestehende Verbindungen auf eine
 // entfernte Freigabe behalten ihren Baum bis zum Trennen.
 func (s *Server) SetShares(list []*Share) {
+	ok := list[:0:0]
+	for _, sh := range list {
+		if InCsteam(sh.Root) {
+			log.Printf("smb: share %q refused: %s lies in a .csteam folder (never shared)", sh.Name, sh.Root)
+			continue
+		}
+		ok = append(ok, sh)
+	}
+	list = ok
 	for _, sh := range list {
 		if f, ok := sh.Acl.(interface{ setFold(bool) }); ok && sh.Mode == ShareFiles {
 			f.setFold(caseInsensitiveFS(sh.Root))
@@ -93,6 +102,9 @@ var hiddenRoots = []string{"$EXTEND", ".$EXTEND", ".csteam", ".Spotlight-V100", 
 // isHiddenRoot: Verwaltungsordner des illumos-Kernel-SMB an der Dataset-Wurzel ($EXTEND, .$EXTEND: Quota-Datei) -
 // fuer Clients unsichtbar und nicht erreichbar (wie beim Kernel-SMB selbst).
 func isHiddenRoot(rel string) bool {
+	if hasCsteam(rel) { // .csteam (Daten von cs-team: ACL, Audit, Konten) auf jeder Ebene, nie per SMB
+		return true
+	}
 	if i := strings.IndexByte(rel, '\\'); i >= 0 {
 		rel = rel[:i]
 	}
@@ -137,6 +149,15 @@ func shareDirNames(sh *Share, p string) ([]string, error) {
 			}
 		}
 		names = l
+	}
+	if err == nil && sh != nil { // .csteam in jedem Ordner verstecken, nicht nur an der Wurzel
+		k := names[:0]
+		for _, n := range names {
+			if !strings.EqualFold(n, ".csteam") {
+				k = append(k, n)
+			}
+		}
+		names = k
 	}
 	if err != nil || sh == nil || p != filepath.Clean(sh.Root) {
 		return names, err

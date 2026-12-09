@@ -34,7 +34,7 @@ func (k *smbCtl) aclRootsLocked() map[string][2]string {
 	out := map[string][2]string{}
 	pn, pr := primaryShare()
 	if pr != "" {
-		out[filepath.Join(filepath.Dir(pr), ".smb-acl.json")] = [2]string{pn, pr}
+		out[primaryACLFile(pr)] = [2]string{pn, pr}
 	}
 	for _, s := range k.cfg.Shares {
 		out[k.shareACLFile(s.Name)] = [2]string{s.Name, s.Path}

@@ -113,6 +113,9 @@ func checkShare(c smbSettings, in smbShare) error {
 	if fi, err := os.Stat(in.Path); err != nil || !fi.IsDir() {
 		return errors.New("path is not an existing folder")
 	}
+	if smb.InCsteam(in.Path) {
+		return errors.New("a .csteam folder holds cs-team data and is never shared")
+	}
 	return checkOverlap(c, in)
 }
 
@@ -383,7 +386,8 @@ func (k *smbCtl) pushShares() {
 		if x.Mode == smb.ShareFiles {
 			key := strings.ToLower(x.Name) + "|" + x.Path
 			if k.acls[key] == nil {
-				k.acls[key] = smb.NewJSONAclStore(k.shareACLFile(x.Name))
+				_, pr := primaryShare()
+				k.acls[key] = smb.NewJSONAclStore(migratedACLFile(k.shareACLFile(x.Name), legacyShareACLFile(x.Name, pr)))
 			}
 			sh.Acl = k.acls[key]
 		}
@@ -397,7 +401,7 @@ func (k *smbCtl) pushShares() {
 
 func (k *smbCtl) shareACLFile(name string) string {
 	_, pr := primaryShare()
-	return filepath.Join(filepath.Dir(pr), ".smb-acl-"+strings.ToLower(name)+".json")
+	return shareACLPath(name, pr)
 }
 
 // shareAction: weitere Freigabe anlegen oder loeschen (sofort wirksam, gespeichert)
@@ -895,6 +899,9 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 // newInternalSMB: baut den eigenen SMB-Server aus den Startparametern (Freigabe-Pfad/-Name)
 func newInternalSMB(st store.Store, a *auth.Auth) (*smb.Server, error) {
 	name, abs := primaryShare()
+	if smb.InCsteam(abs) {
+		return nil, fmt.Errorf("share root %s lies in a .csteam folder (cs-team data is never shared)", abs)
+	}
 	if err := os.MkdirAll(abs, 0o755); err != nil {
 		return nil, fmt.Errorf("share root: %v", err)
 	}
@@ -903,10 +910,10 @@ func newInternalSMB(st store.Store, a *auth.Auth) (*smb.Server, error) {
 	srv.ShareRoot = abs
 	srv.NTHashOf = a.NTHashOf
 	// Store traegt die replizierte Domaenen-SID, UserInfo Uid/Gids (auth/smbtoken.go); die ACL-Datei liegt
-	// ausserhalb des Freigabe-Baums (nie in QueryDirectory), host-lokal
+	// im Speicherordner (<CS_DIR>/.csteam/acl, repliziert; smbdatadir.go), nie im Freigabe-Baum
 	srv.Store = st
 	srv.UserInfo = a.SMBToken
-	srv.Acl = smb.NewJSONAclStore(filepath.Join(filepath.Dir(abs), ".smb-acl.json"))
+	srv.Acl = smb.NewJSONAclStore(migratedACLFile(primaryACLFile(abs), legacyPrimaryACLFile(abs)))
 	srv.LookupName = a.SMBLookupName // LSARPC: Explorer "Benutzer oder Gruppen auswaehlen"
 	srv.LookupID = a.SMBLookupID
 	srv.ListAccounts = func(ctx context.Context) (u, g []smb.Account) {

@@ -287,7 +287,7 @@ func main() {
 	// Dienst Port 445, schlaegt der Start fehl und erscheint in der Oberflaeche.
 	smbC = &smbCtl{st: st, addr: env("CS_SMB_LISTEN", ":445"), standby: haStandby, startMode: smbCfg.Mode, guardHost: true}
 	smbC.build = func() (*smb.Server, error) { return newInternalSMB(st, a) }
-	smbC.aud = newSMBAuditor() // SMB-Audit: Tagesdateien in CS_AUDIT_DIR (smbaudit.go)
+	smbC.aud = newSMBAuditor(haStandby) // SMB-Audit: Tagesdateien in CS_AUDIT_DIR (smbaudit.go)
 	smbC.aud.SetConfig(smbCfg.auditCfg())
 	if smbCfg.Audit != nil && smbCfg.Audit.Dir != "" && smbC.aud != nil {
 		if err := smbC.aud.SetDir(smbCfg.Audit.Dir); err != nil {
