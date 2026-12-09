@@ -249,9 +249,10 @@ VERSCHOBEN 2026-12-06 (Gea): AnyRAID-Test (napp-it CS Create Pool/Add Vdev, anym
 
 OPTIONALE TODOs SMB (Gea 2026-12-09, nur falls gewuenscht, nicht eingeplant; Vergleich mit Windows-Server):
  1. DFS (Namespaces, Referrals; im Code nicht vorhanden).
- 2. SMB Multichannel (mehrere Netzkarten/Verbindungen je Sitzung; gross, nur Rand-Erwaehnung im Code).
+ 2. SMB Multichannel (mehrere Verbindungen je Sitzung; mittlerer Aufwand: Sitzungen/Handles auf Server-Ebene, Session-Binding mit Kanal-Signing, QUERY_NETWORK_INTERFACE_INFO; lohnt nur ab 10 GbE oder mehreren Karten; Prioritaet niedrig bis mittel).
  3. SMB-Kompression: UMGESETZT in 0.84.0 (LZ77, unverkettet; Pattern_V1/LZNT1/LZ4 optional).
  4. Klassische Oplocks, ODX (FSCTL_OFFLOAD_READ/WRITE), Reflink-Clone, Extended Attributes, 8.3-Kurznamen.
  5. Transparent Failover mit Persistent Handles ueber einen Clusterwechsel hinweg.
  6. NTFS-Kompression und Reparse-Points zum Anlegen (Symlinks/Junctions); Sparse-Kennzeichen wird nur angenommen (Leerlauf).
  7. Handbuch: dynamische ACL-Vererbung als bewusste Abweichung von Windows beschreiben.
+ 8. SMB Direct / RDMA: nicht geplant (sehr gross, Wochen; braucht Multichannel, cgo mit libibverbs nur Linux, unter illumos kaum nutzbar, RDMA-Hardware auf beiden Seiten noetig; unter Linux ksmbd im Kernel).
