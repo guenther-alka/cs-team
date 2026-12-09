@@ -39,6 +39,9 @@ func (c *conn) handleIoctl(msg []byte, h parsedHeader) []byte {
 	case fsctlSrvCopyChunk, fsctlSrvCopyChunkWrite:
 		return c.handleCopyChunk(ctl, msg, h)
 	}
+	if r := c.handleSparseIoctl(ctl, msg, h); r != nil { // Sparse-Dateien und kleine Abfragen (sparse.go)
+		return r
+	}
 	if ctl != fsctlPipeTransceive {
 		var oid [16]byte
 		copy(oid[:], b[8:24])
