@@ -1148,6 +1148,11 @@ func (c *conn) handleSetInfo(msg []byte, h parsedHeader) []byte {
 		return fail(cmdSetInfo, statusAccessDenied, h)
 	}
 	c.auditOf("acl", of, "", "", "ok")
+	if of.streamName == "" { // ACL ins Betriebssystem nachfuehren (aclmirror.go, best effort, im Hintergrund)
+		if eff, err := resolveACL(b, of.sh.Root, of.relPath, newAcl.Owner, newAcl.Group); err == nil {
+			c.s.mirrorACL(of.path, of.isDir, eff)
+		}
+	}
 	return append(header(cmdSetInfo, statusSuccess, h.messageID, h.treeID, h.sessionID), setInfoBody()...)
 }
 
