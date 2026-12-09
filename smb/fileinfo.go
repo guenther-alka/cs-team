@@ -48,8 +48,17 @@ func allocSize(fi os.FileInfo) uint64 {
 	if fi.IsDir() {
 		return 0
 	}
-	s := uint64(fi.Size())
-	return (s + 4095) &^ 4095
+	s := (uint64(fi.Size()) + 4095) &^ 4095
+	d, ok := diskBytes(fi)
+	if !ok || d >= s {
+		return s
+	}
+	// Weniger belegt als Dateigroesse (Sparse, ZFS-Kompression): echten Platz melden wie Windows.
+	// ZFS zaehlt frisch geschriebene Daten erst nach dem Sync; junge Dateien deshalb mit vollem Wert.
+	if d == 0 && time.Since(fi.ModTime()) < 30*time.Second {
+		return s
+	}
+	return (d + 4095) &^ 4095
 }
 
 func eof(fi os.FileInfo) uint64 {
