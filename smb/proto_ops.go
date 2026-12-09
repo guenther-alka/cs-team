@@ -85,6 +85,7 @@ type createReq struct {
 	wantDir     bool   // CreateOptions & FILE_DIRECTORY_FILE
 	nonDir      bool   // CreateOptions & FILE_NON_DIRECTORY_FILE - nur dann ist ein vorhandenes Verzeichnis ein Fehler
 	delOnClose  bool   // CreateOptions & FILE_DELETE_ON_CLOSE (fileops.go)
+	writeThru   bool   // CreateOptions & FILE_WRITE_THROUGH: jedes Write mit fsync (0.84.0)
 	name        string
 	access      uint32 // DesiredAccess (b[24:28]) - fuer Freigabemodi (share.go)
 	share       uint32 // ShareAccess (b[32:36]): 1 READ, 2 WRITE, 4 DELETE
@@ -108,7 +109,7 @@ func parseCreateReq(msg []byte) (createReq, bool) {
 		name = utf16leDecode(buf)
 	}
 	return createReq{disposition: disp, wantDir: opts&0x00000001 != 0, nonDir: opts&0x00000040 != 0,
-		delOnClose: opts&createOptDeleteOnClose != 0, name: name,
+		delOnClose: opts&createOptDeleteOnClose != 0, writeThru: opts&0x00000002 != 0, name: name,
 		access: binary.LittleEndian.Uint32(b[24:28]), share: binary.LittleEndian.Uint32(b[32:36])}, true
 }
 
@@ -193,6 +194,7 @@ type writeReq struct {
 	offset uint64
 	fileID [16]byte
 	data   []byte
+	thru   bool // Flags & SMB2_WRITEFLAG_WRITE_THROUGH: nach diesem Write fsync (0.84.0)
 }
 
 func parseWriteReq(msg []byte) (writeReq, bool) {
@@ -205,6 +207,7 @@ func parseWriteReq(msg []byte) (writeReq, bool) {
 	w.length = binary.LittleEndian.Uint32(b[4:8])
 	w.offset = binary.LittleEndian.Uint64(b[8:16])
 	copy(w.fileID[:], b[16:32])
+	w.thru = binary.LittleEndian.Uint32(b[44:48])&0x00000001 != 0
 	data, ok := sliceAt(msg, dataOff, int(w.length))
 	if !ok {
 		return writeReq{}, false

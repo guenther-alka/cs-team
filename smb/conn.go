@@ -55,6 +55,7 @@ type openFile struct {
 	dirHit   bool
 
 	deleteOnClose bool        // FILE_DELETE_ON_CLOSE bzw. SetInfo Disposition (fileops.go): beim Close loeschen
+	writeThru     bool        // FILE_WRITE_THROUGH beim Oeffnen: jedes Write mit fsync (0.84.0)
 	written       atomic.Bool // mindestens ein Write: beim Close ChangeNotify ausloesen (notify.go)
 	audRead       atomic.Bool // mindestens ein Read: beim Close ins Audit (audit.go)
 	opened        openStamp   // Zeitpunkt des Oeffnens (live.go)
@@ -553,7 +554,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 		}
 		return fail(cmdCreate, st, h)
 	}
-	of := &openFile{path: p, relPath: req.name, isDir: req.wantDir || (exists && fi.IsDir()), deleteOnClose: req.delOnClose,
+	of := &openFile{path: p, relPath: req.name, isDir: req.wantDir || (exists && fi.IsDir()), deleteOnClose: req.delOnClose, writeThru: req.writeThru,
 		granted: granted, aclChecked: checked, sess: sess, sh: t.sh}
 	of.stamp()
 	var size int64
@@ -847,6 +848,11 @@ func (c *conn) handleWrite(msg []byte, h parsedHeader) []byte {
 		return fail(cmdWrite, statusAccessDenied, h)
 	}
 	of.written.Store(true)
+	if req.thru || of.writeThru { // Write-through (SMB2_WRITEFLAG_WRITE_THROUGH / FILE_WRITE_THROUGH): erst nach fsync antworten
+		if err := syncFile(of.f); err != nil {
+			return fail(cmdWrite, statusUnexpectedIOError, h)
+		}
+	}
 	return append(header(cmdWrite, statusSuccess, h.messageID, h.treeID, h.sessionID), writeBody(uint32(n))...)
 }
 

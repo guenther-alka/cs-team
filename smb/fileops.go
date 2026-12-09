@@ -28,6 +28,11 @@ const (
 )
 
 // smallBody: Antwortrumpf mit nur StructureSize=4 (Flush, Echo, Lock - MS-SMB2 2.2.18/2.2.29/2.2.27).
+// syncFile: Daten auf den Datentraeger sichern (Flush, Write-through); in Tests ersetzbar
+var syncFile = func(f *os.File) error { return f.Sync() }
+
+const statusUnexpectedIOError uint32 = 0xC00000E9
+
 func smallBody() []byte {
 	b := make([]byte, 4)
 	binary.LittleEndian.PutUint16(b[0:2], 4)
@@ -48,7 +53,7 @@ func (c *conn) handleFlush(msg []byte, h parsedHeader) []byte {
 		return fail(cmdFlush, statusInvalidHandle, h)
 	}
 	if of.f != nil {
-		of.f.Sync()
+		syncFile(of.f)
 	}
 	return append(header(cmdFlush, statusSuccess, h.messageID, h.treeID, h.sessionID), smallBody()...)
 }
