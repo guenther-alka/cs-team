@@ -177,6 +177,7 @@ func (c *conn) createStream(h parsedHeader, sess *session, t *tree, req createRe
 	}
 	of := &openFile{path: sp, relPath: req.name, deleteOnClose: req.delOnClose, granted: granted, aclChecked: checked,
 		sess: sess, sh: t.sh, stream: true, streamName: name}
+	of.stamp()
 	c.s.notifier()
 	if !c.s.shares.add(of, sp, req.access, req.share) {
 		return fail(cmdCreate, statusSharingViolation, h)

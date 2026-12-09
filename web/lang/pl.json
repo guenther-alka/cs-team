@@ -1381,5 +1381,15 @@
  "Erlauben": "Zezwól",
  "Verweigern": "Odmów",
  "Konto fehlt": "brak konta",
- "Datei fehlt": "brak pliku"
+ "Datei fehlt": "brak pliku",
+ "Aktuell angemeldet": "Aktualnie zalogowani",
+ "Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.": "Pokazuje zalogowanych użytkowników i otwarte pliki, także przy wyłączonym audycie (tylko w pamięci, nic nie jest zapisywane). To dane osobowe: tylko dla administratorów; otwarcie widoku i każda ingerencja trafiają do dziennika.",
+ "automatisch (5 s)": "automatycznie (5 s)",
+ "Trennen": "Rozłącz",
+ "seit": "od",
+ "geöffnet": "otwarto",
+ "gelesen": "odczytano",
+ "geschrieben": "zapisano",
+ "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "Rozłączyć {0} ({1})? Otwarte pliki zostaną zamknięte, niezapisane zmiany mogą zostać utracone.",
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Zamknąć plik {0} użytkownika {1}? Niezapisane zmiany użytkownika mogą zostać utracone."
 }

@@ -1381,5 +1381,15 @@
  "Erlauben": "Να επιτρέπεται",
  "Verweigern": "Άρνηση",
  "Konto fehlt": "λείπει ο λογαριασμός",
- "Datei fehlt": "λείπει το αρχείο"
+ "Datei fehlt": "λείπει το αρχείο",
+ "Aktuell angemeldet": "Συνδεδεμένοι τώρα",
+ "Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.": "Εμφανίζει τους συνδεδεμένους χρήστες και τα ανοιχτά αρχεία, ακόμη και με απενεργοποιημένο έλεγχο (μόνο στη μνήμη, δεν καταγράφεται τίποτα). Είναι προσωπικά δεδομένα: μόνο για διαχειριστές· το άνοιγμα της προβολής και κάθε παρέμβαση γράφονται στο αρχείο καταγραφής.",
+ "automatisch (5 s)": "αυτόματα (5 δ)",
+ "Trennen": "Αποσύνδεση",
+ "seit": "από",
+ "geöffnet": "άνοιξε",
+ "gelesen": "ανάγνωση",
+ "geschrieben": "εγγραφή",
+ "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "Αποσύνδεση του {0} ({1}); Τα ανοιχτά αρχεία κλείνουν, οι μη αποθηκευμένες αλλαγές μπορεί να χαθούν.",
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Κλείσιμο του αρχείου {0} του {1}; Οι μη αποθηκευμένες αλλαγές του χρήστη μπορεί να χαθούν."
 }

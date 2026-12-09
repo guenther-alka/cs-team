@@ -1381,5 +1381,15 @@
  "Erlauben": "許可",
  "Verweigern": "拒否",
  "Konto fehlt": "アカウントなし",
- "Datei fehlt": "ファイルなし"
+ "Datei fehlt": "ファイルなし",
+ "Aktuell angemeldet": "現在ログイン中",
+ "Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.": "現在ログインしているユーザーと開いているファイルを表示します。監査がオフでも使えます（メモリ上のみで何も記録されません）。個人データのため管理者のみ。ビューを開くことと各操作はログに記録されます。",
+ "automatisch (5 s)": "自動（5 秒）",
+ "Trennen": "切断",
+ "seit": "開始",
+ "geöffnet": "開いた時刻",
+ "gelesen": "読み取り",
+ "geschrieben": "書き込み",
+ "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "{0}（{1}）を切断しますか？開いているファイルは閉じられ、未保存の変更は失われる可能性があります。",
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "{1} のファイル {0} を閉じますか？ユーザーの未保存の変更は失われる可能性があります。"
 }

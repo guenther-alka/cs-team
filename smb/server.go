@@ -76,6 +76,7 @@ type Server struct {
 	live    map[*conn]struct{} // laufende Verbindungen (Durable Reconnect uebernimmt Handles einer noch nicht erkannt toten Verbindung)
 	dur     durables           // geparkte Durable Handles (durable.go)
 	leases  leaseTab           // gewaehrte Leases (leases.go)
+	connCtr atomic.Uint64 // Verbindungsnummern (live.go)
 	fileCtr atomic.Uint64      // serverweiter Zaehler fuer FileIds (newFileID), damit uebernommene Handles nicht kollidieren
 
 	// weitere Freigaben (shares.go, 0.79.0)
@@ -271,6 +272,7 @@ func (s *Server) handleConn(c net.Conn) {
 	}
 	cn := newConn(s)   // Zustand (Sitzungen/Baeume/offene Handles) lebt genau so lange wie die TCP-Verbindung
 	cn.ip = hostOf(ra) // Anmeldedrossel (limits.go)
+	cn.id, cn.since, cn.nc = s.connCtr.Add(1), time.Now(), c
 	s.liveAdd(cn)
 	// Sender in eigener Goroutine: das Schreiben einer 1-MB-Antwort ueberlappt mit dem Lesen und
 	// Bearbeiten der naechsten Anfrage (Windows hat dank Krediten mehrere Anfragen gleichzeitig

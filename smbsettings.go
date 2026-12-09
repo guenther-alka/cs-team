@@ -775,6 +775,7 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 	smbAuditRoutes(mux, admin)
 	smbAclFileRoutes(mux, admin)
 	smbAclScanRoutes(mux, admin)
+	smbLiveRoutes(mux, admin)
 	mux.Handle("GET /api/settings/smb", admin(func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(smbC.status())
 	}))

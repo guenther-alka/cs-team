@@ -57,6 +57,7 @@ type openFile struct {
 	deleteOnClose bool        // FILE_DELETE_ON_CLOSE bzw. SetInfo Disposition (fileops.go): beim Close loeschen
 	written       atomic.Bool // mindestens ein Write: beim Close ChangeNotify ausloesen (notify.go)
 	audRead       atomic.Bool // mindestens ein Read: beim Close ins Audit (audit.go)
+	opened        openStamp   // Zeitpunkt des Oeffnens (live.go)
 
 	granted    Rights // beim Create gewaehrte Rechte (access.go), nur wirksam mit aclChecked
 	aclChecked bool
@@ -99,6 +100,7 @@ type conn struct {
 	firstEnc atomic.Bool // nur fuer Trace: erste verschluesselte Anfrage gemeldet
 
 	ip string // Gegenstelle ohne Port (Anmeldedrossel, limits.go)
+	liveInfo // Verbindungs-Nr., Beginn, TCP-Anschluss (live.go)
 
 	send func(resp []byte) // asynchrone Antworten (ChangeNotify, notify.go), gesetzt in handleConn
 }
@@ -553,6 +555,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	}
 	of := &openFile{path: p, relPath: req.name, isDir: req.wantDir || (exists && fi.IsDir()), deleteOnClose: req.delOnClose,
 		granted: granted, aclChecked: checked, sess: sess, sh: t.sh}
+	of.stamp()
 	var size int64
 	if of.isDir {
 		if !exists {

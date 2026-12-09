@@ -1381,5 +1381,15 @@
  "Erlauben": "Consenti",
  "Verweigern": "Nega",
  "Konto fehlt": "account mancante",
- "Datei fehlt": "file mancante"
+ "Datei fehlt": "file mancante",
+ "Aktuell angemeldet": "Attualmente connessi",
+ "Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.": "Mostra gli utenti connessi e i file aperti, anche con l’audit disattivato (solo in memoria, nulla viene registrato). Sono dati personali: solo per amministratori; l’apertura della vista e ogni intervento vengono scritti nel log.",
+ "automatisch (5 s)": "automatico (5 s)",
+ "Trennen": "Disconnetti",
+ "seit": "da",
+ "geöffnet": "aperto",
+ "gelesen": "letto",
+ "geschrieben": "scritto",
+ "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "Disconnettere {0} ({1})? I file aperti vengono chiusi, le modifiche non salvate possono andare perse.",
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Chiudere il file {0} di {1}? Le modifiche non salvate dell’utente possono andare perse."
 }

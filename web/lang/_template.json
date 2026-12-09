@@ -1378,5 +1378,15 @@
  "Erlauben": "Erlauben",
  "Verweigern": "Verweigern",
  "Konto fehlt": "Konto fehlt",
- "Datei fehlt": "Datei fehlt"
+ "Datei fehlt": "Datei fehlt",
+ "Aktuell angemeldet": "Aktuell angemeldet",
+ "Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.": "Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.",
+ "automatisch (5 s)": "automatisch (5 s)",
+ "Trennen": "Trennen",
+ "seit": "seit",
+ "geöffnet": "geöffnet",
+ "gelesen": "gelesen",
+ "geschrieben": "geschrieben",
+ "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.",
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen."
 }

@@ -1381,5 +1381,15 @@
  "Erlauben": "Permitir",
  "Verweigern": "Denegar",
  "Konto fehlt": "falta la cuenta",
- "Datei fehlt": "falta el archivo"
+ "Datei fehlt": "falta el archivo",
+ "Aktuell angemeldet": "Conectados ahora",
+ "Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.": "Muestra los usuarios conectados y los archivos abiertos, también con la auditoría desactivada (solo en memoria, no se registra nada). Son datos personales: solo para administradores; abrir la vista y cada intervención quedan en el registro.",
+ "automatisch (5 s)": "automático (5 s)",
+ "Trennen": "Desconectar",
+ "seit": "desde",
+ "geöffnet": "abierto",
+ "gelesen": "leído",
+ "geschrieben": "escrito",
+ "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "¿Desconectar a {0} ({1})? Los archivos abiertos se cierran y los cambios sin guardar pueden perderse.",
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "¿Cerrar el archivo {0} de {1}? Los cambios sin guardar del usuario pueden perderse."
 }

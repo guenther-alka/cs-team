@@ -1381,5 +1381,15 @@
  "Erlauben": "Дозволити",
  "Verweigern": "Заборонити",
  "Konto fehlt": "обліковий запис відсутній",
- "Datei fehlt": "файл відсутній"
+ "Datei fehlt": "файл відсутній",
+ "Aktuell angemeldet": "Зараз у системі",
+ "Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.": "Показує користувачів, що увійшли, і відкриті файли, зокрема й за вимкненого аудиту (лише в пам’яті, нічого не записується). Це персональні дані: лише для адміністраторів; відкриття перегляду та кожне втручання записуються в журнал.",
+ "automatisch (5 s)": "автоматично (5 с)",
+ "Trennen": "Відключити",
+ "seit": "з",
+ "geöffnet": "відкрито",
+ "gelesen": "читання",
+ "geschrieben": "запис",
+ "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "Відключити {0} ({1})? Відкриті файли буде закрито, незбережені зміни можуть бути втрачені.",
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Закрити файл {0} користувача {1}? Незбережені зміни користувача можуть бути втрачені."
 }

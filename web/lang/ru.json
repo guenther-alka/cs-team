@@ -1381,5 +1381,15 @@
  "Erlauben": "Разрешить",
  "Verweigern": "Запретить",
  "Konto fehlt": "учётная запись отсутствует",
- "Datei fehlt": "файл отсутствует"
+ "Datei fehlt": "файл отсутствует",
+ "Aktuell angemeldet": "Сейчас в системе",
+ "Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.": "Показывает вошедших пользователей и открытые файлы, в том числе при выключенном аудите (только в памяти, ничего не записывается). Это персональные данные: только для администраторов; открытие просмотра и каждое вмешательство записываются в журнал.",
+ "automatisch (5 s)": "автоматически (5 с)",
+ "Trennen": "Отключить",
+ "seit": "с",
+ "geöffnet": "открыт",
+ "gelesen": "чтение",
+ "geschrieben": "запись",
+ "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "Отключить {0} ({1})? Открытые файлы будут закрыты, несохранённые изменения могут быть потеряны.",
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Закрыть файл {0} пользователя {1}? Несохранённые изменения пользователя могут быть потеряны."
 }

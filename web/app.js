@@ -4009,6 +4009,10 @@ function smbPanel(o,s){
     '<div class="row">'+t('Aktion')+': <select id="af_op">'+aopts.map(o=>'<option value="'+o[0]+'">'+t(o[1])+'</option>').join('')+'</select> '+t('Pfad enthält')+': <input id="af_q" style="width:170px"> '+acb('af_fail',false,'nur Fehlschläge')+'</div>'+
     '<div class="row"><button id="af_go" type="button">'+t('Suchen')+'</button> <button id="af_csv" type="button">'+t('als CSV')+'</button> <span id="af_info" class="muted"></span></div>'+
     '<div id="af_res"></div></div>'+
+    '<div class="panel"><b>'+t('Aktuell angemeldet')+'</b>'+
+    '<div class="muted row">'+t('Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.')+'</div>'+
+    '<div class="row"><button id="lv_go" type="button">'+t('Aktualisieren')+'</button> '+'<label><input type="checkbox" id="lv_auto"> '+t('automatisch (5 s)')+'</label> <span id="lv_info" class="muted"></span></div>'+
+    '<div id="lv_res"></div></div>'+
     '<div class="panel"><b>'+t('ACL-Auswertung')+'</b>'+
     '<div class="muted row">'+t('Zeigt die gespeicherten Rechte (ACL) der Freigaben, nur lesend. Verwaist sind Einträge für Konten, die es nicht mehr gibt (auch gesperrte Konten), und Rechte für Dateien, die nicht mehr existieren.')+'</div>'+
     '<div class="row">'+t('Benutzer')+': <input id="as_user" style="width:140px"> <button id="as_go" type="button">'+t('ACL des Benutzers')+'</button> <button id="as_orph" type="button">'+t('Verwaiste ACLs')+'</button></div>'+
@@ -4225,6 +4229,33 @@ S.set={
       if(!confirm(t('ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.',f.path,n)))return;
       if(await aclPost({action:'restore',path:f.path,name:n}))alert(t('Wiederhergestellt'));
     });
+    if($('#lv_go')){
+      let lv=null;
+      const td=x=>'<td style="padding:2px 8px;border-bottom:1px solid #ddd;vertical-align:top">'+x+'</td>',th=x=>'<th style="text-align:left;padding:2px 8px">'+t(x)+'</th>';
+      const tm=s=>esc(String(s||'').replace('T',' ').slice(0,19));
+      const draw=r=>{
+        lv=r;const ss=r.sessions||[],ff=r.files||[];
+        $('#lv_info').textContent=t('{0} Treffer',ss.length+' / '+(r.filesTotal||0));
+        $('#lv_res').innerHTML='<table style="border-collapse:collapse;font-size:90%"><tr>'+['Benutzer','Adresse','seit','Freigabe','Dateien',''].map(th).join('')+'</tr>'+
+          (ss.length?ss.map((x,i)=>'<tr>'+td(esc(x.user))+td(esc(x.ip))+td(tm(x.since))+td(esc((x.shares||[]).join(', ')))+td(x.files)+td('<button type="button" class="lv_dis" data-i="'+i+'">'+t('Trennen')+'</button>')+'</tr>').join(''):'<tr>'+td(t('keine Treffer'))+'</tr>')+'</table>'+
+          '<table style="border-collapse:collapse;font-size:90%;margin-top:8px"><tr>'+['Benutzer','Freigabe','Pfad','geöffnet','gelesen','geschrieben',''].map(th).join('')+'</tr>'+
+          (ff.length?ff.map((x,i)=>'<tr>'+td(esc(x.user))+td(esc(x.share))+td(esc(x.path))+td(tm(x.opened))+td(x.read?'✓':'')+td(x.wrote?'✓':'')+td('<button type="button" class="lv_cls" data-i="'+i+'">'+t('Schließen')+'</button>')+'</tr>').join(''):'<tr>'+td(t('keine Treffer'))+'</tr>')+'</table>'+(r.filesTotal>ff.length?'<div class="muted row">'+t('Liste gekürzt')+'</div>':'');
+        document.querySelectorAll('.lv_dis').forEach(b=>b.onclick=async()=>{
+          const x=lv.sessions[parseInt(b.dataset.i)];
+          if(!x||!confirm(t('Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.',x.user,x.ip)))return;
+          const n=await J('POST','/api/settings/smb/live',{action:'disconnect',conn:x.conn,user:x.user});if(n)draw(n);
+        });
+        document.querySelectorAll('.lv_cls').forEach(b=>b.onclick=async()=>{
+          const x=lv.files[parseInt(b.dataset.i)];
+          if(!x||!confirm(t('Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.',x.path,x.user)))return;
+          const n=await J('POST','/api/settings/smb/live',{action:'close',conn:x.conn,id:x.id,user:x.user,path:x.path});if(n)draw(n);
+        });
+      };
+      const load=async(l)=>{const r=await J('GET','/api/settings/smb/live'+(l?'?log=1':''));if(r)draw(r);};
+      $('#lv_go').onclick=()=>load(true);
+      const tick=setInterval(()=>{if(!$('#lv_go')){clearInterval(tick);return;}if($('#lv_auto').checked)load(false);},5000);
+      load(true);
+    }
     if($('#as_go')){
       const kt={allow:'Erlauben',deny:'Verweigern',owner:'Besitzer',group:'Gruppe',sid:'Konto fehlt',path:'Datei fehlt'};
       const show=async(mode)=>{

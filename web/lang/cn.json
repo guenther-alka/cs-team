@@ -1381,5 +1381,15 @@
  "Erlauben": "允许",
  "Verweigern": "拒绝",
  "Konto fehlt": "账户缺失",
- "Datei fehlt": "文件缺失"
+ "Datei fehlt": "文件缺失",
+ "Aktuell angemeldet": "当前已登录",
+ "Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.": "显示当前已登录的用户和打开的文件，审计关闭时同样可用（仅在内存中，不记录任何内容）。这些是个人数据：仅限管理员；打开此视图和每次操作都会写入日志。",
+ "automatisch (5 s)": "自动（5 秒）",
+ "Trennen": "断开",
+ "seit": "自",
+ "geöffnet": "打开时间",
+ "gelesen": "已读",
+ "geschrieben": "已写",
+ "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "要断开 {0}（{1}）吗？打开的文件将被关闭，未保存的更改可能丢失。",
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "要关闭 {1} 的文件 {0} 吗？该用户未保存的更改可能丢失。"
 }

@@ -1381,5 +1381,15 @@
  "Erlauben": "Autoriser",
  "Verweigern": "Refuser",
  "Konto fehlt": "compte manquant",
- "Datei fehlt": "fichier manquant"
+ "Datei fehlt": "fichier manquant",
+ "Aktuell angemeldet": "Actuellement connectés",
+ "Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.": "Affiche les utilisateurs connectés et les fichiers ouverts, même quand l’audit est désactivé (en mémoire uniquement, rien n’est journalisé). Ce sont des données personnelles : réservé aux administrateurs ; l’ouverture de la vue et chaque action sont inscrites dans le journal.",
+ "automatisch (5 s)": "automatique (5 s)",
+ "Trennen": "Déconnecter",
+ "seit": "depuis",
+ "geöffnet": "ouvert",
+ "gelesen": "lu",
+ "geschrieben": "écrit",
+ "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "Déconnecter {0} ({1}) ? Les fichiers ouverts sont fermés, les modifications non enregistrées peuvent être perdues.",
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Fermer le fichier {0} de {1} ? Les modifications non enregistrées de l’utilisateur peuvent être perdues."
 }

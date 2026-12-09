@@ -1381,5 +1381,15 @@
  "Erlauben": "İzin ver",
  "Verweigern": "Reddet",
  "Konto fehlt": "hesap yok",
- "Datei fehlt": "dosya yok"
+ "Datei fehlt": "dosya yok",
+ "Aktuell angemeldet": "Şu an oturum açık",
+ "Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.": "Oturum açmış kullanıcıları ve açık dosyaları, denetim kapalıyken de gösterir (yalnızca bellekte, hiçbir şey kaydedilmez). Bunlar kişisel verilerdir: yalnızca yöneticiler için; görünümü açmak ve her müdahale günlüğe yazılır.",
+ "automatisch (5 s)": "otomatik (5 sn)",
+ "Trennen": "Bağlantıyı kes",
+ "seit": "başlangıç",
+ "geöffnet": "açıldı",
+ "gelesen": "okundu",
+ "geschrieben": "yazıldı",
+ "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "{0} ({1}) bağlantısı kesilsin mi? Açık dosyalar kapatılır, kaydedilmemiş değişiklikler kaybolabilir.",
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "{1} kullanıcısının {0} dosyası kapatılsın mı? Kullanıcının kaydedilmemiş değişiklikleri kaybolabilir."
 }

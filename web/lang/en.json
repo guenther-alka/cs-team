@@ -1379,5 +1379,15 @@
  "Erlauben": "Allow",
  "Verweigern": "Deny",
  "Konto fehlt": "account missing",
- "Datei fehlt": "file missing"
+ "Datei fehlt": "file missing",
+ "Aktuell angemeldet": "Currently signed in",
+ "Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.": "Shows the users currently signed in and the open files, also when the audit is off (memory only, nothing is logged). This is personal data: administrators only; opening the view and every action are written to the log.",
+ "automatisch (5 s)": "automatic (5 s)",
+ "Trennen": "Disconnect",
+ "seit": "since",
+ "geöffnet": "opened",
+ "gelesen": "read",
+ "geschrieben": "written",
+ "Verbindung von {0} ({1}) trennen? Offene Dateien werden geschlossen, nicht gespeicherte Änderungen können verloren gehen.": "Disconnect {0} ({1})? Open files are closed, unsaved changes may be lost.",
+ "Datei {0} von {1} schließen? Nicht gespeicherte Änderungen des Benutzers können verloren gehen.": "Close file {0} of {1}? Unsaved changes of the user may be lost."
 }
