@@ -5,7 +5,7 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 
 **Manual (PDF):** [English](https://www.napp-it.org/pdf/cs-team_en.pdf) · [Deutsch](https://www.napp-it.org/pdf/cs-team_de.pdf)
 
-**Current release:** [0.84.1 (rc)](https://github.com/guenther-alka/cs-team/releases/tag/v0.84.1) - release candidate; the source on `main` is 0.84.4.
+**Current release:** [0.84.4 (rc)](https://github.com/guenther-alka/cs-team/releases/tag/v0.84.4) - release candidate, see [CHANGELOG.md](CHANGELOG.md).
 · Changes: [CHANGELOG.md](CHANGELOG.md)
 · Part of [napp-it 4ai](https://napp-it.org) ([cs-tools](https://www.napp-it.org/cs-tools_en.html)); managed in the napp-it CS web GUI or standalone.
 
