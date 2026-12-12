@@ -236,7 +236,8 @@ func (s *Svc) VIPUp(ctx context.Context, port string) error {
 		return err
 	}
 	if p.Local {
-		s.setVIP(&p, false, "") // liegt schon hier (von Hand oder Neustart): lassen, beim Beenden nicht entfernen
+		// built-in HA: the ha-ip belongs to the primary, a left-over one is taken over and removed on stop
+		s.setVIP(&p, s.Cfg != nil, "") // sonst (von Hand oder Neustart): lassen, beim Beenden nicht entfernen
 		return nil
 	}
 	if !s.Force && port != "" && dialInUse(p.IP.String(), port) {
@@ -296,6 +297,18 @@ func DownFromDir(dir string) (bool, error) {
 		return false, err
 	}
 	return true, runVIP(runtime.GOOS, p, false)
+}
+
+// DownIP removes the service address vip if this host holds it (built-in HA: secondary start and `cs-team vipdown`).
+func DownIP(vip string) (bool, error) {
+	p, err := planVIP(vip, "")
+	if err != nil || !p.Local {
+		return false, nil // not here (or no matching subnet: then it cannot be here)
+	}
+	if err := runVIP(runtime.GOOS, p, false); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // VIPActive: cs-team hat die Dienst-IP gesetzt und muss sie beim Beenden wieder wegnehmen.

@@ -168,6 +168,23 @@ func parentRel(rel string) string {
 // createAccess: Zugriffspruefung fuer Create. Liefert die dem Handle gewaehrten Rechte oder
 // statusAccessDenied.
 func (c *conn) createAccess(sh *Share, sess *session, req createReq, p string, fi os.FileInfo, exists bool) (Rights, bool, uint32) {
+	if c.s != nil && c.s.ReadOnly && (sh == nil || sh.Mode != ShareRead) { // HA secondary: ACL as usual, but reading only
+		w := maskToRights(req.access&^accMaximumAllowed) &^ (RightRead | RightDeleteChild)
+		if !exists || req.delOnClose || w != 0 || !fi.IsDir() && (req.disposition == 0 || req.disposition == 4 || req.disposition == 5) {
+			return 0, true, statusAccessDenied
+		}
+		r, _, st := c.aclAccess(sh, sess, req, p, fi, exists)
+		return r & RightRead, true, st
+	}
+	return c.aclAccess(sh, sess, req, p, fi, exists)
+}
+
+// readOnly: the share or the whole server (HA secondary) allows no writing.
+func (c *conn) readOnly(sh *Share) bool {
+	return c.s != nil && c.s.ReadOnly || sh != nil && sh.Mode == ShareRead
+}
+
+func (c *conn) aclAccess(sh *Share, sess *session, req createReq, p string, fi os.FileInfo, exists bool) (Rights, bool, uint32) {
 	if sh != nil && sh.Mode == ShareRead { // nur lesen (shares.go)
 		w := maskToRights(req.access&^accMaximumAllowed) &^ (RightRead | RightDeleteChild)
 		if !exists || req.delOnClose || w != 0 || !fi.IsDir() && (req.disposition == 0 || req.disposition == 4 || req.disposition == 5) {

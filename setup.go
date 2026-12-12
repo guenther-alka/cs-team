@@ -215,6 +215,14 @@ func parToCS(p map[string]string) map[string]string {
 	if p["snap_mode"] == "off" {
 		c["CS_SNAPSHOT"] = "off"
 	}
+	if m := haModes[p["ha_mode"]]; m != "" {
+		c["CS_FAILOVER"] = m
+	}
+	for _, k := range haKeys {
+		if p[k[0]] != "" {
+			c[k[1]] = p[k[0]]
+		}
+	}
 	c["CS_OSACCOUNTS"] = "1" // lokale Benutzer fuer SMB (0.72), Vorgabe ja
 	if p["osacct"] == "no" {
 		c["CS_OSACCOUNTS"] = "0"
@@ -266,6 +274,12 @@ func saveNapp(cfg string, par, n map[string]string, pw string) error {
 	par["admin_user"], par["tls_cert"], par["tls_key"] = n["CS_ADMIN_USER"], n["CS_TLS_CERT"], n["CS_TLS_KEY"]
 	if pw != "" {
 		par["admin_pass"] = pw
+	}
+	par["ha_mode"] = dflt(n["CS_FAILOVER"], "off")
+	for _, k := range haKeys {
+		if n[k[1]] != "" {
+			par[k[0]] = n[k[1]]
+		}
 	}
 	par["snap_mode"] = "auto"
 	if n["CS_SNAPSHOT"] == "off" {
@@ -344,7 +358,14 @@ func napCfg(c map[string]string) string {
 	if ha != "off" && c["ha_assume_off"] == "yes" {
 		l = append(l, "CS_HA_ASSUME_OFF=1")
 	}
-	if c["ldap_listen"] != "" && c["tls_cert"] != "" {
+	if c["ha_group"] != "" { // 0.84.2: built-in replication
+		for _, k := range haKeys {
+			if c[k[0]] != "" {
+				l = append(l, k[1]+"="+c[k[0]])
+			}
+		}
+	}
+	if c["ldap_listen"] != "" && c["tls_cert"] != "off" {
 		l = append(l, "CS_LDAP="+c["ldap_listen"])
 		if c["ldap_base"] != "" {
 			l = append(l, "CS_LDAP_BASE="+c["ldap_base"])
@@ -382,7 +403,7 @@ func checkConf(cf map[string]string) error {
 	default:
 		return errors.New("no storage set (folder or S3)")
 	}
-	if cert := c["CS_TLS_CERT"]; cert != "" {
+	if cert := c["CS_TLS_CERT"]; cert != "" && cert != "off" {
 		if _, err := tls.LoadX509KeyPair(cert, dflt(c["CS_TLS_KEY"], cert)); err != nil {
 			return fmt.Errorf("tls: %v", err)
 		}
@@ -551,8 +572,11 @@ func menu(cfg string, c map[string]string, why error, first, nap bool) (map[stri
 			port = ":" + port
 		}
 		n["CS_LISTEN"] = port
-		if cert := ask("TLS certificate, PEM file (none = plain http)", c["CS_TLS_CERT"]); cert == "" {
+		if cert := ask("TLS certificate, PEM file (none = own certificate is created; off = plain http)", c["CS_TLS_CERT"]); cert == "" {
 			delete(n, "CS_TLS_CERT")
+			delete(n, "CS_TLS_KEY")
+		} else if cert == "off" {
+			n["CS_TLS_CERT"] = cert
 			delete(n, "CS_TLS_KEY")
 		} else {
 			n["CS_TLS_CERT"] = cert
@@ -564,6 +588,7 @@ func menu(cfg string, c map[string]string, why error, first, nap bool) (map[stri
 		}
 		askOSAccounts(n, c, "")
 		askSMBAuto(n, c, "")
+		askHA(n, c, "")
 		n["CS_ADMIN_USER"] = ask("Admin account (sysadmin)", dflt(c["CS_ADMIN_USER"], "admin"))
 		pw := ""
 		for {
@@ -585,7 +610,10 @@ func menu(cfg string, c map[string]string, why error, first, nap bool) (map[stri
 			break
 		}
 		fmt.Println("\nchecking ...")
-		if why = checkConf(n); why != nil {
+		if why = checkConf(n); why == nil {
+			why = checkHA(n)
+		}
+		if why != nil {
 			c = n
 			continue
 		}

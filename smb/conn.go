@@ -677,7 +677,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 			return fail(cmdCreate, statusSharingViolation, h)
 		}
 		flag := os.O_RDWR
-		if snapP != "" || (t.sh != nil && t.sh.Mode == ShareRead) {
+		if snapP != "" || c.readOnly(t.sh) {
 			flag = os.O_RDONLY // auch auf schreibgeschuetzten Dateisystemen (Snapshots, Vorgaengerversionen)
 		} else if !exists || req.disposition == 4 || req.disposition == 5 || req.disposition == 0 {
 			flag |= os.O_CREATE | os.O_TRUNC
@@ -1265,7 +1265,7 @@ func (c *conn) aclOf(ctx context.Context, sess *session, of *openFile) (Acl, boo
 			group = groups[0]
 		}
 		r := Rights(allRights)
-		if of.sh.Mode == ShareRead {
+		if c.readOnly(of.sh) {
 			r = RightRead
 		}
 		return Acl{Owner: user, Group: group, Aces: []Ace{{Type: Allow, Subject: everyoneSID, Rights: r, Flags: FlagObjectInherit | FlagContainerInherit}}}, true

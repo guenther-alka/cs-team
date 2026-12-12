@@ -154,6 +154,7 @@ type smbCtl struct {
 	build     func() (*smb.Server, error) // nil = kein eigener Server moeglich (Tests)
 	addr      string
 	standby   bool
+	readOnly  bool // HA secondary "readonly" (0.84.2): the SMB server runs, but read only; nothing is persisted
 	startMode smb.Mode // Betriebsart beim Start (osaccounts wird nur beim Start eingerichtet)
 	guardHost bool     // 0.83.4: nie zwei SMB-Server: der Betriebssystem-SMB wird gestoppt, solange der eigene laeuft (main.go setzt es)
 	hostDet   func() (smb.HostSMBStatus, error)       // Tests: statt smb.DetectHostSMB
@@ -187,7 +188,7 @@ var smbC *smbCtl
 // its port is free (not persisted: the next start decides again, a busy port 445 leaves it off)
 func loadSMBSettings(ctx context.Context, st store.Store, standby bool) (smbSettings, error) {
 	c, err := loadSMBSettingsRaw(ctx, st, standby)
-	if err == nil && !standby && c.Mode == "" && os.Getenv("CS_SMB_AUTO") == "1" {
+	if err == nil && (!standby || haSecondaryRead) && c.Mode == "" && os.Getenv("CS_SMB_AUTO") == "1" {
 		addr := env("CS_SMB_LISTEN", ":445")
 		if h, err := smb.DetectHostSMB(); err == nil && h.Running {
 			log.Printf("smb: CS_SMB_AUTO: the host SMB server %s is running, the internal SMB server stays off (only one SMB server may run)", h.Name)
@@ -312,7 +313,7 @@ func (k *smbCtl) hostGuardLocked(c *smbSettings) (changed bool, err error) {
 func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) error {
 	smb.SetOptions(c.options())
 	smb.SetAclBackup(c.aclBak())
-	want := c.Mode == smb.ModeInternal && !k.standby && k.startMode != smb.ModeOSAccounts && k.build != nil
+	want := c.Mode == smb.ModeInternal && (!k.standby || k.readOnly) && k.startMode != smb.ModeOSAccounts && k.build != nil
 	enc := !c.NoEncrypt
 	if k.srv != nil && (!want || enc != k.srvEnc) {
 		k.srv.Close()
@@ -331,6 +332,7 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 		}
 		if err == nil {
 			srv.Encrypt = enc
+			srv.ReadOnly = k.readOnly
 			srv.Audit = k.aud
 			err = srv.Start(k.addr)
 		}

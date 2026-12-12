@@ -3774,7 +3774,7 @@ function vdCollect(){const out=[];
   return out;}
 function rtcPanel(r){
   const stun=(r.on||(r.stun||[]).length)?(r.stun||[]).join('\n'):(r.defStun||'');
-  return '<div class="panel"><b>'+t('Videochat eingebaut (Option 4: WebRTC im Browser)')+'</b> <small class="muted">'+t('Ad-hoc-Raum für höchstens 6 Teilnehmer, den alle mit Schreibrecht im Kanal starten können (Einladung gilt 24 Stunden). Bild und Ton laufen direkt zwischen den Browsern; cs-team vermittelt nur die Verbindung. Der Browser braucht https oder localhost.')+'</small>'+
+  return '<div class="panel"><b>'+t('Videochat eingebaut (Option 4: WebRTC im Browser)')+'</b> <small class="muted">'+t('Raum für bis zu 6 Teilnehmer, Einladung 24 Stunden gültig. Bild und Ton laufen direkt zwischen den Browsern (https oder localhost nötig).')+'</small>'+
    '<div class="row"><label><input type="checkbox" id="rtcon"'+(r.on?' checked':'')+'> '+t('Eingebauten Videochat einschalten')+'</label></div>'+
    '<div class="row"><textarea id="rtcstun" rows="2" style="width:380px" placeholder="stun:stun.example.org:3478">'+esc(stun)+'</textarea> '+t('STUN-Server (einer pro Zeile). Vorbelegt ist ein öffentlicher Server; er sieht nur die IP-Adressen der Teilnehmer, nicht Bild oder Ton. Leer = nur Verbindungen im selben Netz.')+'</div>'+
    '<div class="row"><textarea id="rtcturn" rows="2" style="width:380px" placeholder="turn:turn.example.org:3478">'+esc((r.turn||[]).join('\n'))+'</textarea> '+t('TURN-Server (optional, für strenge Firewalls; coturn mit use-auth-secret, cs-team vergibt zeitlich begrenzte Zugangsdaten)')+'</div>'+
@@ -3782,15 +3782,28 @@ function rtcPanel(r){
 /* Hochverfügbarkeit / Failover (nur Anzeige + HA-Gruppe; der Modus kommt aus der Startoption CS_FAILOVER, siehe docs/HA_SPEC.md) */
 function haPanel(h){
   const st=h.status||{mode:'off'},g=h.group||{},mem=h.members||[];
-  const mname={master:t('Master'),standby:t('Standby (nur lesen)'),off:t('Aus'),unreachable:t('nicht erreichbar')};
+  const mname={master:t('Primary'),standby:t('Secondary'),off:t('Aus'),unreachable:t('nicht erreichbar')};
   const rows=mem.map(m=>'<tr><td>'+esc(m.name)+(m.self?' ('+t('dieser Host')+')':'')+'</td><td>'+esc(m.addr)+'</td><td>'+esc(m.iface||'')+'</td><td>'+esc(mname[m.mode]||m.mode)+(m.epoch?' · '+t('Epoche')+' '+m.epoch:'')+'</td></tr>').join('');
   const lines=(g.members||[]).map(m=>[m.name,m.addr,m.iface||''].join('; ')).join('\n');
   const canEdit=st.mode=='master';
+  if(st.builtin){ // 0.84.2: CS_HA_GROUP, cs-team repliziert selbst; hier nur Anzeige
+    const y=st.sync||{},when=y.lastOk&&!/^0001/.test(y.lastOk)?new Date(y.lastOk).toLocaleString():'-';
+    const line=(k,v)=>'<tr><td>'+k+'</td><td>'+esc(v)+'</td></tr>';
+    return '<div class="panel"><b>'+t('Hochverfügbarkeit / Failover')+'</b>'+
+     (st.conflict?'<div class="row" style="color:#b00020"><b>'+t('Konflikt: Schreiben gesperrt')+'</b> '+esc(st.conflict)+'</div>':'')+
+     '<table class="tbl" style="margin-top:6px">'+line(t('Modus'),mname[st.mode]||st.mode)+line(t('Epoche'),st.epoch||'-')+
+     (st.vip?line(t('Dienst-IP'),st.vip):'')+
+     line(t('Secondary-Modus'),st.secondary=='readonly'?t('nur lesen'):t('nur Sync (Reserve)'))+
+     line(t(st.mode=='standby'?'Zuletzt empfangen':'Zuletzt gesendet'),when)+
+     (y.error?line(t('Letzter Fehler'),y.error):'')+(y.peerDown?line(t('Partner'),t('antwortet nicht')):'')+'</table>'+
+     (rows?'<table class="tbl" style="margin-top:6px"><tr><th>'+t('Name')+'</th><th>'+t('Adresse')+'</th><th>'+t('Schnittstelle')+'</th><th>'+t('Zustand')+'</th></tr>'+rows+'</table>':'')+
+     '<div class="muted row">'+t('Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.')+'</div></div>';
+  }
   return '<div class="panel"><b>'+t('Hochverfügbarkeit / Failover')+'</b> <small class="muted">'+t('Modus')+': '+esc(mname[st.mode]||st.mode)+(st.epoch?' · '+t('Epoche')+' '+st.epoch:'')+(st.name?' · '+esc(st.name):'')+'</small>'+
    (st.conflict?'<div class="row" style="color:#b00020"><b>'+t('Konflikt: Schreiben gesperrt')+'</b> '+esc(st.conflict)+'</div>':'')+
    (st.vip?'<div class="row"'+(/^error/.test(st.vip)?' style="color:#b00020"':'')+'><b>'+t('Dienst-IP')+':</b> '+esc(st.vip)+'</div>':'')+
-   '<div class="muted row">'+t('Der Modus wird beim Start von cs-team gesetzt (CS_FAILOVER=master, standby oder takeover) und hier nur angezeigt. Hochstufen gehört ins napp-it-Menü System > Services > cs-team. Die Dienst-IP (z. B. 192.168.2.50, optional mit /Präfix) setzt der Master beim Start selbst und nimmt sie beim Beenden wieder weg; die Schnittstelle wird im selben Subnetz gesucht, sonst die Schnittstelle des Mitglieds.')+'</div>'+
-   '<div class="row" style="border-left:3px solid #c80;padding-left:8px"><b>'+t('Hinweis')+':</b> '+t('Der ZFS-Replikationsjob Master → Standby wird nicht von cs-team angelegt. Er muss von Hand angelegt und verwaltet werden (eigener Replikationsjob; nach einem Hochstufen die Richtung umkehren).')+'</div>'+
+   '<div class="muted row">'+t('Der Modus kommt aus dem Start (CS_FAILOVER) und wird hier nur angezeigt; Hochstufen im napp-it-Menü System > Services > cs-team. Die Dienst-IP (z. B. 192.168.2.50) setzt und entfernt der Primary selbst.')+'</div>'+
+   '<div class="row" style="border-left:3px solid #c80;padding-left:8px"><b>'+t('Hinweis')+':</b> '+t('Den ZFS-Replikationsjob Primary → Secondary selbst anlegen (nach dem Hochstufen umkehren).')+'</div>'+
    (rows?'<table class="tbl" style="margin-top:6px"><tr><th>'+t('Name')+'</th><th>'+t('Adresse')+'</th><th>'+t('Schnittstelle')+'</th><th>'+t('Zustand')+'</th></tr>'+rows+'</table>':'<div class="muted row">'+t('Noch keine HA-Gruppe angelegt.')+'</div>')+
    '<div class="row">'+t('Mitglieder (je Zeile: Name; Adresse:Port; Schnittstelle) – gleich auf allen Hosts')+'<br><textarea id="hamem" rows="3" style="width:100%;box-sizing:border-box"'+(canEdit?'':' disabled')+'>'+esc(lines)+'</textarea></div>'+
    '<div class="row"><input id="hasvc" style="width:200px" placeholder="'+esc(t('Dienstname'))+'" value="'+esc(g.service||'')+'"'+(canEdit?'':' disabled')+'> <input id="havip" style="width:160px" placeholder="'+esc(t('Dienst-IP'))+'" value="'+esc(g.vip||'')+'"'+(canEdit?'':' disabled')+'> '+
@@ -3801,7 +3814,7 @@ function oidcPanel(o){
   if(o.form===undefined)return '';
   const st=on=>' <small class="muted">'+t(on?'aktiv':'nicht ausgefüllt')+'</small>';
   const sec=set=>t('Secret')+(set?' ✓':'');
-  return '<div class="panel"><b>'+t('Anmeldung mit Anbieter (OIDC)')+'</b> <small class="muted">'+t('Google und Microsoft: Client-ID und Secret aus der Entwicklerkonsole des Anbieters eintragen. Ist ein Anbieter ausgefüllt, steht er auf der Anmeldeseite und bei der Passwortwahl zur Wahl; die Benutzer verknüpfen ihr Konto danach selbst.')+'</small>'+
+  return '<div class="panel"><b>'+t('Anmeldung mit Anbieter (OIDC)')+'</b> <small class="muted">'+t('Client-ID und Secret aus der Entwicklerkonsole eintragen. Danach steht der Anbieter auf der Anmeldeseite; Benutzer verknüpfen ihr Konto selbst.')+'</small>'+
    (o.form?'':'<div class="row">'+t('Das Anmeldeformular ist aus (CS_LOGIN_FORM=0): OIDC ist nicht möglich.')+'</div>')+
    '<div class="row">'+(o.redirect?t('Rücksprungadresse (beim Anbieter eintragen): ')+'<code>'+esc(o.redirect)+'</code>':'<b>'+t('Es fehlt eine öffentliche Adresse mit https:// (Pfad, oben). Ohne sie bleibt OIDC aus.')+'</b>')+'</div>'+
    '<div class="row"><b>Google</b>'+st(o.googleOn)+'<br><input id="soi_gid" style="width:330px" autocomplete="off" placeholder="'+esc(t('Google Client-ID'))+'" value="'+esc(o.googleId||'')+'"> '+
@@ -3822,7 +3835,7 @@ function idPanel(i){
     ((e.admit||[]).length?' ('+t('Aufnahme: ')+esc(e.admit.join(', '))+')':'');
   const warn=e.unencrypted?t('Achtung: {0} überträgt Passwörter ohne TLS. Bitte ldaps:// oder StartTLS verwenden.',esc(e.url||'')):'';
   return '<div class="panel"><b>'+t('Anmeldung (Konten und Verzeichnis)')+'</b> <small class="muted">'+t('Ohne Verzeichnis melden sich Benutzer mit ihrem cs-team-Namen an. Mit Verzeichnis zusätzlich mit name@Namensraum (Active Directory, LDAP, OpenLDAP, Samba). Änderungen gelten sofort.')+'</small>'+
-   '<div class="row muted">'+t('Spiegelkonten der Verzeichnisbenutzer heißen ohne @ (peter.pan): Anmeldung mit peter.pan@schule.de oder peter.pan, das Konto trägt das Verzeichnis als Merkmal, und das Verzeichnis bestätigt die Anmeldung. Ein vorhandenes lokales Konto gleichen Namens wird nie vom Verzeichnis übernommen.')+'</div>'+
+   '<div class="row muted">'+t('Verzeichnisbenutzer erhalten ein Spiegelkonto ohne @ (peter.pan); Anmeldung mit peter.pan oder peter.pan@schule.de. Lokale Konten gleichen Namens werden nie übernommen.')+'</div>'+
    '<div class="row"><input id="sidre" style="width:170px" placeholder="'+t('Namensraum (schule.de)')+'" value="'+esc(i.realm||'')+'"> '+
     '<input id="siddef" style="width:230px" placeholder="'+t('Anzeige-Namensraum (wie angemeldet wird)')+'" value="'+esc(i.defaultRealm||'')+'"> '+
     '<small class="muted">'+t('Angemeldet wird mit name@Namensraum. Ohne eigene Suchbasis wird der Namensraum aus DC=… gebildet.')+'</small></div>'+
@@ -3986,7 +3999,7 @@ function smbPanel(o,s){
   const aopts=[['','alle'],['login,login_fail,logoff','Anmeldungen'],['create,mkdir,write','Anlegen/Schreiben'],['read','Lesen'],['delete,rename','Löschen/Verschieben'],['acl','Rechte (ACL)']];
   const abk=s.aclBak||{keep:7,hours:24},afl=s.aclFiles||[];
   const aclSet='<div class="panel"><b>'+t('ACL-Datei')+'</b>'+
-    '<div class="muted row">'+t('Die Zugriffsrechte (ACL) der Freigaben liegen in .smb-acl*.json-Dateien. Der Server prüft sie beim Laden per Prüfsumme, legt Backups an und kann ein Backup wiederherstellen. Die aktuelle Datei wird dabei als .pre-restore gesichert.')+'</div>'+
+    '<div class="muted row">'+t('Die Rechte liegen in .smb-acl*.json-Dateien, mit Prüfsumme und Backups. Beim Wiederherstellen wird die aktuelle Datei als .pre-restore gesichert.')+'</div>'+
     '<div class="row">'+t('Backups behalten (Anzahl, 0 = keine)')+': <input id="acl_keep" type="number" min="0" max="50" style="width:60px" value="'+(abk.keep||0)+'"> '+t('Abstand')+': <select id="acl_hours"><option value="1"'+(abk.hours==1?' selected':'')+'>'+t('stündlich')+'</option><option value="24"'+(abk.hours!=1?' selected':'')+'>'+t('täglich')+'</option></select> <button id="acl_save" type="button">'+t('Speichern')+'</button> <button id="acl_check" type="button">'+t('Jetzt prüfen')+'</button> <button id="acl_clean" type="button">'+t('Leere Einträge entfernen')+'</button> <button id="acl_mirror" type="button">'+t('In Betriebssystem übertragen')+'</button></div>'+
     (afl.length?'<table style="border-collapse:collapse;width:100%"><tr>'+['Freigabe','Datei','Größe','geändert','Status','Backup'].map(h=>'<th style="text-align:left;padding:2px 8px">'+t(h)+'</th>').join('')+'</tr>'+
       afl.map((f,i)=>{const td=x=>'<td style="padding:2px 8px;border-bottom:1px solid #ddd;vertical-align:top">'+x+'</td>';
@@ -3998,7 +4011,7 @@ function smbPanel(o,s){
   const auditSet='<div class="panel"><b>'+t('SMB-Audit')+'</b>'+
     (au.available?'':'<div class="row"><b>'+t('Audit-Ordner nicht verfügbar')+'</b></div>')+
     '<div class="row">'+acb('aud_on',au.on,'Audit einschalten')+'</div>'+
-    '<div class="muted row">'+t('Datenschutzhinweis: Das Audit protokolliert personenbezogene Daten (wer wann welche Dateien öffnet, ändert oder löscht). Nur einschalten, wenn es dafür einen Anlass gibt (z. B. Behebung von Betriebsstörungen oder Sicherheitsvorfälle) und nach Rücksprache mit dem Datenschutzbeauftragten bzw. der Mitarbeitervertretung; Aufbewahrung kurz halten und den Zugriff auf Administratoren beschränken.')+'</div>'+
+    '<div class="muted row">'+t('Das Audit speichert personenbezogene Daten (wer, wann, welche Datei). Nur bei Anlass und nach Absprache mit Datenschutz bzw. Personalvertretung einschalten, kurz aufbewahren, Zugriff nur für Admins.')+'</div>'+
     '<div class="row">'+acb('aud_login',au.login,'Anmeldungen')+acb('aud_write',au.write,'Anlegen/Schreiben')+acb('aud_delete',au.delete,'Löschen/Verschieben')+acb('aud_acl',au.acl,'Rechte (ACL)')+acb('aud_read',au.read,'Lesen')+'</div>'+
     '<div class="row">'+acb('aud_fail',au.failOnly,'nur Fehlschläge')+' '+t('Aufbewahrung (Tage, 0 = unbegrenzt)')+': <input id="aud_keep" type="number" min="0" max="3650" style="width:70px" value="'+(au.keep||0)+'"></div>'+
     '<div class="row">'+t('Ablage')+': <input id="aud_dir" style="width:380px" value="'+esc(au.dir||'')+'"></div>'+
@@ -4010,7 +4023,7 @@ function smbPanel(o,s){
     '<div class="row"><button id="af_go" type="button">'+t('Suchen')+'</button> <button id="af_csv" type="button">'+t('als CSV')+'</button> <span id="af_info" class="muted"></span></div>'+
     '<div id="af_res"></div></div>'+
     '<div class="panel"><b>'+t('Aktuell angemeldet')+'</b>'+
-    '<div class="muted row">'+t('Zeigt die gerade angemeldeten Benutzer und offenen Dateien, auch bei ausgeschaltetem Audit (nur im Speicher, nichts wird protokolliert). Das sind personenbezogene Daten: nur für Administratoren, das Öffnen der Ansicht und jeder Eingriff stehen im Log.')+'</div>'+
+    '<div class="muted row">'+t('Angemeldete Benutzer und offene Dateien, nur im Speicher, auch ohne Audit. Personenbezogen: nur für Admins, jeder Zugriff steht im Log.')+'</div>'+
     '<div class="row"><button id="lv_go" type="button">'+t('Aktualisieren')+'</button> '+'<label><input type="checkbox" id="lv_auto"> '+t('automatisch (5 s)')+'</label> <span id="lv_info" class="muted"></span></div>'+
     '<div id="lv_res"></div></div>'+
     '<div class="panel"><b>'+t('ACL-Auswertung')+'</b>'+
@@ -4021,7 +4034,7 @@ function smbPanel(o,s){
     '<div class="row">'+t('SMB-Betriebsart')+': <select id="smbmode">'+
       '<option value="osaccounts"'+sel('osaccounts')+'>'+t('cs-team-SMB deaktiviert (Betriebssystem-SMB mit cs-team-Konten)')+'</option>'+
       '<option value="internal"'+sel('internal')+'>'+t('cs-team-SMB aktiv (eigener Server)')+'</option>'+
-      '<option value=""'+sel('')+'>'+t('aus')+'</option></select></div>'+(s.mode=='osaccounts'?'<div class="muted row">'+t('Betriebssystem-SMB: cs-team legt für Mitglieder exportierter Gruppen Betriebssystem-Konten an und gleicht sie ab; das Passwort setzt cs-team nach der Anmeldung bei cs-team (auch bei Passwortwechsel und Startpasswort). Konten, die aus dem Export fallen, werden gesperrt, nie gelöscht.')+'</div>':'')+host+
+      '<option value=""'+sel('')+'>'+t('aus')+'</option></select></div>'+(s.mode=='osaccounts'?'<div class="muted row">'+t('Mitglieder exportierter Gruppen erhalten ein Betriebssystem-Konto, Passwort bei der nächsten Anmeldung an cs-team. Wer aus dem Export fällt, wird gesperrt, nie gelöscht.')+'</div>':'')+host+
     '<div class="muted row">'+t('Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.')+'</div>'+
     (s.restartNeeded?'<div class="row"><b>'+t('Neustart von cs-team nötig, damit die Betriebsart wirksam wird.')+'</b></div>':'')+st+
     cb('smbenc',s.encrypt,'SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)')+
@@ -4030,13 +4043,13 @@ function smbPanel(o,s){
     cb('smbdot',s.showDot,'Punkt-Dateien anzeigen (sonst versteckt)')+
     cb('smbtrace',s.trace,'SMB-Protokoll (Trace) ins Log schreiben')+cb('smbzfs',!s.zfsOff,'Freigaben aus ZFS sharesmb übernehmen (wie der Kernel-SMB)')+
     cb('smbwsd',s.wsd,'Im Windows-Netzwerk sichtbar (WS-Discovery)')+
-    '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 3702) und HTTP (TCP 5357) mit Rechnername und Arbeitsgruppe. Läuft nur, solange der eigene SMB-Server läuft. Den Rechner öffnet der Explorer über den NetBIOS-Namen, der dazu im Netz auflösbar sein muss (DNS).')+'</div>'+
+    '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN (UDP 3702, TCP 5357). Läuft mit dem eigenen SMB-Server; der NetBIOS-Name muss im DNS auflösbar sein.')+'</div>'+
     (s.wsd&&s.running?'<div class="row">'+t('WS-Discovery')+': '+(s.wsdRunning?'<b>'+t('läuft')+'</b>':'<b>'+t('nicht gestartet')+'</b>'+(s.wsdError?': '+esc(s.wsdError):''))+'</div>':'')+
     '<div class="panel"><b>'+t('macOS-Unterstützung')+'</b>'+
     cb('smbmac',s.macos,'macOS-Unterstützung einschalten (ADS, Bonjour, Apple-Erweiterung)')+
     '<div class="row">'+t('Symbol im Finder')+': <select id="smbmodel">'+[['','Xserve'],['Macmini','Mac mini'],['MacPro','Mac Pro'],['iMac','iMac'],['none',t('kein Symbol')]].map(x=>'<option value="'+x[0]+'"'+((s.macModel||'')==x[0]?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select></div>'+
-    '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN einschalten: antwortet per Multicast (UDP 5353) mit Rechnername, SMB-Dienst und gewähltem Mac-Modell. Läuft nur, solange der eigene SMB-Server läuft. Der Mac zeigt den Server im Finder unter Netzwerk; Xserve zeigt das Server-Symbol.')+'</div>'+
-    cb('smbtm',s.timeMachine,'Zusätzlich Time Machine (Sicherungsziel für Macs)')+(s.macos&&s.timeMachine?'<div class="muted row">'+t('Time Machine sichert auf Freigaben, bei denen in der Freigabentabelle in der Spalte Time Machine "ja" steht (nicht im Modus read). Der Mac findet sie über Bonjour als Sicherungsziel. Tipp: eine eigene Freigabe je Mac auf einem eigenen ZFS-Dataset mit Quota, sonst füllt Time Machine den Pool.')+'</div>':'')+
+    '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN (UDP 5353). Läuft mit dem eigenen SMB-Server; der Mac zeigt den Server im Finder unter Netzwerk.')+'</div>'+
+    cb('smbtm',s.timeMachine,'Zusätzlich Time Machine (Sicherungsziel für Macs)')+(s.macos&&s.timeMachine?'<div class="muted row">'+t('Ziel sind die Freigaben mit Time Machine = "ja" (nicht im Modus read). Tipp: je Mac eine Freigabe auf eigenem Dataset mit Quota.')+'</div>':'')+
      (s.macos&&s.running?'<div class="row">Bonjour: '+(s.bonjourRunning?'<b>'+t('läuft')+'</b>':'<b>'+t('nicht gestartet')+'</b>'+(s.bonjourError?': '+esc(s.bonjourError):''))+'</div>':'')+'</div>'+
     '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+aclSet+auditSet+osa,shares:(shr||'<div class="panel"><b>'+t('Freigaben')+'</b></div>')+'<div class="row"><button id="shrefresh" type="button">'+t('Aktualisieren')+'</button></div>'};
 }
@@ -4077,7 +4090,7 @@ S.set={
         '<input id="aswu" style="width:300px" placeholder="'+esc(t('Adresse der SearXNG-Instanz'))+' https://searx.example.org" value="'+esc((this.ais||{}).url||'')+'"> '+
         '<input id="aswk" type="password" autocomplete="new-password" style="width:250px" placeholder="'+esc(t('Brave API-Schlüssel (leer = unverändert)'))+((this.ais||{}).keySet?' ✓':'')+'"> '+
         '<button id="aswt" type="button">'+t('Suchdienst testen')+'</button></div>'+
-        '<div class="muted">'+t('Ergänzt die Quellensuche der KI-Recherche um das offene Web (Nachrichten, Behörden-, Firmen- und Schulseiten). Die Suchbegriffe gehen an den Dienst (Brave: api.search.brave.com; SearXNG: eure Instanz, auch im lokalen Netz; dort muss das JSON-Format erlaubt sein), Benutzerdaten nie.')+'</div></div>'+
+        '<div class="muted">'+t('Ergänzt die KI-Recherche um das offene Web. Nur die Suchbegriffe gehen an den Dienst, keine Benutzerdaten (SearXNG: JSON-Format erlauben).')+'</div></div>'+
        '<div class="row"><button id="ssaveAi">'+t('Speichern')+'</button> <button id="aitest">'+t('Speichern + KI testen')+'</button></div>';
     P.oidc=oidcPanel(this.oidc||{});
     P.mail=
@@ -4096,7 +4109,7 @@ S.set={
     P.basics=
        '<div class="panel"><b>'+t('Anmeldung an cs-team')+'</b>'+
        '<div class="row"><select id="slmode">'+[['regular','Normal (alle Benutzer)'],['admins','Nur Admins'],['usermenu','Nur Benutzermenü']].map(x=>'<option value="'+x[0]+'"'+((c.loginMode||'regular')==x[0]?' selected':'')+'>'+esc(t(x[1]))+'</option>').join('')+'</select></div>'+
-       '<div class="muted">'+t('Nur Admins: nur globale Admins können sich anmelden (auch WebDAV/CalDAV), z.B. kurz für Wartung. Nur Benutzermenü: alle anderen sehen nur ihre Konto-Seite (Passwort, Zwei-Faktor, eigene Daten), z.B. für reinen SMB-Betrieb. SMB-Anmeldungen sind nicht betroffen, Admins nie.')+'</div></div>'+
+       '<div class="muted">'+t('Nur Admins: nur globale Admins melden sich an (auch WebDAV/CalDAV), z. B. bei Wartung. Nur Benutzermenü: andere sehen nur ihre Konto-Seite. SMB ist nicht betroffen.')+'</div></div>'+
        '<div class="panel"><b>'+t('Pfad')+'</b>'+
        '<div class="row"><input disabled style="width:380px" value="'+esc((c.napp||{}).dir||t('(Objektspeicher/S3 oder Arbeitsspeicher, kein Ordner)'))+'"> '+t('Speicherordner')+'</div>'+
        '<div class="row"><input disabled style="width:90px" value="'+esc((c.napp||{}).listen||'')+'"> '+t('Port')+'</div>'+
@@ -4124,7 +4137,7 @@ S.set={
     {const sp=smbPanel(this.osa||{},this.smbs||{});P.smb=sp.main;P.shares=sp.shares;P.audit=sp.audit;}
     $('#main').innerHTML='<div class="gtabs"><h3>'+t('Einstellungen')+' <small class="muted">cs-team v'+esc(me.version||'')+'</small></h3>'+
       tabs.map(x=>'<button type="button" data-tb="'+x[0]+'">'+t(x[1])+'</button>').join('')+'</div>'+
-      '<div class="muted" style="margin:-4px 0 10px">'+t('Diese Einstellungen gelten für cs-team selbst und wirken sofort ohne Neustart. Die Startparameter des Dienstes (Port, Speicher, HTTPS, Admin) stehen nicht hier.')+'</div>'+
+      '<div class="muted" style="margin:-4px 0 10px">'+t('Wirken sofort, ohne Neustart. Startparameter (Port, Speicher, HTTPS, Admin) stehen nicht hier.')+'</div>'+
       tabs.map(x=>'<div class="gtp" data-tp="'+x[0]+'">'+P[x[0]]+'</div>').join('');
     /* ---- KI-Assistent ---- */
     aiProvBind('');aiProvBind('2');

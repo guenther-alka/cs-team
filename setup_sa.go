@@ -80,17 +80,17 @@ func menuSA(cfg string, c map[string]string, why error) (map[string]string, stri
 			n["CS_DIR"] = ask("1. Data folder (data goes to <folder>"+string(filepath.Separator)+".csteam)", dflt(c["CS_DIR"], "./"))
 		}
 		pemDir := "./pem"
-		if c["CS_TLS_CERT"] != "" {
+		if c["CS_TLS_CERT"] == "off" {
+			pemDir = "off"
+		} else if c["CS_TLS_CERT"] != "" {
 			pemDir = filepath.Dir(c["CS_TLS_CERT"])
 			if !filepath.IsAbs(c["CS_TLS_CERT"]) && !strings.HasPrefix(pemDir, ".") {
 				pemDir = "./" + pemDir
 			}
-		} else if c["CS_DIR"] != "" || c["CS_LISTEN"] != "" { // vorhandene team.cfg ohne Zertifikat = http
-			pemDir = "off"
 		}
 		pemDir = ask("2. PEM folder for the TLS certificate (created if missing; off = plain http)", pemDir)
 		if pemDir == "off" {
-			delete(n, "CS_TLS_CERT")
+			n["CS_TLS_CERT"] = "off"
 			delete(n, "CS_TLS_KEY")
 		} else {
 			cert, key := filepath.Join(pemDir, "cert.pem"), filepath.Join(pemDir, "key.pem")
@@ -116,9 +116,10 @@ func menuSA(cfg string, c map[string]string, why error) (map[string]string, stri
 		n["CS_WEBCRAFT"] = wc
 		askOSAccounts(n, c, "5. ")
 		askSMBAuto(n, c, "6. ")
+		askHA(n, c, "7. ")
 		pw := ""
 		if n["CS_DIR"] == "" || !usersExist(abs(n["CS_DIR"])) {
-			n["CS_ADMIN_USER"] = ask("7. Admin account (sysadmin)", dflt(c["CS_ADMIN_USER"], "admin"))
+			n["CS_ADMIN_USER"] = ask("8. Admin account (sysadmin)", dflt(c["CS_ADMIN_USER"], "admin"))
 			for {
 				pw = askSecret("   Admin start password (must be changed at first login)")
 				if err := auth.CheckPass(pw); err != nil {
@@ -133,7 +134,10 @@ func menuSA(cfg string, c map[string]string, why error) (map[string]string, stri
 			}
 		}
 		fmt.Println("\nchecking ...")
-		if why = checkConf(n); why != nil {
+		if why = checkConf(n); why == nil {
+			why = checkHA(n)
+		}
+		if why != nil {
 			c = n
 			continue
 		}

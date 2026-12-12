@@ -113,7 +113,7 @@ func (k *smbCtl) zfsByName(n string) *zfsDerived {
 func (k *smbCtl) syncZFS() {
 	var d []zfsDerived
 	var sk []zfsSkip
-	if k.srv != nil && !k.standby && !k.cfg.ZFSOff {
+	if k.srv != nil && (!k.standby || k.readOnly) && !k.cfg.ZFSOff {
 		d, sk = zfsDerive(k.cfg, zfsFilesystems())
 	}
 	k.zfsSkips = sk

@@ -678,6 +678,20 @@ func (s *jsonAclStore) Flush() error {
 	return nil
 }
 
+// ReloadAclStores (0.84.2): HA secondary, the ACL files were replaced by a received snapshot: read them again.
+func ReloadAclStores() {
+	aclRegMu.Lock()
+	defer aclRegMu.Unlock()
+	for _, s := range aclReg {
+		s.mu.Lock()
+		if !s.dirty {
+			s.m, s.pre = map[string]Acl{}, map[string]int{}
+			s.loaded, s.bad = false, nil
+		}
+		s.mu.Unlock()
+	}
+}
+
 // FlushAclStores schreibt bei allen Freigaben die ausstehenden ACL-Aenderungen (Beenden, Neustart).
 func FlushAclStores() {
 	aclRegMu.Lock()

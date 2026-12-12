@@ -1,6 +1,7 @@
 // Package ha: Ausfallschutz (HA-Gruppe) mit Master und Standby, siehe docs/HA_SPEC.md.
 // Der Modus kommt nur aus der Startoption CS_FAILOVER (master | standby | takeover), nicht aus den Einstellungen.
-// Die ZFS-Replikation Master -> Standby ist ein eigener, von Hand angelegter Auftrag; cs-team legt keinen an.
+// Die ZFS-Replikation Master -> Standby ist ein eigener, von Hand angelegter Auftrag. Seit 0.84.2: mit CS_HA_GROUP
+// (config.go) repliziert cs-team selbst (sync.go).
 package ha
 
 import (
@@ -10,7 +11,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -44,13 +47,16 @@ type State struct {
 	Since  time.Time `json:"since"`
 }
 
-// Status: das, was /ha/status oeffentlich meldet.
+// Status: state of this host. /ha/status (public) reports only mode and epoch.
 type Status struct {
-	Name     string `json:"name"`
-	Mode     string `json:"mode"` // off | master | standby
-	Epoch    int    `json:"epoch"`
-	Conflict string `json:"conflict,omitempty"`
-	VIP      string `json:"vip,omitempty"` // Dienst-IP: "<ip> up on <if>" oder "error: ..."
+	Name     string     `json:"name"`
+	Mode     string     `json:"mode"` // off | master | standby
+	Epoch    int        `json:"epoch"`
+	Conflict string     `json:"conflict,omitempty"`
+	VIP      string     `json:"vip,omitempty"`     // Dienst-IP: "<ip> up on <if>" oder "error: ..."
+	Builtin  bool       `json:"builtin,omitempty"` // CS_HA_GROUP: cs-team repliziert selbst
+	Second   string     `json:"secondary,omitempty"`
+	Sync     *SyncState `json:"sync,omitempty"`
 }
 
 type Svc struct {
@@ -60,6 +66,14 @@ type Svc struct {
 	Assume bool // CS_HA_ASSUME_OFF=1: nicht erreichbare Mitglieder gelten als aus
 
 	St store.Store // Speicher (im Standby der schreibgeschuetzte)
+
+	Cfg    *Config // CS_HA_GROUP (0.84.2), nil = Gruppe aus den Web-Einstellungen
+	Port   string  // eigener Web-Port
+	Repl   *Repl   // eingebaute Replikation (nur mit Cfg und ZFS)
+	Demote func()  // ein Primary mit neuerer Epoche ist da: diesen beenden
+	// Writable macht die Daten eines neuen Primary beschreibbar, erst nachdem alle Startpruefungen bestanden sind
+	Writable  func() error
+	PlainHTTP bool // CS_TLS_CERT=off or behind a proxy: replication may use http
 
 	mu       sync.Mutex
 	epoch    int
@@ -96,6 +110,9 @@ func ParseMode(s string) (mode string, takeover bool, err error) {
 func (s *Svc) Enabled() bool { return s.Mode != "" }
 
 func (s *Svc) LoadGroup(ctx context.Context) Group {
+	if s.Cfg != nil {
+		return s.Cfg.group(s.Port)
+	}
 	var g Group
 	if b, _, err := s.St.Get(ctx, groupKey); err == nil {
 		_ = json.Unmarshal(b, &g)
@@ -116,6 +133,9 @@ var ErrNotMaster = errors.New("not master")
 func (s *Svc) SaveGroup(ctx context.Context, g Group) error {
 	if s.Mode != "master" {
 		return ErrNotMaster
+	}
+	if s.Cfg != nil {
+		return errors.New("the HA group is set by CS_HA_GROUP (team.cfg)")
 	}
 	seen := map[string]bool{}
 	var out []Member
@@ -144,7 +164,15 @@ func (s *Svc) Status() Status {
 	if m == "" {
 		m = "off"
 	}
-	return Status{Name: s.Name, Mode: m, Epoch: s.epoch, Conflict: s.conflict, VIP: s.vipText()}
+	st := Status{Name: s.Name, Mode: m, Epoch: s.epoch, Conflict: s.conflict, VIP: s.vipText()}
+	if s.Cfg != nil {
+		st.Builtin, st.Second = true, s.Cfg.Secondary
+		if s.Repl != nil {
+			x := s.Repl.State()
+			st.Sync = &x
+		}
+	}
+	return st
 }
 
 // probe fragt ein Mitglied; ok=false heisst nicht erreichbar.
@@ -179,6 +207,14 @@ func (s *Svc) others(g Group) []Member {
 
 // Start: Startpruefungen (HA_SPEC.md, Abschnitt 4). Fehler = cs-team startet nicht.
 func (s *Svc) Start(ctx context.Context, takeover bool) error {
+	if s.Cfg != nil { // 0.84.2: es wird nicht geprueft, ob der Partner eingeschaltet ist
+		s.Name, s.Assume = s.Cfg.Self, true
+		if s.Mode == "master" {
+			if old := s.loadState(ctx); old.Master != "" && old.Master != s.Name {
+				takeover = true
+			}
+		}
+	}
 	if s.Mode == "" {
 		return nil
 	}
@@ -186,8 +222,10 @@ func (s *Svc) Start(ctx context.Context, takeover bool) error {
 		return errors.New("host name unknown: set CS_HA_NAME (name of this host in the HA group)")
 	}
 	g := s.LoadGroup(ctx)
-	if err := s.resolveName(g); err != nil {
-		return err
+	if s.Cfg == nil {
+		if err := s.resolveName(g); err != nil {
+			return err
+		}
 	}
 	if s.Mode == "standby" {
 		s.epoch = s.loadState(ctx).Epoch
@@ -214,6 +252,11 @@ func (s *Svc) Start(ctx context.Context, takeover bool) error {
 	if ep == 0 || (takeover && old.Master != s.Name) {
 		ep++
 	}
+	if s.Writable != nil {
+		if err := s.Writable(); err != nil {
+			return err
+		}
+	}
 	b, _ := json.Marshal(State{Epoch: ep, Master: s.Name, Since: time.Now().UTC()})
 	if _, err := s.St.Put(ctx, stateKey, b, ""); err != nil {
 		return err
@@ -237,10 +280,15 @@ func (s *Svc) Watch(ctx context.Context, every time.Duration) {
 				return
 			case <-t.C:
 			}
-			c := ""
+			c, newer := "", false
 			for _, m := range s.others(s.LoadGroup(ctx)) {
-				if st, ok := s.probe(m.Addr); ok && st.Mode == "master" && st.Epoch >= s.epoch {
+				ask := s.probe
+				if s.Cfg != nil { // built-in HA: only an answer signed with CS_HA_KEY may stop this primary
+					ask = func(string) (Status, bool) { return s.signedState(ctx) }
+				}
+				if st, ok := ask(m.Addr); ok && st.Mode == "master" && st.Epoch >= s.epoch {
 					c = fmt.Sprintf("%s meldet sich als Master (Epoche %d)", m.Name, st.Epoch)
+					newer = st.Epoch > s.epoch
 				}
 			}
 			s.mu.Lock()
@@ -249,6 +297,9 @@ func (s *Svc) Watch(ctx context.Context, every time.Duration) {
 			}
 			s.conflict = c
 			s.mu.Unlock()
+			if newer && s.Cfg != nil && s.Demote != nil {
+				s.Demote()
+			}
 		}
 	}()
 }
@@ -267,11 +318,14 @@ func (s *Svc) Guard(next http.Handler) http.Handler {
 	if !s.Enabled() {
 		return next
 	}
+	if s.Mode == "standby" && s.Cfg != nil && s.Cfg.Secondary == SecondarySync {
+		return s.reserve(next)
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case "GET", "HEAD", "OPTIONS", "PROPFIND", "REPORT":
 		default:
-			if s.readOnly() && !strings.HasPrefix(r.URL.Path, "/api/login") && !strings.HasPrefix(r.URL.Path, "/api/logout") {
+			if s.readOnly() && !strings.HasPrefix(r.URL.Path, "/ha/") && !strings.HasPrefix(r.URL.Path, "/api/login") && !strings.HasPrefix(r.URL.Path, "/api/logout") {
 				w.Header().Set("Retry-After", "30")
 				http.Error(w, "standby: read only", http.StatusServiceUnavailable)
 				return
@@ -281,11 +335,23 @@ func (s *Svc) Guard(next http.Handler) http.Handler {
 	})
 }
 
+// localRequest: asked from this host itself (napp-it menu), not through a reverse proxy.
+func localRequest(r *http.Request) bool {
+	h, _, err := net.SplitHostPort(r.RemoteAddr)
+	ip := net.ParseIP(h)
+	return err == nil && ip != nil && ip.IsLoopback() && r.Header.Get("X-Forwarded-For") == "" && os.Getenv("CS_TRUST_PROXY") != "1"
+}
+
 // Routes: /ha/status (oeffentlich, fuer die anderen Mitglieder) und /api/ha (Admin).
 func (s *Svc) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler, isAdmin func(*http.Request) bool) {
+	s.syncRoutes(mux)
 	mux.HandleFunc("GET /ha/status", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(s.Status())
+		st := s.Status()
+		if !localRequest(r) { // public: only what the start checks of the members need
+			st = Status{Mode: st.Mode, Epoch: st.Epoch}
+		}
+		json.NewEncoder(w).Encode(st)
 	})
 	mux.Handle("GET /api/ha", wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !isAdmin(r) {

@@ -54,10 +54,10 @@ func probeShare(mode, path, aclDir string) []string {
 		return []string{"unreadable"}
 	}
 	var w []string
-	if mode != smb.ShareRead && !writable(path) {
+	if mode != smb.ShareRead && !haSecondaryRead && !writable(path) {
 		w = append(w, "notwritable")
 	}
-	if mode == smb.ShareFiles && aclDir != "" && !writable(aclDir) {
+	if mode == smb.ShareFiles && !haSecondaryRead && aclDir != "" && !writable(aclDir) {
 		w = append(w, "aclnotwritable")
 	}
 	return w

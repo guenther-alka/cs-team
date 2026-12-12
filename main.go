@@ -134,7 +134,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.84.1" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.84.4" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -148,6 +148,9 @@ var (
 	osAcctMgr *osacct.Mgr
 )
 
+var haSecondaryRead bool // HA secondary in mode "readonly" (0.84.2)
+
+
 func init() { auth.Version = version }
 
 func main() {
@@ -159,7 +162,13 @@ func main() {
 	loadConf()
 	initLogRotation() // team.log neben der team.cfg, rotiert (logrot.go)
 	if len(os.Args) == 2 && os.Args[1] == "vipdown" { // Dienst-IP dieses Rechners wegnehmen (Windows beendet cs-team hart; auch zum Aufraeumen von Hand)
-		removed, err := ha.DownFromDir(os.Getenv("CS_DIR"))
+		var removed bool
+		var err error
+		if os.Getenv("CS_HA_GROUP") != "" { // built-in HA: the address is CS_HA_IP, there is no group file
+			removed, err = ha.DownIP(os.Getenv("CS_HA_IP"))
+		} else {
+			removed, err = ha.DownFromDir(os.Getenv("CS_DIR"))
+		}
 		if err != nil {
 			log.Fatal("vipdown: ", err)
 		}
@@ -167,6 +176,9 @@ func main() {
 		return
 	}
 	log.Printf("cs-team %s (%s/%s, %s) starting", version, runtime.GOOS, runtime.GOARCH, runtime.Version())
+	if err := tlsDefault(); err != nil {
+		log.Fatal("tls: cannot create a certificate (CS_TLS_CERT=off would allow plain http): ", err)
+	}
 	var st store.Store
 	switch {
 	case os.Getenv("CS_MEM") == "1": // Demo/Test ohne Speicher (Daten nur im RAM)
@@ -191,6 +203,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	addr := env("CS_LISTEN", ":8080")
+	haCfg, haRepl, err := haSetup(haMode, addr)
+	if err != nil {
+		log.Fatal("failover: ", err)
+	}
 	if haMode == "standby" {
 		st = store.ReadOnly(st) // Standby: die replizierte Kopie wird nie veraendert
 		haStandby = true
@@ -200,8 +217,27 @@ func main() {
 		haName, _ = os.Hostname()
 	}
 	haSvc = ha.New(st, haMode, haName, os.Getenv("CS_HA_FORCE") == "1", os.Getenv("CS_HA_ASSUME_OFF") == "1")
+	_, webPort, _ := net.SplitHostPort(addr)
+	haSvc.Cfg, haSvc.Repl, haSvc.Port = haCfg, haRepl, webPort
+	haSvc.PlainHTTP = os.Getenv("CS_TLS_CERT") == "" // after tlsDefault: off or behind a proxy
+	haSecondaryRead = haStandby && haCfg != nil && haCfg.Secondary == ha.SecondaryReadOnly
+	if haRepl != nil && haMode == "master" {
+		haSvc.Writable = func() error { return ha.SetReadonly(haRepl.Dataset, false) }
+	}
 	if err := haSvc.Start(context.Background(), haTake); err != nil {
 		log.Fatal("failover: ", err)
+	}
+	if haRepl != nil && haMode == "standby" { // secondary: nothing but the replication writes
+		if err := ha.SetReadonly(haRepl.Dataset, true); err != nil {
+			log.Fatal("failover: ", err)
+		}
+	}
+	if haCfg != nil && haMode == "standby" { // a secondary never holds the ha-ip (left over after a hard stop)
+		if removed, err := ha.DownIP(haCfg.VIP); err != nil {
+			log.Println("failover: left-over service IP not removed:", err)
+		} else if removed {
+			log.Println("failover: left-over service IP", haCfg.VIP, "removed")
+		}
 	}
 	if haMode != "" {
 		log.Printf("failover: %s, name %s", haMode, haName)
@@ -285,7 +321,7 @@ func main() {
 	// Einstellungen > SMB) und wirken sofort. Faengt den Betriebssystem-eigenen SMB-Dienst NICHT
 	// automatisch ab - das bleibt eine ausdruecklich bestaetigte Aktion (smb/osctl.go); belegt der native
 	// Dienst Port 445, schlaegt der Start fehl und erscheint in der Oberflaeche.
-	smbC = &smbCtl{st: st, addr: env("CS_SMB_LISTEN", ":445"), standby: haStandby, startMode: smbCfg.Mode, guardHost: true}
+	smbC = &smbCtl{st: st, addr: env("CS_SMB_LISTEN", ":445"), standby: haStandby, readOnly: haSecondaryRead, startMode: smbCfg.Mode, guardHost: true}
 	smbC.build = func() (*smb.Server, error) { return newInternalSMB(st, a) }
 	smbC.aud = newSMBAuditor(haStandby) // SMB-Audit: Tagesdateien in CS_AUDIT_DIR (smbaudit.go)
 	smbC.aud.SetConfig(smbCfg.auditCfg())
@@ -306,15 +342,17 @@ func main() {
 	}
 	smbC.startup(smbCfg)
 
-	handler := routes(st, a)
+	handler := &swapHandler{}
+	handler.set(routes(st, a))
 	if !haStandby { // alte Spiegelkonten "name@realm" auf "name" umstellen (0.72), bevor Anfragen bedient werden
 		if r := a.MigrateDirKeys(ctx); len(r.Renamed)+len(r.Kept)+len(r.Failed) > 0 {
 			log.Printf("identity: mirror accounts renamed %d, kept %d (name in use), failed %d", len(r.Renamed), len(r.Kept), len(r.Failed))
 		}
 	}
-	startLDAP(a) // LDAPS-Dienst (nur lesen), wenn CS_LDAP gesetzt ist
+	if !haStandby || haCfg == nil || haSecondaryRead { // secondary "sync only": no LDAP
+		startLDAP(a) // LDAPS-Dienst (nur lesen), wenn CS_LDAP gesetzt ist
+	}
 
-	addr := env("CS_LISTEN", ":8080")
 	if haMode == "master" { // Dienst-IP (virtuelle Adresse) setzen, beim Beenden wieder wegnehmen
 		_, port, _ := net.SplitHostPort(addr)
 		if err := haSvc.VIPUp(context.Background(), port); errors.Is(err, ha.ErrVIPInUse) {
@@ -332,13 +370,22 @@ func main() {
 		c := make(chan os.Signal, 1)
 		signal.Notify(c, os.Interrupt, syscall.SIGTERM)
 		<-c
+		go func() { <-c; os.Exit(1) }() // a second signal ends at once (the last sync may wait for the peer)
 		smb.FlushAclStores() // 0.83.5: ausstehende ACL-Aenderungen schreiben
 		smbC.shutdown()
 		if haSvc.VIPActive() {
 			haSvc.VIPDown()
 		}
+		if haRepl != nil && haMode == "master" { // planned stop: the secondary gets the last state
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+			defer cancel()
+			if err := haSvc.Final(ctx); err != nil {
+				log.Println("ha: last sync:", err)
+			}
+		}
 		os.Exit(0)
 	}()
+	haRun(haCfg, haRepl, st, a, handler)
 	log.Println("cs-team listening on", addr)
 	// Timeouts gegen Slowloris; kein Read-/WriteTimeout, weil WebSocket, Datei-Up-/Downloads und WebDAV lange laufen dÃƒÆ’Ã‚Â¼rfen.
 	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second, MaxHeaderBytes: 64 << 10}
@@ -352,7 +399,7 @@ func main() {
 		log.Println("https, cert", cert)
 		log.Fatal(srv.ListenAndServeTLS("", ""))
 	}
-	log.Println("WARNING: plain HTTP - passwords travel unencrypted; set CS_TLS_CERT or run behind a TLS proxy")
+	log.Println("WARNING: plain HTTP - passwords travel unencrypted; only use it behind a TLS proxy")
 	log.Fatal(srv.ListenAndServe())
 }
 
@@ -427,6 +474,7 @@ func routes(st store.Store, a *auth.Auth) http.Handler {
 	osvc := &office.Svc{Hub: hub, Files: fsvc}
 	osvc.Routes(mux, a.Wrap)
 	cs := chat.New(st)
+	haChat = cs
 	if n, _ := strconv.Atoi(env("CS_CHAT_MAX_MB", "10")); n > 0 {
 		cs.MaxMB = int64(n)
 	}

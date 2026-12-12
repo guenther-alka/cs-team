@@ -215,7 +215,7 @@ func (c *conn) createStream(h parsedHeader, sess *session, t *tree, req createRe
 		return fail(cmdCreate, statusSharingViolation, h)
 	}
 	flag := os.O_RDWR
-	if t.sh != nil && t.sh.Mode == ShareRead {
+	if c.readOnly(t.sh) {
 		flag = os.O_RDONLY
 	} else if !exists || req.disposition == 4 || req.disposition == 5 || req.disposition == 0 {
 		flag |= os.O_CREATE | os.O_TRUNC

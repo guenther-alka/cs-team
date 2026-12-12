@@ -38,6 +38,9 @@ type Server struct {
 	// SMB 3.1.1-Verschluesselung werden abgewiesen. main.go setzt es aus CS_SMB_ENCRYPT (Vorgabe an).
 	Encrypt bool
 
+	// ReadOnly (0.84.2): HA secondary in mode "readonly": all shares are read only, ACLs stay in force.
+	ReadOnly bool
+
 	// NTHashOf: liefert den replizierten NT-Hash eines Kontos (auth.Account.NTHash, gesetzt ueber
 	// smb.CredMgr/a.OnPlain - siehe auth/nthash.go, smb/creds.go). Vom Aufrufer (main.go) gesetzt;
 	// nil hier waere ein Programmfehler beim Verdrahten, kein Laufzeitfall.

@@ -5,7 +5,7 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 
 **Manual (PDF):** [English](https://www.napp-it.org/pdf/cs-team_en.pdf) · [Deutsch](https://www.napp-it.org/pdf/cs-team_de.pdf)
 
-**Current release:** [0.83.5 (rc)](https://github.com/guenther-alka/cs-team/releases/tag/v0.83.5) - release candidate, see [CHANGELOG.md](CHANGELOG.md).
+**Current release:** [0.84.1 (rc)](https://github.com/guenther-alka/cs-team/releases/tag/v0.84.1) - release candidate; the source on `main` is 0.84.4.
 · Changes: [CHANGELOG.md](CHANGELOG.md)
 · Part of [napp-it 4ai](https://napp-it.org) ([cs-tools](https://www.napp-it.org/cs-tools_en.html)); managed in the napp-it CS web GUI or standalone.
 
@@ -23,7 +23,22 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 | **LDAP / user management** | central users, passwords, groups (also groups in groups) and organizations with fixed uid/gid; built-in LDAPS server, client installer `cs-ldapclient`, AD/LDAP/OIDC sign-in, two-factor; often replaces a small AD | ch. 4-8 |
 | **Collaboration** (switchable) | multi-user calendar (CalDAV), Calc, Text, files (WebDAV), tasks (ticket system), chat, video chat, AI assistant; 13 languages | ch. 9-13 |
 | **SMB server** (switchable) | own SMB 2/3 server, same on every OS; works with the ZFS property `sharesmb`, similar to the illumos kernel SMB server, and in addition shares plain folders (APFS, ext4, NTFS) set up in *cs-team Settings > SMB > Shares*; Windows NTFS-like ACLs with inheritance stored by SID with cs-team users and groups; macOS support (Finder, Time Machine, Spotlight); SMB 3.1.1 features: Multichannel, compression, **server-side copy** (COPYCHUNK, copies inside the server without a round trip through the client), sparse files, write-through and **Windows Previous Versions** (ZFS snapshots in Explorer, switch *ZFS snaps* per share); ACLs survive pool move and failover | ch. 14-21 (ZFS `sharesmb`: 15.5) |
-| **High availability** | failover with a replicated ZFS dataset (master / read-only standby / takeover), service IP | ch. 22 |
+| **High availability** | two hosts with ZFS, **built-in replication** (`CS_HA_GROUP`): primary with a service IP, secondary as read-only or sync-only reserve, manual failover; or the classic way with your own replication job (master / standby / takeover) | ch. 22 |
+
+## Changes in 0.84.2 to 0.84.4
+
+- **Built-in high availability (0.84.2):** cs-team replicates the data folder (its own ZFS filesystem) to the second host by ZFS send/receive, encrypted and authenticated. The secondary is `readonly` (web and SMB read only, ACLs stay in force) or `sync` (status page only). Failover is manual: start the secondary as primary. Diverged data is renamed, never destroyed. Use the internal SMB server.
+- **HTTPS by default (0.84.2):** without `CS_TLS_CERT` cs-team creates its own self-signed certificate in `pem/` next to `team.cfg`. Plain HTTP only with `CS_TLS_CERT=off` or behind a proxy (`CS_TRUST_PROXY=1`).
+- **HA hardening (0.84.3):** signed answers between the hosts, timeouts for stalled transfers, less information on the public status page, `cs-team vipdown` removes a service IP left over after a hard stop. Both hosts need the same version.
+- **Fixed (0.84.4):** the secondary showed an outdated epoch after a switch (display only).
+
+```
+CS_HA_GROUP=192.168.2.11,192.168.2.12    # exactly two hosts, same on both
+CS_HA_IP=192.168.2.10                    # service IP, not one of the hosts
+CS_HA_KEY=<random, at least 16 characters>
+CS_HA_SECONDARY=readonly                 # or sync (default)
+CS_FAILOVER=master                       # the other host: standby
+```
 
 ## 3. Setup
 
@@ -53,7 +68,7 @@ Everything else (users, groups, SMB, mail, AI, HA) is set up in the web UI under
 | SMB server | port 445, switched on in *Settings > SMB*; SMB 3.1.1, signing, AES-128-GCM; shares from ZFS `sharesmb` (`on`, `<Name>`, `name=X,guestok=true,ro`) and `cs:smbmode`, or plain folders; **start cs-team as root** (Administrator on Windows) for port 445 and ZFS; for the Explorer Security tab (Select Users or Groups, also typed names) it answers the RPC services read-only and runs small stubs on TCP 135 (RPC endpoint mapper, `CS_SMB_EPM=0` = off) and UDP 137 (NetBIOS name, `CS_SMB_NBNS=0` = off), both rate limited and local subnet only - allow them in the firewall for the LAN only; optional **SMB audit** (off by default; logins, create/write/read, delete, rename/move, ACL changes; one JSON log per day in `CS_AUDIT_DIR`, retention in days, settings in *Settings > SMB*, filter view and CSV export for global admins in the tab *SMB-Audit*; records personal data, so switch it on only for a reason and after consulting the data protection officer); the share ACL files `.smb-acl*.json` are protected by a SHA-256 checksum and rotating backups (default 7, daily) with restore and a check button in *Settings > SMB* (area *ACL-Datei*); the tab *SMB-Audit* also lists the stored ACLs of one user and orphaned ACLs (read-only) and, without the audit, the signed-in users and open files with *Close file* / *Disconnect* after a confirmation |
 | Storage | `CS_DIR` (folder, data in `<dir>/.csteam`) or `S3_ENDPOINT` `S3_KEY` `S3_SECRET` `S3_BUCKET`; demo in RAM: `CS_MEM=1` |
 | Commands | `cs-team adduser NAME PASS [admin]` · `sysadmin NAME` · `osaccounts status` · `setup` · `version` |
-| Start parameters | `CS_LISTEN` (`:8080`) · `CS_TLS_CERT`/`CS_TLS_KEY` · `CS_ADMIN_USER`/`CS_ADMIN_PASS` · `CS_LOGIN_FORM` · `CS_TRUST_PROXY` · `CS_IDENTITY_*` · `CS_OIDC*` · `CS_LDAP*` · `CS_OSACCOUNTS` · `CS_SMB_AUTO` · `CS_FAILOVER` · `CS_LANG`/`CS_LANGDIR` · `CS_MAX_UPLOAD_MB` · `CS_QUOTA_MB` · `CS_TRASH_DAYS` · `CS_LOG_FILE`/`CS_LOG_MAX_MB`/`CS_LOG_KEEP` (team.log rotation, default 10 MB, 2 old files) |
+| Start parameters | `CS_LISTEN` (`:8080`) · `CS_TLS_CERT`/`CS_TLS_KEY` · `CS_ADMIN_USER`/`CS_ADMIN_PASS` · `CS_LOGIN_FORM` · `CS_TRUST_PROXY` · `CS_IDENTITY_*` · `CS_OIDC*` · `CS_LDAP*` · `CS_OSACCOUNTS` · `CS_SMB_AUTO` · `CS_FAILOVER` · `CS_HA_GROUP`/`CS_HA_IP`/`CS_HA_KEY`/`CS_HA_SECONDARY`/`CS_HA_INTERVAL` · `CS_LANG`/`CS_LANGDIR` · `CS_MAX_UPLOAD_MB` · `CS_QUOTA_MB` · `CS_TRASH_DAYS` · `CS_LOG_FILE`/`CS_LOG_MAX_MB`/`CS_LOG_KEEP` (team.log rotation, default 10 MB, 2 old files) |
 | Clients | Thunderbird, iOS, DAVx5 (CalDAV); rclone, WinSCP, Finder, Windows drive (WebDAV); Android: Firefox + DAVx5 |
 | Rule | never write into `.csteam` or the S3 bucket directly; use SMB, WebDAV or the UI |
 
