@@ -27,6 +27,7 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 
 ## Changes in 0.85.0
 
+- **ACLs from Linux clients** (source after the release, not in the 0.85.0 binaries): `smbcacls` resolves user and group names (manual 16.19).
 - **ACL files travel with their share:** every further share keeps its ACL in `<share>/.csteam/acl.json`; `.csteam` is for root resp. SYSTEM/Administrators only.
 - **Restore is detected:** an ACL file changed from outside is read again when it stays unchanged; button "Reload ACL file"; hints where a restart is needed.
 - **High availability:** the panel lists shares outside of the replicated data folder; they need their own replication job.

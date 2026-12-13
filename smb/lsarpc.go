@@ -38,6 +38,7 @@ type pipeState struct {
 
 const (
 	lsaOpClose           = 0
+	lsaOpOpenPolicy      = 6 // aeltere Variante: Samba-Clients (smbcacls, rpcclient)
 	lsaOpOpenPolicy2     = 44
 	lsaOpLookupNames     = 14
 	lsaOpLookupSids      = 15
@@ -63,6 +64,9 @@ const (
 // STATUS_NONE_MAPPED) - das ist RPC-seitig trotzdem eine gueltige Response-PDU.
 func lsarpcCall(c *conn, sess *session, pipe *pipeState, opnum uint16, stub []byte) ([]byte, bool) {
 	switch opnum {
+	case lsaOpOpenPolicy:
+		// SystemName/ObjectAttributes/DesiredAccess werden nicht gebraucht, daher nicht geparst
+		return newPolicyHandle(pipe), true
 	case lsaOpOpenPolicy2:
 		return lsarOpenPolicy2(pipe, stub)
 	case lsaOpClose:
@@ -129,6 +133,11 @@ func lsarOpenPolicy2(pipe *pipeState, stub []byte) ([]byte, bool) {
 		return nil, false
 	}
 
+	return newPolicyHandle(pipe), true
+}
+
+// newPolicyHandle: Antwort-Stub von LsarOpenPolicy und LsarOpenPolicy2 (identisch)
+func newPolicyHandle(pipe *pipeState) []byte {
 	var h [20]byte
 	rand.Read(h[4:]) // Attributes(4) bleibt 0; die 16 Byte UUID machen das Handle fuer diese Pipe-Instanz eindeutig
 	pipe.handle, pipe.handleOpen = h, true
@@ -136,7 +145,7 @@ func lsarOpenPolicy2(pipe *pipeState, stub []byte) ([]byte, bool) {
 	var e ndrEnc
 	e.raw(h[:])
 	e.u32(ntStatusSuccess)
-	return e.b, true
+	return e.b
 }
 
 func lsarClose(pipe *pipeState, stub []byte) ([]byte, bool) {
