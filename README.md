@@ -1,4 +1,4 @@
-﻿# cs-team
+# cs-team
 
 LDAP directory, team collaboration and an SMB file server with Windows rights - **one single file** (about 17 MB) for any OS.
 Open source, no database, no web server stack, file based (a folder, e.g. a ZFS dataset, or an S3 bucket).
@@ -24,6 +24,12 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 | **Collaboration** (switchable) | multi-user calendar (CalDAV), Calc, Text, files (WebDAV), tasks (ticket system), chat, video chat, AI assistant; 13 languages | ch. 9-13 |
 | **SMB server** (switchable) | own SMB 2/3 server, same on every OS; works with the ZFS property `sharesmb`, similar to the illumos kernel SMB server, and in addition shares plain folders (APFS, ext4, NTFS) set up in *cs-team Settings > SMB > Shares*; Windows NTFS-like ACLs with inheritance stored by SID with cs-team users and groups; macOS support (Finder, Time Machine, Spotlight); SMB 3.1.1 features: Multichannel, compression, **server-side copy** (COPYCHUNK, copies inside the server without a round trip through the client), sparse files, write-through and **Windows Previous Versions** (ZFS snapshots in Explorer, switch *ZFS snaps* per share); ACLs survive pool move and failover | ch. 14-21 (ZFS `sharesmb`: 15.5) |
 | **High availability** | two hosts with ZFS, **built-in replication** (`CS_HA_GROUP`): primary with a service IP, secondary as read-only or sync-only reserve, manual failover; or the classic way with your own replication job (master / standby / takeover) | ch. 22 |
+
+## Changes in 0.85.0 (main branch, not yet released)
+
+- **ACL files travel with their share:** every further share keeps its ACL in `<share>/.csteam/acl.json`; `.csteam` is for root resp. SYSTEM/Administrators only.
+- **Restore is detected:** an ACL file changed from outside is read again when it stays unchanged; button "Reload ACL file"; hints where a restart is needed.
+- **High availability:** the panel lists shares outside of the replicated data folder; they need their own replication job.
 
 ## Changes in 0.84.2 to 0.84.4
 

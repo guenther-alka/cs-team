@@ -1406,5 +1406,12 @@
  "Letzter Fehler": "Last error",
  "Partner": "Peer",
  "antwortet nicht": "does not answer",
- "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "The HA setup comes from the start (team.cfg or napp-it menu) and is the same on both hosts. cs-team replicates itself: do not create your own replication job."
+ "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "The HA setup comes from the start (team.cfg or napp-it menu) and is the same on both hosts. cs-team replicates itself: do not create your own replication job.",
+ "Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.": "Restart of cs-team required: the stored SMB settings or the domain SID were changed from outside.",
+ "Nach einem Restore von teamdata (CS_DIR) cs-team neu starten.": "Restart cs-team after a restore of teamdata (CS_DIR).",
+ "ACL-Datei neu laden": "Reload ACL file",
+ "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "Read ACL file {0} again? Changes not yet saved are discarded.",
+ "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "The ACL of an additional share is stored inside the share (.csteam/acl.json) and travels with its backup, sync and snapshots.",
+ "Achtung": "Warning",
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Not replicated (outside the data folder, needs its own replication job):"
 }

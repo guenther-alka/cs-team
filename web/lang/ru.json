@@ -1408,5 +1408,12 @@
  "Letzter Fehler": "Последняя ошибка",
  "Partner": "Партнёр",
  "antwortet nicht": "не отвечает",
- "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "Настройка HA берётся при запуске (team.cfg или меню napp-it) и одинакова на обоих узлах. cs-team реплицирует сам: не создавайте отдельное задание репликации."
+ "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "Настройка HA берётся при запуске (team.cfg или меню napp-it) и одинакова на обоих узлах. cs-team реплицирует сам: не создавайте отдельное задание репликации.",
+ "Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.": "Требуется перезапуск cs-team: сохранённые настройки SMB или SID домена были изменены извне.",
+ "Nach einem Restore von teamdata (CS_DIR) cs-team neu starten.": "После восстановления teamdata (CS_DIR) перезапустите cs-team.",
+ "ACL-Datei neu laden": "Перечитать файл ACL",
+ "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "Перечитать файл ACL {0}? Ещё не сохранённые изменения будут отброшены.",
+ "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "ACL дополнительного общего ресурса хранится в самом ресурсе (.csteam/acl.json) и переносится вместе с резервными копиями, синхронизацией и снимками.",
+ "Achtung": "Внимание",
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Не реплицируется (вне папки данных, нужно отдельное задание репликации):"
 }

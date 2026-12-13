@@ -1405,5 +1405,12 @@
  "Letzter Fehler": "",
  "Partner": "",
  "antwortet nicht": "",
- "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": ""
+ "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "",
+ "Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.": "Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.",
+ "Nach einem Restore von teamdata (CS_DIR) cs-team neu starten.": "Nach einem Restore von teamdata (CS_DIR) cs-team neu starten.",
+ "ACL-Datei neu laden": "ACL-Datei neu laden",
+ "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.",
+ "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.",
+ "Achtung": "Achtung",
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):"
 }

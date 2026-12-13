@@ -1408,5 +1408,12 @@
  "Letzter Fehler": "آخر خطأ",
  "Partner": "الشريك",
  "antwortet nicht": "لا يستجيب",
- "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "يأتي إعداد HA من التشغيل (team.cfg أو قائمة napp-it) وهو نفسه على المضيفين. يقوم cs-team بالنسخ بنفسه: لا تنشئ مهمة نسخ خاصة بك."
+ "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "يأتي إعداد HA من التشغيل (team.cfg أو قائمة napp-it) وهو نفسه على المضيفين. يقوم cs-team بالنسخ بنفسه: لا تنشئ مهمة نسخ خاصة بك.",
+ "Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.": "يلزم إعادة تشغيل cs-team: تم تغيير إعدادات SMB المحفوظة أو SID النطاق من الخارج.",
+ "Nach einem Restore von teamdata (CS_DIR) cs-team neu starten.": "أعد تشغيل cs-team بعد استعادة teamdata (CS_DIR).",
+ "ACL-Datei neu laden": "إعادة تحميل ملف ACL",
+ "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "هل تريد قراءة ملف ACL {0} من جديد؟ سيتم تجاهل التغييرات غير المحفوظة.",
+ "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "توجد ACL الخاصة بمشاركة إضافية داخل المشاركة نفسها (.csteam/acl.json) وتنتقل مع النسخ الاحتياطي والمزامنة واللقطات.",
+ "Achtung": "تحذير",
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "لا يتم نسخه (خارج مجلد البيانات، يحتاج إلى مهمة نسخ خاصة به):"
 }

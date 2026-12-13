@@ -1408,5 +1408,12 @@
  "Letzter Fehler": "Τελευταίο σφάλμα",
  "Partner": "Ταίρι",
  "antwortet nicht": "δεν απαντά",
- "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "Η ρύθμιση HA προέρχεται από την εκκίνηση (team.cfg ή μενού napp-it) και είναι ίδια και στους δύο υπολογιστές. Το cs-team αναπαράγει μόνο του: μη δημιουργείτε δική σας εργασία αναπαραγωγής."
+ "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "Η ρύθμιση HA προέρχεται από την εκκίνηση (team.cfg ή μενού napp-it) και είναι ίδια και στους δύο υπολογιστές. Το cs-team αναπαράγει μόνο του: μη δημιουργείτε δική σας εργασία αναπαραγωγής.",
+ "Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.": "Απαιτείται επανεκκίνηση του cs-team: οι αποθηκευμένες ρυθμίσεις SMB ή το SID τομέα άλλαξαν από έξω.",
+ "Nach einem Restore von teamdata (CS_DIR) cs-team neu starten.": "Μετά από επαναφορά του teamdata (CS_DIR), επανεκκινήστε το cs-team.",
+ "ACL-Datei neu laden": "Επαναφόρτωση αρχείου ACL",
+ "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "Να διαβαστεί ξανά το αρχείο ACL {0}; Οι αλλαγές που δεν έχουν αποθηκευτεί απορρίπτονται.",
+ "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "Η ACL ενός πρόσθετου κοινόχρηστου βρίσκεται μέσα στο ίδιο (.csteam/acl.json) και ακολουθεί τα αντίγραφα, τον συγχρονισμό και τα στιγμιότυπα.",
+ "Achtung": "Προσοχή",
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Δεν αναπαράγεται (εκτός του φακέλου δεδομένων, χρειάζεται δική του εργασία αναπαραγωγής):"
 }

@@ -3780,7 +3780,7 @@ function rtcPanel(r){
    '<div class="row"><textarea id="rtcturn" rows="2" style="width:380px" placeholder="turn:turn.example.org:3478">'+esc((r.turn||[]).join('\n'))+'</textarea> '+t('TURN-Server (optional, für strenge Firewalls; coturn mit use-auth-secret, cs-team vergibt zeitlich begrenzte Zugangsdaten)')+'</div>'+
    '<div class="row"><input id="rtcsec" type="password" autocomplete="new-password" style="width:380px" placeholder="'+(r.secretSet?t('Geheimnis gesetzt – leer lassen = unverändert'):t('TURN-Geheimnis (static-auth-secret)'))+'"></div></div>';}
 /* Hochverfügbarkeit / Failover (nur Anzeige + HA-Gruppe; der Modus kommt aus der Startoption CS_FAILOVER, siehe docs/HA_SPEC.md) */
-function haPanel(h){
+function haPanel(h,nr){
   const st=h.status||{mode:'off'},g=h.group||{},mem=h.members||[];
   const mname={master:t('Primary'),standby:t('Secondary'),off:t('Aus'),unreachable:t('nicht erreichbar')};
   const rows=mem.map(m=>'<tr><td>'+esc(m.name)+(m.self?' ('+t('dieser Host')+')':'')+'</td><td>'+esc(m.addr)+'</td><td>'+esc(m.iface||'')+'</td><td>'+esc(mname[m.mode]||m.mode)+(m.epoch?' · '+t('Epoche')+' '+m.epoch:'')+'</td></tr>').join('');
@@ -3796,6 +3796,7 @@ function haPanel(h){
      line(t('Secondary-Modus'),st.secondary=='readonly'?t('nur lesen'):t('nur Sync (Reserve)'))+
      line(t(st.mode=='standby'?'Zuletzt empfangen':'Zuletzt gesendet'),when)+
      (y.error?line(t('Letzter Fehler'),y.error):'')+(y.peerDown?line(t('Partner'),t('antwortet nicht')):'')+'</table>'+
+     ((nr||[]).length?'<div class="row" style="color:#b00020"><b>'+t('Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):')+'</b> '+nr.map(esc).join(', ')+'</div>':'')+
      (rows?'<table class="tbl" style="margin-top:6px"><tr><th>'+t('Name')+'</th><th>'+t('Adresse')+'</th><th>'+t('Schnittstelle')+'</th><th>'+t('Zustand')+'</th></tr>'+rows+'</table>':'')+
      '<div class="muted row">'+t('Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.')+'</div></div>';
   }
@@ -4003,10 +4004,10 @@ function smbPanel(o,s){
     '<div class="row">'+t('Backups behalten (Anzahl, 0 = keine)')+': <input id="acl_keep" type="number" min="0" max="50" style="width:60px" value="'+(abk.keep||0)+'"> '+t('Abstand')+': <select id="acl_hours"><option value="1"'+(abk.hours==1?' selected':'')+'>'+t('stündlich')+'</option><option value="24"'+(abk.hours!=1?' selected':'')+'>'+t('täglich')+'</option></select> <button id="acl_save" type="button">'+t('Speichern')+'</button> <button id="acl_check" type="button">'+t('Jetzt prüfen')+'</button> <button id="acl_clean" type="button">'+t('Leere Einträge entfernen')+'</button> <button id="acl_mirror" type="button">'+t('In Betriebssystem übertragen')+'</button></div>'+
     (afl.length?'<table style="border-collapse:collapse;width:100%"><tr>'+['Freigabe','Datei','Größe','geändert','Status','Backup'].map(h=>'<th style="text-align:left;padding:2px 8px">'+t(h)+'</th>').join('')+'</tr>'+
       afl.map((f,i)=>{const td=x=>'<td style="padding:2px 8px;border-bottom:1px solid #ddd;vertical-align:top">'+x+'</td>';
-        const st=!f.exists?t('noch keine ACL-Datei'):(f.ok?t('in Ordnung')+(f.deep?' ('+t('{0} ACLs',f.entries||0)+')':'')+(f.journal?' · '+t('Journal {0} KB',Math.round(f.journal/102.4)/10):'')+(f.note?' · '+esc(f.note):''):'<b>'+t('beschädigt')+'</b>: '+esc(f.err||''));
+        const st=!f.exists?t('noch keine ACL-Datei'):(f.ok?t('in Ordnung')+(f.deep?' ('+t('{0} ACLs',f.entries||0)+')':'')+(f.journal?' · '+t('Journal {0} KB',Math.round(f.journal/102.4)/10):'')+(f.note?' · '+esc(f.note):''):'<b style="color:#b00020">'+t('Achtung')+'</b>: '+esc(f.err||''));
         const bk=f.backups||[];
         const bs=bk.length?'<select id="acl_b'+i+'">'+bk.map(b=>'<option value="'+esc(b.name)+'">'+esc(b.name)+' · '+esc(String(b.time||'').replace('T',' ').slice(0,16))+'</option>').join('')+'</select> <button type="button" class="acl_rest" data-i="'+i+'">'+t('Wiederherstellen')+'</button>':t('keine Backups');
-        return '<tr>'+td(esc(f.share||''))+td('<code>'+esc(f.path||'')+'</code>')+td(Math.round((f.bytes||0)/1024*10)/10+' KB')+td(esc(String(f.modified||'').replace('T',' ').slice(0,16)))+td(st)+td(bs)+'</tr>';}).join('')+'</table>':'<div class="row muted">'+t('noch keine ACL-Datei')+'</div>')+
+        return '<tr>'+td(esc(f.share||''))+td('<code>'+esc(f.path||'')+'</code>')+td(Math.round((f.bytes||0)/1024*10)/10+' KB')+td(esc(String(f.modified||'').replace('T',' ').slice(0,16)))+td(st)+td(bs+' <button type="button" class="acl_reload" data-i="'+i+'">'+t('ACL-Datei neu laden')+'</button>')+'</tr>';}).join('')+'</table><div class="muted row">'+t('Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.')+'<br><b>'+t('Nach einem Restore von teamdata (CS_DIR) cs-team neu starten.')+'</b></div>':'<div class="row muted">'+t('noch keine ACL-Datei')+'</div>')+
     '</div>';
   const auditSet='<div class="panel"><b>'+t('SMB-Audit')+'</b>'+
     (au.available?'':'<div class="row"><b>'+t('Audit-Ordner nicht verfügbar')+'</b></div>')+
@@ -4036,7 +4037,7 @@ function smbPanel(o,s){
       '<option value="internal"'+sel('internal')+'>'+t('cs-team-SMB aktiv (eigener Server)')+'</option>'+
       '<option value=""'+sel('')+'>'+t('aus')+'</option></select></div>'+(s.mode=='osaccounts'?'<div class="muted row">'+t('Mitglieder exportierter Gruppen erhalten ein Betriebssystem-Konto, Passwort bei der nächsten Anmeldung an cs-team. Wer aus dem Export fällt, wird gesperrt, nie gelöscht.')+'</div>':'')+host+
     '<div class="muted row">'+t('Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.')+'</div>'+
-    (s.restartNeeded?'<div class="row"><b>'+t('Neustart von cs-team nötig, damit die Betriebsart wirksam wird.')+'</b></div>':'')+st+
+    (s.restartNeeded?'<div class="row"><b>'+t('Neustart von cs-team nötig, damit die Betriebsart wirksam wird.')+'</b></div>':'')+(s.cfgChanged?'<div class="row" style="color:#b00020"><b>'+t('Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.')+'</b></div>':'')+st+
     cb('smbenc',s.encrypt,'SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)')+
     '<div class="row">'+t('NetBIOS-Name (leer = Rechnername)')+': <input id="smbname" maxlength="15" value="'+esc(s.name||'')+'"> <span class="muted">'+t('wirksam: {0}',esc(s.netbios||''))+'</span></div>'+
     '<div class="row">'+t('Arbeitsgruppe')+': <input id="smbwg" maxlength="15" value="'+esc(s.workgroup||'')+'"></div>'+
@@ -4133,7 +4134,7 @@ S.set={
        '<div class="muted">'+t('Wird an den Hinweis vor der ersten Nutzung von KI-Assistent und externem Videochat angehängt (z.B. Ansprechperson für Datenschutz).')+'</div></div>'+
        '<div class="row"><button id="ssaveBasics">'+t('Speichern')+'</button></div>';
     P.accounts=idPanel(c.identity||{})+'<div class="row"><button id="ssaveAccounts">'+t('Speichern')+'</button></div>';
-    P.ha=haPanel(this.ha||{});
+    P.ha=haPanel(this.ha||{},(this.smbs||{}).notReplicated);
     {const sp=smbPanel(this.osa||{},this.smbs||{});P.smb=sp.main;P.shares=sp.shares;P.audit=sp.audit;}
     $('#main').innerHTML='<div class="gtabs"><h3>'+t('Einstellungen')+' <small class="muted">cs-team v'+esc(me.version||'')+'</small></h3>'+
       tabs.map(x=>'<button type="button" data-tb="'+x[0]+'">'+t(x[1])+'</button>').join('')+'</div>'+
@@ -4248,6 +4249,11 @@ S.set={
       if(!confirm(t('Alle gespeicherten ACLs der Freigaben jetzt in die ACL des Betriebssystems übertragen? Die ACL-Datei bleibt maßgeblich. Die Übertragung läuft im Hintergrund, Fehler stehen im Log.')))return;
       const r=await aclPost({action:'mirror'});if(r)alert(t('{0} ACLs vorgemerkt',(r.mirror||{}).queued||0));
     };
+    document.querySelectorAll('.acl_reload').forEach(b=>b.onclick=async()=>{
+      const f=((this.smbs||{}).aclFiles||[])[parseInt(b.dataset.i)];if(!f)return;
+      if(!confirm(t('ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.',f.path)))return;
+      await aclPost({action:'reload',path:f.path});
+    });
     document.querySelectorAll('.acl_rest').forEach(b=>b.onclick=async()=>{
       const i=parseInt(b.dataset.i),f=((this.smbs||{}).aclFiles||[])[i];if(!f)return;const n=$('#acl_b'+i).value;
       if(!confirm(t('ACL-Datei {0} aus {1} wiederherstellen? Die aktuelle Datei wird als .pre-restore gesichert.',f.path,n)))return;

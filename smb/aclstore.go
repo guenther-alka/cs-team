@@ -69,6 +69,14 @@ type jsonAclStore struct {
 	snapTime  time.Time // Alter der Momentaufnahme (Backups bleiben taeglich: dann wird verdichtet)
 	forceSnap bool      // naechstes Schreiben = neue Momentaufnahme (Aufraeumen, Fehler, Journal zu gross)
 	ro        bool      // nur pruefen: beim Laden nichts an den Dateien aendern
+
+	// 0.85.0: Aenderungen von aussen (aclexternal.go), alles mit mu
+	stamp    string    // Dateien, wie zuletzt gelesen oder geschrieben
+	writing  bool      // eigenes Schreiben laeuft
+	ext      string    // Warnung: fremd geaendert, nicht schreiben
+	extStamp string    // zuletzt gesehener fremder Stand
+	extSince time.Time // seit wann unveraendert
+	checked  time.Time // letzter Vergleich
 }
 
 // setFold (0.77.7): auf einem Dateisystem ohne Gross-/Kleinschreibung (NTFS, APFS, ZFS
@@ -123,6 +131,8 @@ func newJSONAclStore(path string) *jsonAclStore {
 	prev := aclReg[path]
 	aclReg[path] = s
 	aclRegMu.Unlock()
+	secureCsteam(path)
+	watchAclStores()
 	if prev != nil {
 		_ = prev.Flush() // abgeloeste Instanz (Einstellungen neu geladen): nichts verlieren
 	}
@@ -156,12 +166,21 @@ const (
 // waren weg, und das naechste Set ueberschrieb die Datei mit nur dem neuen Eintrag.
 func (s *jsonAclStore) ensureLoaded() error {
 	if s.loaded {
+		if !s.ro && time.Since(s.checked) >= aclCheckEvery {
+			s.checked = time.Now()
+			s.checkExternalLocked()
+		}
 		return nil
 	}
 	if s.bad != nil && time.Since(s.tried) < 5*time.Second {
 		return s.bad
 	}
 	s.tried = time.Now()
+	if err := checkCsteam(s.path); err != nil {
+		s.bad = err
+		return err
+	}
+	stamp := aclStamp(s.path)
 	b, err := os.ReadFile(s.path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -170,6 +189,7 @@ func (s *jsonAclStore) ensureLoaded() error {
 				return jerr
 			}
 			s.bad, s.loaded = nil, true
+			s.stamp, s.ext = stamp, ""
 			return nil // noch keine Datei: leere Map, jede Datei faellt auf defaultACLFromMode zurueck
 		}
 		s.bad = err
@@ -198,6 +218,10 @@ func (s *jsonAclStore) ensureLoaded() error {
 		return jerr
 	}
 	s.bad, s.loaded = nil, true
+	s.stamp, s.ext = stamp, ""
+	if !s.ro {
+		s.stamp = aclStamp(s.path) // ein veraltetes Journal wurde eben entfernt
+	}
 	s.refoldLocked()
 	return nil
 }
@@ -528,9 +552,16 @@ func (s *jsonAclStore) renameLocked(from, to string) bool {
 // SIDs und die Rechtestruktur, sie muss nicht fuer alle lokalen Benutzer lesbar sein). Nur mit ioMu, ohne s.mu
 // (0.84.0: ACL-Abfragen warten nicht auf Platte und fsync).
 func (s *jsonAclStore) writeSnapshot(b []byte, sum string) error {
+	if err := checkCsteam(s.path); err != nil {
+		return err
+	}
+	_, derr := os.Lstat(csteamDir(s.path))
 	tmp := s.path + ".tmp"
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return err
+	}
+	if os.IsNotExist(derr) {
+		secureCsteam(s.path) // eben angelegt
 	}
 	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
@@ -577,6 +608,15 @@ func (s *jsonAclStore) saveAsync() error {
 		s.mu.Unlock()
 		return nil
 	}
+	if s.checkExternalLocked() || aclStamp(s.path) != s.stamp && s.loaded {
+		s.checkExternalLocked()
+		s.mu.Unlock()
+		return nil // fremd geaendert: nichts ueberschreiben, das Neuladen verwirft diese Aenderungen
+	}
+	if !s.dirty { // eben neu gelesen
+		s.mu.Unlock()
+		return nil
+	}
 	lines := s.jbuf
 	s.jbuf = nil
 	compact := !aclJournalOn || s.forceSnap || s.baseSum == "" || s.jSize+int64(len(lines)) > s.jlimit()
@@ -597,6 +637,7 @@ func (s *jsonAclStore) saveAsync() error {
 	}
 	base, jsz := s.baseSum, s.jSize
 	s.dirty = false
+	s.writing = true
 	s.mu.Unlock()
 
 	var err error
@@ -609,7 +650,9 @@ func (s *jsonAclStore) saveAsync() error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.writing = false
 	if err != nil {
+		s.stamp = aclStamp(s.path)
 		s.dirty, s.forceSnap, s.jbuf = true, true, nil
 		return err
 	}
@@ -619,6 +662,7 @@ func (s *jsonAclStore) saveAsync() error {
 	} else {
 		s.jSize = jsz
 	}
+	s.stamp = aclStamp(s.path)
 	return nil
 }
 

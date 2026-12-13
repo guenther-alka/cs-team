@@ -1408,5 +1408,12 @@
  "Letzter Fehler": "最後のエラー",
  "Partner": "相手ホスト",
  "antwortet nicht": "応答なし",
- "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "HA の設定は起動時（team.cfg または napp-it メニュー）のもので、両方のホストで同一です。cs-team が自ら複製するため、独自の複製ジョブは作成しないでください。"
+ "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "HA の設定は起動時（team.cfg または napp-it メニュー）のもので、両方のホストで同一です。cs-team が自ら複製するため、独自の複製ジョブは作成しないでください。",
+ "Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.": "cs-team の再起動が必要です：保存済みの SMB 設定またはドメイン SID が外部から変更されました。",
+ "Nach einem Restore von teamdata (CS_DIR) cs-team neu starten.": "teamdata (CS_DIR) を復元した後は cs-team を再起動してください。",
+ "ACL-Datei neu laden": "ACL ファイルを再読み込み",
+ "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "ACL ファイル {0} を読み直しますか？ 未保存の変更は破棄されます。",
+ "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "追加の共有の ACL は共有内 (.csteam/acl.json) に保存され、バックアップ・同期・スナップショットと一緒に移動します。",
+ "Achtung": "注意",
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "レプリケーションされません（データフォルダー外のため、専用のレプリケーションジョブが必要です）："
 }

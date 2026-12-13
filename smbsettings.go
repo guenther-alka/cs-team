@@ -156,6 +156,7 @@ type smbCtl struct {
 	standby   bool
 	readOnly  bool // HA secondary "readonly" (0.84.2): the SMB server runs, but read only; nothing is persisted
 	startMode smb.Mode // Betriebsart beim Start (osaccounts wird nur beim Start eingerichtet)
+	replDir string // data folder replicated by the built-in HA ("" = none)
 	guardHost bool     // 0.83.4: nie zwei SMB-Server: der Betriebssystem-SMB wird gestoppt, solange der eigene laeuft (main.go setzt es)
 	hostDet   func() (smb.HostSMBStatus, error)       // Tests: statt smb.DetectHostSMB
 	hostStp   func(bool) (smb.HostSMBStatus, error)   // Tests: statt smb.StopHostSMB
@@ -216,6 +217,7 @@ func loadSMBSettingsRaw(ctx context.Context, st store.Store, standby bool) (smbS
 	var c smbSettings
 	b, _, err := st.Get(ctx, smbSettingsKey)
 	if err == nil {
+		smbSeenSet(smbSettingsKey, b)
 		if err := json.Unmarshal(b, &c); err != nil {
 			return c, fmt.Errorf("%s: %v", smbSettingsKey, err)
 		}
@@ -245,7 +247,44 @@ func loadSMBSettingsRaw(ctx context.Context, st store.Store, standby bool) (smbS
 func saveSMBSettings(ctx context.Context, st store.Store, c smbSettings) error {
 	b, _ := json.MarshalIndent(c, "", " ")
 	_, err := st.Put(ctx, smbSettingsKey, b, "")
+	if err == nil {
+		smbSeenSet(smbSettingsKey, b)
+	}
 	return err
+}
+
+// 0.85.0: Stand der gespeicherten Einstellungen und der Domaenen-SID, wie dieser Prozess ihn kennt. Aendert
+// ihn jemand anderes (Restore, Sync), meldet die Oberflaeche "Neustart erforderlich"; kein eigener Neustart.
+var (
+	smbSeenMu sync.Mutex
+	smbSeen   = map[string]string{}
+)
+
+const smbSidKey = "system/smb-domain-sid.json"
+
+func smbSeenSet(key string, b []byte) {
+	smbSeenMu.Lock()
+	defer smbSeenMu.Unlock()
+	smbSeen[key] = string(b)
+}
+
+func smbChangedOutside(ctx context.Context, st store.Store) bool {
+	changed := false
+	for _, key := range []string{smbSettingsKey, smbSidKey} {
+		b, _, err := st.Get(ctx, key)
+		if err != nil {
+			continue
+		}
+		smbSeenMu.Lock()
+		old, ok := smbSeen[key]
+		if !ok {
+			smbSeen[key] = string(b)
+		} else if old != string(b) {
+			changed = true
+		}
+		smbSeenMu.Unlock()
+	}
+	return changed
 }
 
 // apply: neue Einstellungen sofort wirksam machen; persistiert nur, wenn der Server-Start gelang
@@ -388,8 +427,7 @@ func (k *smbCtl) pushShares() {
 		if x.Mode == smb.ShareFiles {
 			key := strings.ToLower(x.Name) + "|" + x.Path
 			if k.acls[key] == nil {
-				_, pr := primaryShare()
-				k.acls[key] = smb.NewJSONAclStore(migratedACLFile(k.shareACLFile(x.Name), legacyShareACLFile(x.Name, pr)))
+				k.acls[key] = smb.NewJSONAclStore(k.openShareACLFile(x))
 			}
 			sh.Acl = k.acls[key]
 		}
@@ -401,9 +439,19 @@ func (k *smbCtl) pushShares() {
 	k.srv.SetMac(k.cfg.MacOS, macModelOf(k.cfg), k.cfg.MacOS && k.cfg.TimeMachine)
 }
 
-func (k *smbCtl) shareACLFile(name string) string {
+func (k *smbCtl) shareACLFile(x smbShare) string {
 	_, pr := primaryShare()
-	return shareACLPath(name, pr)
+	return shareACLFileFor(x.Name, x.Path, pr)
+}
+
+// openShareACLFile: ACL-Datei einer Freigabe, beim ersten Mal in die Freigabe uebernommen (nie im Standby)
+func (k *smbCtl) openShareACLFile(x smbShare) string {
+	_, pr := primaryShare()
+	if k.standby {
+		return k.shareACLFile(x)
+	}
+	central := migratedACLFile(shareACLPath(x.Name, pr), legacyShareACLFile(x.Name, pr))
+	return copiedACLFile(inShareACLFile(x.Path), central)
 }
 
 // shareAction: weitere Freigabe anlegen oder loeschen (sofort wirksam, gespeichert)
@@ -503,7 +551,13 @@ func (k *smbCtl) shareAction(ctx context.Context, action string, in smbShare) er
 			if strings.EqualFold(x.Name, in.Name) {
 				found = true
 				delete(k.acls, strings.ToLower(x.Name)+"|"+x.Path)
-				os.Remove(k.shareACLFile(x.Name)) // gleichnamige neue Freigabe erbt keine alten ACLs
+				// gleichnamige neue Freigabe erbt keine alten ACLs (auch nicht aus der alten Kopie)
+				_, pr := primaryShare()
+				for _, p := range []string{inShareACLFile(x.Path), shareACLPath(x.Name, pr), legacyShareACLFile(x.Name, pr)} {
+					for _, suffix := range []string{"", ".journal", ".sha256"} {
+						os.Remove(p + suffix)
+					}
+				}
 				continue
 			}
 			l = append(l, x)
@@ -656,6 +710,7 @@ func (k *smbCtl) status() map[string]any {
 		"zfsOff": c.ZFSOff, "macos": c.MacOS, "timeMachine": c.TimeMachine, "macModel": c.MacModel, "bonjourRunning": k.mdns != nil, "bonjourError": k.mdnsErr,
 	}
 	m["netbios"], _ = smb.Names()
+	m["cfgChanged"] = !k.standby && k.st != nil && smbChangedOutside(context.Background(), k.st)
 	m["audit"] = k.auditStatus(c)
 	m["aclBak"] = k.aclBakStatus(c)
 	m["aclFiles"] = k.aclFilesLocked(false)
@@ -714,6 +769,9 @@ func (k *smbCtl) status() map[string]any {
 		sl = append(sl, map[string]any{"name": zfsShareName(z), "path": z.Mount, "mode": "sharesmb=" + z.ShareSMB, "host": true, "warn": zfsWhy(k, z), "zfs": zfsInfo(&zl[i])})
 	}
 	m["shares"] = sl
+	if k.replDir != "" { // HA: served shares outside the replicated filesystem
+		m["notReplicated"] = notReplicated(sl, k.replDir)
+	}
 	m["zfsValues"] = zfsPropValues
 	m["zfsRec"] = zfsRecommended()
 	if k.srv != nil {
@@ -726,6 +784,20 @@ func (k *smbCtl) status() map[string]any {
 		m["hostSaved"] = s.Status.Name
 	}
 	return m
+}
+
+// notReplicated: paths of the shares served by cs-team that are not inside dir
+func notReplicated(sl []map[string]any, dir string) []string {
+	var nr []string
+	for _, x := range sl {
+		if host, _ := x["host"].(bool); host { // not served by cs-team
+			continue
+		}
+		if p, _ := x["path"].(string); p != "" && !inside(filepath.Clean(p), filepath.Clean(dir)) {
+			nr = append(nr, p)
+		}
+	}
+	return nr
 }
 
 // hostAction: Betriebssystem-SMB stoppen (Zustand merken, danach eigenen Server starten) oder wiederherstellen

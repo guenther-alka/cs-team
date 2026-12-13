@@ -41,10 +41,10 @@ func (k *smbCtl) aclFilesLocked(deep bool) []map[string]any {
 		label[primaryACLFile(pr)] = pn
 	}
 	for _, s := range k.cfg.Shares {
-		label[k.shareACLFile(s.Name)] = s.Name
+		label[k.shareACLFile(s)] = s.Name
 	}
 	for _, d := range k.zfsSh {
-		label[k.shareACLFile(d.Share.Name)] = d.Share.Name
+		label[k.shareACLFile(d.Share)] = d.Share.Name
 	}
 	out := []map[string]any{}
 	for _, p := range smb.AclFiles() {
@@ -153,6 +153,13 @@ func smbAclFileRoutes(mux *http.ServeMux, admin func(http.HandlerFunc) http.Hand
 			m := smbC.status()
 			m["mirror"] = map[string]int{"queued": queued}
 			json.NewEncoder(w).Encode(m)
+		case "reload": // 0.85.0: nach einem Restore nicht auf die Erkennung warten
+			if err := smb.ReloadAclFile(in.Path); err != nil {
+				http.Error(w, err.Error(), http.StatusConflict)
+				return
+			}
+			log.Printf("audit: smb ACL file %s reloaded by %s", in.Path, auth.User(r.Context()))
+			json.NewEncoder(w).Encode(smbC.status())
 		case "restore":
 			if err := smb.RestoreAclBackup(in.Path, in.Name); err != nil {
 				http.Error(w, err.Error(), http.StatusConflict)

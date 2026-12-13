@@ -1408,5 +1408,12 @@
  "Letzter Fehler": "最后错误",
  "Partner": "对端",
  "antwortet nicht": "无响应",
- "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "HA 配置来自启动参数（team.cfg 或 napp-it 菜单），两台主机相同。cs-team 自行复制：请勿另建复制任务。"
+ "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "HA 配置来自启动参数（team.cfg 或 napp-it 菜单），两台主机相同。cs-team 自行复制：请勿另建复制任务。",
+ "Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.": "需要重启 cs-team：已保存的 SMB 设置或域 SID 被外部修改。",
+ "Nach einem Restore von teamdata (CS_DIR) cs-team neu starten.": "恢复 teamdata (CS_DIR) 后请重启 cs-team。",
+ "ACL-Datei neu laden": "重新加载 ACL 文件",
+ "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "重新读取 ACL 文件 {0}？尚未保存的更改将被丢弃。",
+ "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "附加共享的 ACL 保存在共享内部 (.csteam/acl.json)，随其备份、同步和快照一起迁移。",
+ "Achtung": "警告",
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "未复制（位于数据文件夹之外，需要单独的复制任务）："
 }

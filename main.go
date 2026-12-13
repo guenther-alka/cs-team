@@ -1,4 +1,4 @@
-﻿// cs-team: Multiuser CalDAV + Calc + Text auf RustFS/S3. Ein Binary, eine AbhÃƒÆ’Ã‚Â¤ngigkeitsliste.
+// cs-team: Multiuser CalDAV + Calc + Text auf RustFS/S3. Ein Binary, eine AbhÃƒÆ’Ã‚Â¤ngigkeitsliste.
 //
 //	cs-team                      Server starten (ohne Parameter: team.cfg neben dem Programm, fehlt sie: Setup-Menue)
 //	cs-team setup                Setup-Menue (team.cfg aendern), danach Start
@@ -134,7 +134,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.84.4" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.85.0" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -323,6 +323,9 @@ func main() {
 	// Dienst Port 445, schlaegt der Start fehl und erscheint in der Oberflaeche.
 	smbC = &smbCtl{st: st, addr: env("CS_SMB_LISTEN", ":445"), standby: haStandby, readOnly: haSecondaryRead, startMode: smbCfg.Mode, guardHost: true}
 	smbC.build = func() (*smb.Server, error) { return newInternalSMB(st, a) }
+		if haRepl != nil { // shares outside of the replicated data folder are shown in the HA panel
+			smbC.replDir = haRepl.Dir
+		}
 	smbC.aud = newSMBAuditor(haStandby) // SMB-Audit: Tagesdateien in CS_AUDIT_DIR (smbaudit.go)
 	smbC.aud.SetConfig(smbCfg.auditCfg())
 	if smbCfg.Audit != nil && smbCfg.Audit.Dir != "" && smbC.aud != nil {

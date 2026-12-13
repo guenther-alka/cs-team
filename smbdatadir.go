@@ -3,7 +3,9 @@ package main
 // smbdatadir.go (0.84.0): ACL-Dateien und SMB-Audit liegen im Speicherordner, damit sie mit dem Dataset
 // repliziert werden und im Failover zur Verfuegung stehen:
 //
-//	<CS_DIR>/.csteam/acl/<freigabe>.json   (cs-team-Freigabe: @primary.json)
+//	<CS_DIR>/.csteam/acl/@primary.json     cs-team-Freigabe
+//	<Freigabe>/.csteam/acl.json            weitere Freigaben (0.85.0): die Rechte wandern mit Backup, Sync und
+//	                                       Snapshot der Freigabe mit; .csteam ist ueber SMB nie sichtbar
 //	<CS_DIR>/.csteam/audit/                Tagesdateien (CS_AUDIT_DIR bzw. die Einstellung "Ordner" gehen vor)
 //
 // Ohne Ordner-Speicher (S3 oder Arbeitsspeicher, kein CS_DIR) bleibt es beim bisherigen Ort (neben der
@@ -29,6 +31,62 @@ func dataSub(name string) string {
 	return filepath.Join(d, ".csteam", name)
 }
 
+// inShareACLFile (0.85.0): ACL-Datei einer weiteren Freigabe in der Freigabe selbst
+func inShareACLFile(root string) string { return filepath.Join(root, ".csteam", "acl.json") }
+
+func aclFileExists(p string) bool {
+	if _, err := os.Stat(p); err == nil {
+		return true
+	}
+	_, err := os.Stat(p + ".journal")
+	return err == nil
+}
+
+// shareACLFileFor: die verwendete ACL-Datei - in der Freigabe, ausser es liegt dort noch keine, wohl aber am
+// bisherigen Ort (nicht uebernommen: Freigabe nicht beschreibbar, nicht eingehaengt, Standby)
+func shareACLFileFor(name, root, primaryRoot string) string {
+	p, old := inShareACLFile(root), shareACLPath(name, primaryRoot)
+	if !aclFileExists(p) && aclFileExists(old) {
+		return old
+	}
+	return p
+}
+
+// copiedACLFile: kopiert eine ACL-Datei samt Begleitdateien in die Freigabe; die alten bleiben als Kopie.
+// Nicht bei leerem Ordner (nicht eingehaengtes Dateisystem: ein Ordner .csteam wuerde das Einhaengen verhindern).
+func copiedACLFile(newp, oldp string) string {
+	if aclFileExists(newp) || !aclFileExists(oldp) {
+		return newp
+	}
+	root := filepath.Dir(filepath.Dir(newp))
+	if l, err := os.ReadDir(root); err != nil || len(l) == 0 {
+		return oldp
+	}
+	if err := os.MkdirAll(filepath.Dir(newp), 0o700); err != nil {
+		log.Printf("acl: cannot create %s: %v (the ACL file stays at %s)", filepath.Dir(newp), err, oldp)
+		return oldp
+	}
+	m, _ := filepath.Glob(oldp + "*")
+	var done []string
+	for _, f := range m {
+		dst := newp + f[len(oldp):]
+		b, err := os.ReadFile(f)
+		if err == nil {
+			err = os.WriteFile(dst, b, 0o600)
+		}
+		if err != nil {
+			log.Printf("acl: copying %s failed: %v (the ACL file stays at %s)", f, err, oldp)
+			for _, d := range done {
+				os.Remove(d)
+			}
+			return oldp
+		}
+		done = append(done, dst)
+	}
+	log.Printf("acl: copied %s to %s (the ACLs now belong to the share)", oldp, newp)
+	return newp
+}
+
 // legacyShareACLFile / legacyPrimaryACLFile: bisheriger Ort (neben dem Freigabebaum der cs-team-Freigabe)
 func legacyShareACLFile(name, primaryRoot string) string {
 	return filepath.Join(filepath.Dir(primaryRoot), ".smb-acl-"+strings.ToLower(name)+".json")
@@ -38,7 +96,7 @@ func legacyPrimaryACLFile(primaryRoot string) string {
 	return filepath.Join(filepath.Dir(primaryRoot), ".smb-acl.json")
 }
 
-// shareACLPath: ACL-Datei einer weiteren Freigabe
+// shareACLPath: bisheriger zentraler Ort der ACL-Datei einer weiteren Freigabe (bis 0.84)
 func shareACLPath(name, primaryRoot string) string {
 	if d := dataSub("acl"); d != "" {
 		return filepath.Join(d, strings.ToLower(name)+".json")

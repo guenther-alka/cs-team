@@ -1408,5 +1408,12 @@
  "Letzter Fehler": "Son hata",
  "Partner": "Eş",
  "antwortet nicht": "yanıt vermiyor",
- "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "HA kurulumu başlatmadan gelir (team.cfg veya napp-it menüsü) ve iki sunucuda aynıdır. cs-team kendisi çoğaltır: ayrı bir çoğaltma işi oluşturmayın."
+ "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "HA kurulumu başlatmadan gelir (team.cfg veya napp-it menüsü) ve iki sunucuda aynıdır. cs-team kendisi çoğaltır: ayrı bir çoğaltma işi oluşturmayın.",
+ "Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.": "cs-team yeniden başlatılmalı: kayıtlı SMB ayarları veya etki alanı SID’i dışarıdan değiştirildi.",
+ "Nach einem Restore von teamdata (CS_DIR) cs-team neu starten.": "teamdata (CS_DIR) geri yüklendikten sonra cs-team’i yeniden başlatın.",
+ "ACL-Datei neu laden": "ACL dosyasını yeniden yükle",
+ "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "ACL dosyası {0} yeniden okunsun mu? Henüz kaydedilmemiş değişiklikler atılır.",
+ "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "Ek bir paylaşımın ACL’si paylaşımın içinde durur (.csteam/acl.json) ve yedek, eşitleme ve anlık görüntülerle birlikte taşınır.",
+ "Achtung": "Dikkat",
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Çoğaltılmıyor (veri klasörü dışında, kendi çoğaltma işi gerekir):"
 }

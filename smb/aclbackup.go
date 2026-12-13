@@ -220,6 +220,11 @@ func AclFileInfo(path string, deep bool) AclFileStatus {
 			st.Entries, st.JournalOps, st.Note = len(t.m), t.jops, t.jwarn
 		}
 	}
+	if !deep {
+		if w := aclExternal(path); w != "" {
+			st.OK, st.Err = false, w
+		}
+	}
 	for i := 1; i <= 50; i++ {
 		bp := fmt.Sprintf("%s.bak%d", path, i)
 		bi, berr := os.Stat(bp)

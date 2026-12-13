@@ -78,7 +78,18 @@ func TestSMBShares(t *testing.T) {
 	if c, _ := loadSMBSettings(ctx, k.st, false); c.Shares[2].Mode != smb.ShareGuest {
 		t.Fatalf("mode not persisted: %+v", c.Shares)
 	}
-	aclFile := k.shareACLFile("daten")
+	var daten smbShare
+	cc, _ := loadSMBSettings(ctx, k.st, false)
+	for _, x := range cc.Shares {
+		if x.Name == "daten" {
+			daten = x
+		}
+	}
+	aclFile := k.shareACLFile(daten)
+	if aclFile != inShareACLFile(daten.Path) {
+		t.Fatalf("acl file not in the share: %s", aclFile)
+	}
+	os.MkdirAll(filepath.Dir(aclFile), 0o700)
 	os.WriteFile(aclFile, []byte("{}"), 0o644)
 	if err := k.shareAction(ctx, "delete", smbShare{Name: "DATEN"}); err != nil {
 		t.Fatal(err)

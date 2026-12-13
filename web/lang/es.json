@@ -1408,5 +1408,12 @@
  "Letzter Fehler": "Último error",
  "Partner": "Pareja",
  "antwortet nicht": "no responde",
- "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "La configuración HA viene del arranque (team.cfg o menú de napp-it) y es igual en ambos hosts. cs-team replica por sí mismo: no cree una tarea de replicación propia."
+ "Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.": "La configuración HA viene del arranque (team.cfg o menú de napp-it) y es igual en ambos hosts. cs-team replica por sí mismo: no cree una tarea de replicación propia.",
+ "Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.": "Es necesario reiniciar cs-team: los ajustes SMB guardados o el SID de dominio se modificaron desde fuera.",
+ "Nach einem Restore von teamdata (CS_DIR) cs-team neu starten.": "Reiniciar cs-team tras restaurar teamdata (CS_DIR).",
+ "ACL-Datei neu laden": "Recargar archivo ACL",
+ "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "¿Volver a leer el archivo ACL {0}? Los cambios aún no guardados se descartan.",
+ "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "La ACL de un recurso compartido adicional está dentro del propio recurso (.csteam/acl.json) y viaja con sus copias, sincronizaciones e instantáneas.",
+ "Achtung": "Atención",
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "No se replica (fuera de la carpeta de datos, necesita su propio trabajo de replicación):"
 }
