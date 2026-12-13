@@ -5,7 +5,7 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 
 **Manual (PDF):** [English](https://www.napp-it.org/pdf/cs-team_en.pdf) · [Deutsch](https://www.napp-it.org/pdf/cs-team_de.pdf)
 
-**Current release:** [0.85.0 (rc)](https://github.com/guenther-alka/cs-team/releases/tag/v0.85.0) - release candidate, see [CHANGELOG.md](CHANGELOG.md).
+**Current release:** [0.85.1 (rc)](https://github.com/guenther-alka/cs-team/releases/tag/v0.85.1) - release candidate, see [CHANGELOG.md](CHANGELOG.md).
 · Changes: [CHANGELOG.md](CHANGELOG.md)
 · Part of [napp-it 4ai](https://napp-it.org) ([cs-tools](https://www.napp-it.org/cs-tools_en.html)); managed in the napp-it CS web GUI or standalone.
 
@@ -25,9 +25,9 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 | **SMB server** (switchable) | own SMB 2/3 server, same on every OS; works with the ZFS property `sharesmb`, similar to the illumos kernel SMB server, and in addition shares plain folders (APFS, ext4, NTFS) set up in *cs-team Settings > SMB > Shares*; Windows NTFS-like ACLs with inheritance stored by SID with cs-team users and groups; macOS support (Finder, Time Machine, Spotlight); SMB 3.1.1 features: Multichannel, compression, **server-side copy** (COPYCHUNK, copies inside the server without a round trip through the client), sparse files, write-through and **Windows Previous Versions** (ZFS snapshots in Explorer, switch *ZFS snaps* per share); ACLs survive pool move and failover | ch. 14-21 (ZFS `sharesmb`: 15.5) |
 | **High availability** | two hosts with ZFS, **built-in replication** (`CS_HA_GROUP`): primary with a service IP, secondary as read-only or sync-only reserve, manual failover; or the classic way with your own replication job (master / standby / takeover) | ch. 22 |
 
-## Changes in 0.85.0
+## Changes in 0.85.0 and 0.85.1
 
-- **ACLs from Linux clients** (in the 0.85.0 binaries rebuilt on 13 December 2026): `smbcacls` resolves user and group names (manual 16.19).
+- **ACLs from Linux clients** (0.85.1): `smbcacls` resolves user and group names (manual 16.19).
 - **ACL files travel with their share:** every further share keeps its ACL in `<share>/.csteam/acl.json`; `.csteam` is for root resp. SYSTEM/Administrators only.
 - **Restore is detected:** an ACL file changed from outside is read again when it stays unchanged; button "Reload ACL file"; hints where a restart is needed.
 - **High availability:** the panel lists shares outside of the replicated data folder; they need their own replication job.
