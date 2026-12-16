@@ -7,8 +7,15 @@
 #   dist\release\cs-team-<os>-<arch>[.exe]      GitHub release assets
 #   dist\checksums.sha256                       sha256 of every release asset
 #
-# Usage:  powershell -NoProfile -File build-all.ps1 [-Test]      (Go in PATH; -Test runs "go vet" and "go test ./..." first)
-param([switch]$Test)
+# Linux amd64 comes in two builds:
+#   cs-team-linux-amd64          with SMB Direct (RDMA): cgo build, needs glibc 2.34+ (Debian 12, Ubuntu 22.04, Proxmox 8, RHEL 9).
+#                                cgo cannot be cross-built from Windows: build it on a Linux host (host_buildlin.sh) and pass it with -LinuxRdma
+#   cs-team-linux-amd64-nonrdma  static (CGO_ENABLED=0), TCP only, runs on any Linux incl. Debian 11 and older
+#   Without -LinuxRdma the plain name gets the static build too (no SMB Direct) and a warning is printed.
+#
+# Usage:  powershell -NoProfile -File build-all.ps1 [-Test] [-LinuxRdma <path to the linux cgo cs-team>]
+#         (Go in PATH; -Test runs "go vet" and "go test ./..." first)
+param([switch]$Test, [string]$LinuxRdma = '')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
@@ -52,6 +59,21 @@ foreach ($v in $variants) {
     $h = (Get-FileHash $asset -Algorithm SHA256).Hash.ToLower()
     $sums += "$h  cs-team-$($v.os)-$($v.arch)$ext"
     '{0,-8} {1,-6} {2,10:N0} bytes  {3}' -f $v.os, $v.arch, (Get-Item $asset).Length, $h.Substring(0, 12)
+}
+# Linux amd64: static build -> *-nonrdma, cgo build (SMB Direct) -> plain name
+$ls = 'dist\release\cs-team-linux-amd64'
+Copy-Item $ls "$ls-nonrdma"
+Copy-Item 'dist\linux.amd64\cs-team' 'dist\linux.amd64\cs-team_nonrdma'
+if ($LinuxRdma -ne '') {
+    if (-not (Test-Path $LinuxRdma)) { throw "LinuxRdma file not found: $LinuxRdma" }
+    Copy-Item $LinuxRdma $ls -Force
+    Copy-Item $LinuxRdma 'dist\linux.amd64\cs-team' -Force
+} else {
+    Write-Warning 'no -LinuxRdma: cs-team-linux-amd64 is the static build WITHOUT SMB Direct'
+}
+$sums = @($sums | Where-Object { $_ -notmatch 'cs-team-linux-amd64$' })
+foreach ($n in 'cs-team-linux-amd64', 'cs-team-linux-amd64-nonrdma') {
+    $sums += "$((Get-FileHash "dist\release\$n" -Algorithm SHA256).Hash.ToLower())  $n"
 }
 # cs-ldapclient: installer for the LDAP client login (cs-ldapclient-<os>[.exe], ldap.cfg next to it)
 # windows, linux, freebsd, macOS (intel + arm64) + cs-ldapclient.zip for a USB stick (start scripts copy the program to /tmp)

@@ -6,6 +6,7 @@ package main
 //	                     einem Terminal, fragt ein Textmenue die Einstellungen ab (wie napp-it System > Services > cs-team),
 //	                     prueft sie, speichert sie und startet im Vordergrund
 //	cs-team setup        Menue mit den gespeicherten Werten (zum Aendern), danach Start
+//	cs-team simple       einfacher Modus (anonymer SMB-Server, nur Gast) - auch wenn team.cfg oder napp-it vorhanden sind
 //	cs-team -c <datei>   wie bisher (napp-it); ebenso CS_CONF oder CS_*-Variablen eines Startskripts: dann kein Menue
 //
 // Wo die Konfiguration liegt:
@@ -42,6 +43,11 @@ import (
 
 // adhocEnv: ist eine davon gesetzt, kommt die Konfiguration aus der Umgebung (Startskript): keine Datei, kein Menue.
 var adhocEnv = []string{"CS_CONF", "CS_DIR", "CS_MEM", "S3_ENDPOINT", "S3_BUCKET", "CS_LISTEN"}
+
+// smbOnly: start without any configuration = anonymous SMB server (adhoc sets CS_SMB_ONLY=1): data only in RAM, no web
+// server, SMB account "guest" (password guest) on, shares only from ZFS sharesmb (all as guest shares), SMB Direct
+// if the host can. Everything else (web, LDAP, cloud, user accounts) needs "cs-team setup" (writes team.cfg).
+func smbOnly() bool { return os.Getenv("CS_SMB_ONLY") == "1" }
 
 // errBusy: Port belegt - meist laeuft cs-team schon (z. B. von napp-it gestartet); dann kein Menue, nur die Meldung.
 var errBusy = errors.New("port is not free (cs-team already running?)")
@@ -116,6 +122,11 @@ func parseConf(p string) (map[string]string, error) {
 // adhoc: vor loadConf. Setzt CS_CONF auf die Konfigurationsdatei oder fragt die Einstellungen im Menue ab.
 func adhoc() {
 	setup := len(os.Args) == 2 && os.Args[1] == "setup"
+	if len(os.Args) == 2 && os.Args[1] == "simple" {
+		os.Args = os.Args[:1]
+		simpleEnv("\"cs-team simple\": ignoring team.cfg and napp-it settings")
+		return
+	}
 	if !setup && len(os.Args) > 1 && os.Args[1] == "-c" {
 		return
 	}
@@ -137,6 +148,11 @@ func adhoc() {
 		if have {
 			os.Setenv("CS_CONF", cfg)
 		}
+		return
+	}
+	if !have && !nap && !setup && len(os.Args) == 1 {
+		// no team.cfg, no napp-it, no CS_* variables: anonymous SMB server (see smbOnly), no menu
+		simpleEnv("no configuration (" + cfg + ")")
 		return
 	}
 	if setup {
@@ -194,6 +210,30 @@ func adhoc() {
 	os.Setenv("CS_CONF", cfg)
 }
 
+// simpleHelp: overview of the further commands, printed after the status lines of the simple mode.
+func simpleHelp() string {
+	s := "\nfurther commands (stop this cs-team first with Ctrl+C):\n" +
+		"  cs-team setup      menu: full server (web, team cloud, LDAP, SMB options), writes team.cfg\n" +
+		"  cs-team simple     this anonymous SMB server only, ignores team.cfg and napp-it settings\n"
+	if runtime.GOOS == "linux" {
+		s += "  cs-team enable     start with the system (systemd service), also starts it now\n" +
+			"  cs-team disable    no autostart any more\n"
+	}
+	return s + "  cs-team version    show the version\n" +
+		"  settings: environment CS_SMB_DIRECT=0 (no SMB Direct), CS_SMB_SIGNING=0 (no signing over TCP), CS_SMB_ENCRYPT=0\n\n"
+}
+
+// simpleEnv: environment of the simple mode (anonymous SMB server, see smbOnly); why goes to the log.
+func simpleEnv(why string) {
+	os.Setenv("CS_SMB_ONLY", "1")
+	os.Setenv("CS_SMB_INTERNAL", "1")
+	os.Setenv("CS_MEM", "1")
+	if os.Getenv("CS_SMB_SHARE_ROOT") == "" { // the primary share is off; the folder is only a placeholder
+		os.Setenv("CS_SMB_SHARE_ROOT", filepath.Join(os.TempDir(), "cs-team-smb-unused"))
+	}
+	log.Printf("%s: anonymous SMB server (guest/guest, shares from ZFS sharesmb); \"cs-team setup\" for the full server", why)
+}
+
 // parToCS: Vorgaben des napp-it-Menues (team.par) als CS_*-Schluessel fuer das Menue.
 func parToCS(p map[string]string) map[string]string {
 	c := map[string]string{
@@ -230,6 +270,12 @@ func parToCS(p map[string]string) map[string]string {
 	if p["smbauto"] == "yes" { // interner SMB-Server startet mit cs-team, wenn Port frei (0.83.2)
 		c["CS_SMB_AUTO"] = "1"
 	}
+	if p["smbdirect"] == "no" { // 0.86.0: SMB Direct aus
+		c["CS_SMB_DIRECT"] = "0"
+	}
+	if p["smbsign"] == "no" { // 0.86.0: Signierung ueber TCP nicht verlangen
+		c["CS_SMB_SIGNING"] = "0"
+	}
 	return c
 }
 
@@ -255,6 +301,34 @@ func askSMBAuto(n, c map[string]string, label string) {
 		n["CS_SMB_AUTO"] = "1"
 	} else {
 		delete(n, "CS_SMB_AUTO")
+	}
+}
+
+// askSMBDirect: Frage "SMB Direct (RDMA) verwenden" (nur Linux; Vorgabe ja; aus = CS_SMB_DIRECT=0). Die Adress- und
+// Schutz-Schluessel bleiben erhalten, wenn SMB Direct an bleibt.
+func askSMBDirect(n, c map[string]string, label string) {
+	if runtime.GOOS != "linux" {
+		return
+	}
+	v := strings.ToLower(c["CS_SMB_DIRECT"])
+	on := !(v == "0" || v == "off" || v == "no")
+	if yes(ask(label+"SMB Direct (RDMA) on Linux when the machine has an RDMA card; off = SMB over TCP only (y/n)", yn(on))) {
+		for _, k := range []string{"CS_SMB_DIRECT_LISTEN", "CS_SMB_DIRECT_PLAIN"} {
+			if c[k] != "" {
+				n[k] = c[k]
+			}
+		}
+	} else {
+		n["CS_SMB_DIRECT"] = "0"
+	}
+}
+
+// askSMBSigning: Frage "SMB-Signierung ueber TCP verlangen" (Vorgabe ja; aus = CS_SMB_SIGNING=0, nur fuer vertrauenswuerdige Netze).
+func askSMBSigning(n, c map[string]string, label string) {
+	if yes(ask(label+"SMB signing: require signed SMB over TCP; n = faster, only for trusted networks (y/n)", yn(c["CS_SMB_SIGNING"] != "0"))) {
+		delete(n, "CS_SMB_SIGNING")
+	} else {
+		n["CS_SMB_SIGNING"] = "0"
 	}
 }
 
@@ -292,6 +366,14 @@ func saveNapp(cfg string, par, n map[string]string, pw string) error {
 	par["smbauto"] = "no"
 	if n["CS_SMB_AUTO"] == "1" {
 		par["smbauto"] = "yes"
+	}
+	par["smbdirect"] = "yes"
+	if n["CS_SMB_DIRECT"] == "0" {
+		par["smbdirect"] = "no"
+	}
+	par["smbsign"] = "yes"
+	if n["CS_SMB_SIGNING"] == "0" {
+		par["smbsign"] = "no"
 	}
 	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
 		return err
@@ -379,6 +461,12 @@ func napCfg(c map[string]string) string {
 	}
 	if c["smbauto"] == "yes" {
 		l = append(l, "CS_SMB_AUTO=1")
+	}
+	if c["smbdirect"] == "no" {
+		l = append(l, "CS_SMB_DIRECT=0")
+	}
+	if c["smbsign"] == "no" {
+		l = append(l, "CS_SMB_SIGNING=0")
 	}
 	return strings.Join(l, "\n") + "\n"
 }
@@ -588,6 +676,8 @@ func menu(cfg string, c map[string]string, why error, first, nap bool) (map[stri
 		}
 		askOSAccounts(n, c, "")
 		askSMBAuto(n, c, "")
+		askSMBDirect(n, c, "")
+		askSMBSigning(n, c, "")
 		askHA(n, c, "")
 		n["CS_ADMIN_USER"] = ask("Admin account (sysadmin)", dflt(c["CS_ADMIN_USER"], "admin"))
 		pw := ""

@@ -224,7 +224,7 @@ func (c *conn) createStream(h parsedHeader, sess *session, t *tree, req createRe
 			return fail(cmdCreate, statusAccessDenied, h)
 		}
 	}
-	f, err := os.OpenFile(sp, flag, 0o644)
+	f, err := openShared(sp, flag, 0o644)
 	if err != nil {
 		c.s.shares.release(of)
 		return fail(cmdCreate, statusAccessDenied, h)

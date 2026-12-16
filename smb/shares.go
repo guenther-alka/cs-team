@@ -211,7 +211,7 @@ func (s *Server) shareAllowed(sh *Share, user string) bool {
 		return false
 	}
 	if strings.EqualFold(user, guestUser) {
-		return sh.Mode == ShareGuest
+		return sh.Mode == ShareGuest || s.GuestRead && sh.Mode == ShareRead // simple mode: guest may read read-only shares
 	}
 	if sh.Mode == ShareRoot {
 		return s.IsAdmin != nil && s.IsAdmin(user)

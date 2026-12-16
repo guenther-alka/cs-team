@@ -40,6 +40,17 @@ func (a *Auth) EnsureSMBGuest(ctx context.Context, ntHash string) error {
 	})
 }
 
+// EnableSMBGuest: schaltet das SMB-Konto "guest" ein (anonymer SMB-Server ohne Konfiguration); sonst ist es aus.
+func (a *Auth) EnableSMBGuest(ctx context.Context) error {
+	return a.mutate(ctx, func(m map[string]Account) error {
+		if u, ok := m[SMBGuestName]; ok && u.SMBGuest && u.Disabled {
+			u.Disabled = false
+			m[SMBGuestName] = u
+		}
+		return nil
+	})
+}
+
 // MigrateGuestGroup: alte Gaestegruppe "guests" heisst ab 0.77.8 "teamguests" (Daten ziehen mit); die Gruppe ist immer vorhanden.
 func (a *Auth) MigrateGuestGroup(ctx context.Context) error {
 	g, _ := a.loadGroups(ctx)

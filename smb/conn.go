@@ -103,6 +103,7 @@ type conn struct {
 	preauth [64]byte // Preauth-Hash der Verbindung nach Negotiate (nur 0x0311)
 	cipher  uint16   // ausgehandelte Verschluesselung (crypt.go), 0 = keine gemeinsame
 	comp    atomic.Uint32 // ausgehandelter Kompressionsalgorithmus (compress.go), 0 = keiner
+	sigAlg  atomic.Uint32 // ausgehandeltes Signierverfahren (sign.go), 0 oder 1 = AES-CMAC, 2 = AES-GMAC
 
 	firstEnc atomic.Bool // nur fuer Trace: erste verschluesselte Anfrage gemeldet
 
@@ -172,7 +173,7 @@ func (c *conn) sessionSetup311(msg []byte, h parsedHeader) []byte {
 		s.preauth = pre
 		if len(s.sessionKey) == 16 {
 			s.signingKey = signingKey311(s.sessionKey, pre)
-			if bt == nil && c.s.Encrypt && c.cipher == cipherAES128GCM && len(resp) >= 64+4 {
+			if bt == nil && c.s.Encrypt && !c.plain() && c.cipher == cipherAES128GCM && len(resp) >= 64+4 {
 				s.enc, s.dec = cipherKeys311(s.sessionKey, pre)
 				f := binary.LittleEndian.Uint16(resp[66:68])
 				binary.LittleEndian.PutUint16(resp[66:68], f|sessFlagEncrypt)
@@ -185,7 +186,11 @@ func (c *conn) sessionSetup311(msg []byte, h parsedHeader) []byte {
 	o.mu.Unlock()
 	if status == statusSuccess {
 		if bt != nil { // Kanal-Anmeldung: an die bestehende Sitzung binden (multichannel.go)
-			return c.finishBind(msg, resp, h, s, bt, base, pre)
+			r := c.finishBind(msg, resp, h, s, bt, base, pre)
+			if c.nc != nil && len(r) >= 12 {
+				log.Printf("smb: additional channel from %s, status 0x%08x", c.nc.RemoteAddr(), binary.LittleEndian.Uint32(r[8:12]))
+			}
+			return r
 		}
 		if c.s.Multichannel {
 			c.s.chRegister(sid, o)
@@ -421,7 +426,7 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 	c.own().mu.Lock()
 	canEncrypt := c.dialect == dialect311 && c.cipher == cipherAES128GCM
 	c.own().mu.Unlock()
-	if c.s.Encrypt && !canEncrypt { // Verschluesselung verlangt (crypt.go), Client kann kein SMB 3.1.1 mit AES-128-GCM
+	if c.s.Encrypt && !c.plain() && !canEncrypt { // Verschluesselung verlangt (crypt.go), Client kann kein SMB 3.1.1 mit AES-128-GCM
 		log.Printf("smb: logon user=%q rejected: client does not support SMB 3.1.1 AES-128-GCM encryption (CS_SMB_ENCRYPT=0 allows it)", am.user)
 		c.own().mu.Lock()
 		delete(c.own().sessions, sessID)
@@ -655,6 +660,9 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 			if err := os.Mkdir(p, 0o755); err != nil {
 				return fail(cmdCreate, statusAccessDenied, h)
 			}
+			if c.s.OnCreate != nil {
+				c.s.OnCreate(p, sess.user, true)
+			}
 		}
 		names, err := shareDirNames(t.sh, p)
 		if err != nil {
@@ -677,17 +685,22 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 			return fail(cmdCreate, statusSharingViolation, h)
 		}
 		flag := os.O_RDWR
-		if snapP != "" || c.readOnly(t.sh) {
-			flag = os.O_RDONLY // auch auf schreibgeschuetzten Dateisystemen (Snapshots, Vorgaengerversionen)
-		} else if !exists || req.disposition == 4 || req.disposition == 5 || req.disposition == 0 {
+		if snapP != "" || isZFSDir(req.name) || c.readOnly(t.sh) {
+			flag = os.O_RDONLY // auch auf schreibgeschuetzten Dateisystemen (Snapshots, Vorgaengerversionen, Ordner .zfs: Datei im Snapshot war mit O_RDWR nicht zu oeffnen)
+		} else if !exists {
 			flag |= os.O_CREATE | os.O_TRUNC
+		} else if req.disposition == 4 || req.disposition == 5 || req.disposition == 0 {
+			flag |= os.O_TRUNC // no O_CREATE: fails in sticky folders (fs.protected_regular)
 		}
-		f, err := os.OpenFile(p, flag, 0o644)
+		f, err := openShared(p, flag, 0o644)
 		if err != nil {
 			c.s.shares.release(of)
 			return fail(cmdCreate, statusAccessDenied, h)
 		}
 		of.f = f
+		if !exists && c.s.OnCreate != nil {
+			c.s.OnCreate(p, sess.user, false)
+		}
 		if st, err := f.Stat(); err == nil {
 			size = st.Size()
 		}
@@ -872,10 +885,15 @@ func (c *conn) openOfS(id [16]byte, sid uint64) (*openFile, bool) {
 // --- Read ---
 
 func (c *conn) handleRead(msg []byte, h parsedHeader) []byte {
+	c.announceInvalidate(msg, 36, 44)
 	if _, ok := c.authed(h.sessionID); !ok {
 		return fail(cmdRead, statusAccessDenied, h)
 	}
 	req, ok := parseReadReq(msg)
+	channel := uint32(channelNone)
+	if ok {
+		channel = binary.LittleEndian.Uint32(msg[64+36:])
+	}
 	if !ok {
 		return fail(cmdRead, statusInvalidHandle, h)
 	}
@@ -911,9 +929,13 @@ func (c *conn) handleRead(msg []byte, h parsedHeader) []byte {
 	if c.ioConflict(of, req.offset, req.length, false) {
 		return fail(cmdRead, statusFileLockConflict, h)
 	}
+	if channel != channelNone { // SMB Direct: die Datei wird direkt in den RDMA-Puffer gelesen
+		return c.rdmaReadReply(msg, of, req.offset, req.length, h)
+	}
 	// 0.82.7: Antwort in einem Stueck (Header 64 + Lesekopf 16 + Daten), die Daten werden direkt hineingelesen -
 	// vorher drei grosse Puffer und zwei Kopien je Anfrage (buf, readBody, append).
-	resp := make([]byte, 64+16+int(req.length))
+	resp := getBuf(64 + 16 + int(req.length))
+	clear(resp[:64+16])
 	n, err := of.f.ReadAt(resp[64+16:], int64(req.offset))
 	if n == 0 && err != nil && err != io.EOF {
 		return fail(cmdRead, statusAccessDenied, h)
@@ -933,6 +955,7 @@ func (c *conn) handleRead(msg []byte, h parsedHeader) []byte {
 // --- Write ---
 
 func (c *conn) handleWrite(msg []byte, h parsedHeader) []byte {
+	c.announceInvalidate(msg, 32, 40)
 	if _, ok := c.authed(h.sessionID); !ok {
 		return fail(cmdWrite, statusAccessDenied, h)
 	}
@@ -958,12 +981,39 @@ func (c *conn) handleWrite(msg []byte, h parsedHeader) []byte {
 	if of.f == nil {
 		return fail(cmdWrite, statusInvalidHandle, h)
 	}
-	if c.ioConflict(of, req.offset, uint32(len(req.data)), true) {
+	var direct rdmaConn // SMB Direct: die Daten liegen im Speicher des Clients
+	var desc []byte
+	length := len(req.data)
+	if binary.LittleEndian.Uint32(msg[64+32:]) != channelNone {
+		var ok bool
+		direct, desc, ok = c.channelDesc(msg, 32, 40)
+		length = int(binary.LittleEndian.Uint32(msg[64+36:])) // RemainingBytes
+		if !ok || length <= 0 || length > maxIO {
+			return fail(cmdWrite, statusInvalidParameter, h)
+		}
+	}
+	if c.ioConflict(of, req.offset, uint32(length), true) {
 		return fail(cmdWrite, statusFileLockConflict, h)
 	}
-	n, err := of.f.WriteAt(req.data, int64(req.offset))
-	if err != nil {
-		return fail(cmdWrite, statusAccessDenied, h)
+	n := length
+	if direct != nil {
+		var ferr error // direkt aus dem RDMA-Puffer in die Datei
+		err := direct.RDMARead(length, desc, func(off int, b []byte) error {
+			_, ferr = of.f.WriteAt(b, int64(req.offset)+int64(off))
+			return ferr
+		})
+		if ferr != nil {
+			return fail(cmdWrite, statusAccessDenied, h)
+		}
+		if err != nil {
+			log.Printf("smb direct: read from client: %v", err)
+			return fail(cmdWrite, statusInvalidParameter, h)
+		}
+	} else {
+		var err error
+		if n, err = of.f.WriteAt(req.data, int64(req.offset)); err != nil {
+			return fail(cmdWrite, statusAccessDenied, h)
+		}
 	}
 	of.written.Store(true)
 	if req.thru || of.writeThru { // Write-through (SMB2_WRITEFLAG_WRITE_THROUGH / FILE_WRITE_THROUGH): erst nach fsync antworten
@@ -1186,6 +1236,10 @@ func (c *conn) handleSetInfo(msg []byte, h parsedHeader) []byte {
 	if req.infoType != infoTypeSecurity {
 		return fail(cmdSetInfo, statusNotSupported, h)
 	}
+	if of.sh != nil && of.sh.acl() == nil { // read/root/guest haben keine speicherbare ACL: ACL und Besitzer sind nicht aenderbar
+		c.auditOf("acl", of, "", "", "denied")
+		return fail(cmdSetInfo, statusAccessDenied, h)
+	}
 	ctx := context.Background()
 	cur, ok := c.aclOf(ctx, sess, of)
 	if !ok {
@@ -1264,7 +1318,7 @@ func (c *conn) aclOf(ctx context.Context, sess *session, of *openFile) (Acl, boo
 		if len(groups) > 0 {
 			group = groups[0]
 		}
-		r := Rights(allRights)
+		r := Rights(allRights) &^ (RightChangeACL | RightTakeOwnership) // "Aendern": ACL und Besitzer sind hier nicht aenderbar
 		if c.readOnly(of.sh) {
 			r = RightRead
 		}

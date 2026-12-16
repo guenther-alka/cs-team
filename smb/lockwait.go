@@ -135,7 +135,7 @@ func (c *conn) sendAsyncFinal(cmd uint16, p *pendingReq, status uint32, body []b
 	binary.LittleEndian.PutUint64(resp[32:40], p.asyncID)
 	binary.LittleEndian.PutUint16(resp[14:16], 0)
 	if key := c.signKey(p.sessID); key != nil {
-		signMsg(resp, key)
+		c.signOut(resp, key)
 	}
 	if trace {
 		log.Printf("smb trace: cmd 0x%04x async=%d mid=%d -> status 0x%08x (async complete)", cmd, p.asyncID, p.msgID, status)

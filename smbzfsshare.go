@@ -22,10 +22,29 @@ type zfsSpec struct{ Name, Mode string }
 
 // zfsShareSpec: sharesmb auswerten. on | <Name> | name=X[,guestok=true][,ro]; Modus aus cs:smbmode, sonst
 // guestok=true -> guest, ro -> read, sonst files (ACL). Guest nur auf ausdruecklichen Wunsch.
-func zfsShareSpec(z zfsFS) (zfsSpec, bool) {
+func zfsShareSpec(z zfsFS) (zfsSpec, bool) { return zfsShareSpecG(z, false) }
+
+// zfsShareSpecG: simple mode (anonymous SMB server without configuration, smbSettings.ZFSGuest): sharesmb alone
+// decides, every share is a guest share (ro = read only, cs:smbmode "off"/"read" count; guestok is not needed)
+func zfsShareSpecG(z zfsFS, guestOnly bool) (zfsSpec, bool) {
 	v := strings.TrimSpace(z.ShareSMB)
 	if v == "" || v == "-" || strings.EqualFold(v, "off") {
 		return zfsSpec{}, false
+	}
+	if guestOnly {
+		mode := smb.ShareGuest
+		if strings.TrimSpace(z.CsMode) == "off" {
+			return zfsSpec{}, false
+		}
+		for _, o := range strings.Split(v, ",") {
+			if o = strings.TrimSpace(o); o == "ro" || o == "ro=*" {
+				mode = smb.ShareRead
+			}
+		}
+		if strings.TrimSpace(z.CsMode) == smb.ShareRead {
+			mode = smb.ShareRead
+		}
+		return zfsSpec{Name: zfsShareName(z), Mode: mode}, true
 	}
 	mode, guest, ro := smb.ShareFiles, false, false
 	for _, o := range strings.Split(v, ",") {
@@ -65,7 +84,7 @@ func zfsDerive(c smbSettings, zl []zfsFS) ([]zfsDerived, []zfsSkip) {
 	var out []zfsDerived
 	var skip []zfsSkip
 	for _, z := range zl {
-		sp, ok := zfsShareSpec(z)
+		sp, ok := zfsShareSpecG(z, c.ZFSGuest)
 		if !ok {
 			continue
 		}

@@ -1,6 +1,7 @@
 package smb
 
 import (
+	"net"
 	"bytes"
 	"encoding/binary"
 	"os"
@@ -164,7 +165,7 @@ func TestBindChannelPrimaryFirst(t *testing.T) {
 }
 
 func TestNetInterfaceInfo(t *testing.T) {
-	b := netInterfaceInfo()
+	b := netInterfaceInfo(nil)
 	if len(b) == 0 {
 		t.Skip("no usable interface")
 	}
@@ -182,6 +183,21 @@ func TestNetInterfaceInfo(t *testing.T) {
 		}
 		if binary.LittleEndian.Uint64(b[off+16:]) == 0 {
 			t.Fatal("link speed 0")
+		}
+	}
+}
+
+func TestInterfaceRDMAFlag(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		b := netInterfaceInfo(func(net.IP) bool { return on })
+		for off := 0; off+152 <= len(b); off += 152 {
+			want := uint32(1)
+			if on {
+				want = 3
+			}
+			if c := binary.LittleEndian.Uint32(b[off+8:]); c != want {
+				t.Fatalf("rdma=%v: capability %d", on, c)
+			}
 		}
 	}
 }

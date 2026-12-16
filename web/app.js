@@ -4052,6 +4052,12 @@ function smbPanel(o,s){
     '<div class="muted row">'+t('Nur im vertrauenswürdigen LAN (UDP 5353). Läuft mit dem eigenen SMB-Server; der Mac zeigt den Server im Finder unter Netzwerk.')+'</div>'+
     cb('smbtm',s.timeMachine,'Zusätzlich Time Machine (Sicherungsziel für Macs)')+(s.macos&&s.timeMachine?'<div class="muted row">'+t('Ziel sind die Freigaben mit Time Machine = "ja" (nicht im Modus read). Tipp: je Mac eine Freigabe auf eigenem Dataset mit Quota.')+'</div>':'')+
      (s.macos&&s.running?'<div class="row">Bonjour: '+(s.bonjourRunning?'<b>'+t('läuft')+'</b>':'<b>'+t('nicht gestartet')+'</b>'+(s.bonjourError?': '+esc(s.bonjourError):''))+'</div>':'')+'</div>'+
+    '<div class="panel"><b>SMB Direct (RDMA)</b>'+
+    cb('smbdirect',!s.directOff,'SMB Direct (RDMA) einschalten')+
+    '<div class="row">'+t('Adresse für SMB Direct (leer = :5445 für iWARP; RoCE: Adresse:445)')+': <input id="smbdlisten" maxlength="64" style="width:160px" value="'+esc(s.directListen||'')+'"></div>'+
+    cb('smbdplain',s.directPlain,'SMB Direct ohne Signierung und Verschlüsselung (nur für isolierte Speichernetze)')+
+    '<div class="muted row">'+t('Nur Linux mit RDMA-Netzwerkkarte. Das normale SMB über TCP (Port 445) läuft unabhängig davon weiter.')+'</div>'+
+    (s.directInfo?'<div class="row">SMB Direct: <b>'+esc(s.directInfo)+'</b></div>':'')+'</div>'+
     '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+aclSet+auditSet+osa,shares:(shr||'<div class="panel"><b>'+t('Freigaben')+'</b></div>')+'<div class="row"><button id="shrefresh" type="button">'+t('Aktualisieren')+'</button></div>'};
 }
 /* ---------- Einstellungen (Titel "cs-team", nur globale Admins; seit 2026-12-04 mit Reitern AI/OIDC/Mail/Basics/SMB) ---------- */
@@ -4231,7 +4237,7 @@ S.set={
     const smbReload=async()=>{this.osa=(await J('GET','/api/osaccounts'))||{};this.smbs=(await J('GET','/api/settings/smb'))||{};this.select(this.tab);};
     $('#osarefresh').onclick=smbReload;if($('#shrefresh'))$('#shrefresh').onclick=smbReload;
     $('#ssaveSmb').onclick=async()=>{
-      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked,zfsOff:!$('#smbzfs').checked,wsd:$('#smbwsd').checked,macos:$('#smbmac').checked,timeMachine:$('#smbtm').checked,macModel:$('#smbmodel').value};
+      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked,zfsOff:!$('#smbzfs').checked,wsd:$('#smbwsd').checked,macos:$('#smbmac').checked,timeMachine:$('#smbtm').checked,macModel:$('#smbmodel').value,direct:$('#smbdirect').checked,directListen:$('#smbdlisten').value.trim(),directPlain:$('#smbdplain').checked};
       if(s.conns>0&&(b.mode!='internal'||b.encrypt!=s.encrypt)&&!confirm(t('Es sind {0} SMB-Verbindungen offen; sie werden dabei getrennt. Fortfahren?',s.conns)))return;
       if(await api('POST','/api/settings/smb',b)){await smbReload();alert(t('Gespeichert'));}else smbReload();
     };

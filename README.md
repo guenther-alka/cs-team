@@ -28,6 +28,17 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 **ACLs and users from Windows clients:** via Windows Explorer *Properties > Security*.  
 **From Linux clients:** `smbcacls` (names) or `getcifsacl` / `setcifsacl` (SIDs), manual 16.19.
 
+## Changes in 0.86.0 (not released yet)
+
+- **SMB Direct (RDMA), Linux server only:** merged from cs-smbdirekt (archived). iWARP (port 5445) and RoCEv2 (port 445 of the RDMA connection setup) next to the TCP server; Windows stays a TCP-only server. SMB over TCP and SMB Direct are separate code (`smb` imports no RDMA/cgo); `CS_SMB_DIRECT=0` switches it off. Windows clients need Windows 11 Pro for Workstations or Enterprise. Manual 20.4 to 20.8 (setup for Linux server, Linux client, Windows client, measurements against ksmbd).
+- **Simple mode (guest only):** `cs-team` without `team.cfg`, without napp-it and without parameters is an anonymous SMB server (account guest/guest, shares from ZFS `sharesmb`); `cs-team simple` forces it. Manual 14.3.
+- **Autostart on Linux (simple and standalone mode):** `cs-team enable` sets up a systemd service and starts it, `cs-team disable` removes it (`cs-team enable simple` forces simple mode, also on a napp-it host). Manual 14.3.
+- **One server per folder:** a second start from the same folder ends with `cs-team: already running (pid N)` (lock file `cs-team.lock`, Linux).
+- **Overview of further commands** after the status lines of the simple mode (`setup`, `simple`, `enable`, `disable`, `version`).
+- **`CS_SMB_SIGNING=0`:** SMB signing is no longer required over TCP (trusted networks; with Linux clients 5 to 8 times the throughput of signed TCP). Default unchanged (signing required). Questions in `cs-team setup` and in the napp-it menu (`smbdirect`, `smbsign` in team.par).
+- **Linux builds:** `cs-team` (with SMB Direct, glibc 2.34+: Debian 12, Ubuntu 22.04, Proxmox 8) and `cs-team_nonrdma` (static, TCP only, for Debian 11 and older).
+- **Startup diagnosis:** `smb server:` and `smb-direct:` lines in the log with the reason in plain words when off. `cs-team setup` asks for SMB Direct.
+
 ## Changes in 0.85.0 and 0.85.1
 
 - **ACLs from Linux clients** (0.85.1): `smbcacls` resolves user and group names (manual 16.19).
@@ -52,9 +63,13 @@ CS_FAILOVER=master                       # the other host: standby
 
 ## 3. Setup
 
+**Simple mode (guest SMB server only):** start `./cs-team` without any configuration (as root, port 445 free): an anonymous SMB server with
+the account `guest` (password `guest`) shares every ZFS file system with `sharesmb=on`; on Linux with SMB Direct if the machine has an RDMA card.
+`cs-team simple` forces this mode even if a `team.cfg` exists. Everything else needs the full mode:
+
 **Standalone (any OS, no napp-it, no ZFS needed):** download the program from [Releases](https://github.com/guenther-alka/cs-team/releases)
-into a folder of its own, start it (double-click or `./cs-team`); a short menu asks data folder, PEM folder, port (`9004`),
-SMB users and the admin start password (Enter keeps the default). Then open `https://<host>:9004` and sign in as `admin`.
+into a folder of its own, run `cs-team setup`; a short menu asks data folder, PEM folder, port (`9004`),
+SMB users, SMB Direct (Linux) and the admin start password (Enter keeps the default). Then open `https://<host>:9004` and sign in as `admin`.
 Settings are kept in `team.cfg`; `cs-team setup` opens the menu again. Details: [docs/HOWTO-standalone.md](docs/HOWTO-standalone.md), manual chapter 3.
 
 **With napp-it CS:** *About > Download cs tools*, then *System > Services > cs-team* (enable = autostart).

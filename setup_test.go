@@ -137,3 +137,19 @@ func TestNappCfgSMBAuto(t *testing.T) {
 		t.Fatalf("team.par aus: %v", p2)
 	}
 }
+
+// 0.86.0: SMB Direct aus und Signierung aus (napp-it team.par -> team.cfg) und zurueck.
+func TestNappCfgSMBDirectSigning(t *testing.T) {
+	po := map[string]string{"listen": "9004", "storage": "dir", "dir": "/d", "smbdirect": "no", "smbsign": "no"}
+	got := napCfg(po)
+	if !strings.Contains(got, "CS_SMB_DIRECT=0\n") || !strings.Contains(got, "CS_SMB_SIGNING=0\n") {
+		t.Fatalf("smbdirect/smbsign=no: %s", got)
+	}
+	if c := parToCS(po); c["CS_SMB_DIRECT"] != "0" || c["CS_SMB_SIGNING"] != "0" {
+		t.Fatalf("parToCS: %v", c)
+	}
+	po = map[string]string{"listen": "9004", "storage": "dir", "dir": "/d", "smbdirect": "yes", "smbsign": "yes"}
+	if got := napCfg(po); strings.Contains(got, "CS_SMB_DIRECT") || strings.Contains(got, "CS_SMB_SIGNING") {
+		t.Fatalf("Vorgabe: %s", got)
+	}
+}

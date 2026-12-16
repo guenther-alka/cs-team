@@ -62,6 +62,9 @@ func rightsToMask(r Rights) uint32 {
 	if r&allRights == allRights {
 		return maskFullControl // sonst fehlen Execute/DeleteChild und Explorer zeigt kein "Vollzugriff"
 	}
+	if r&allRights == allRights&^(RightChangeACL|RightTakeOwnership) {
+		return 0x1301bf // exactly Windows "Modify" (incl. traverse, without DELETE_CHILD): Explorer ticks "Modify" (guest shares, Everyone)
+	}
 	var m uint32 = maskReadControl // READ_CONTROL: immer gewaehrt, sonst zeigt Explorer "kann ACL nicht lesen"
 	if r&RightRead != 0 {
 		m |= maskFileGenericRead

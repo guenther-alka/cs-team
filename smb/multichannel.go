@@ -152,7 +152,7 @@ func (c *conn) finishBind(msg, resp []byte, h parsedHeader, sc *session, p *conn
 	}
 	// Die Bindungs-Anfrage selbst ist mit dem Schluessel der bestehenden Sitzung signiert (MS-SMB2 3.2.4.1.1; der
 	// Kanalschluessel gilt erst nach dem Erfolg), die Antwort mit dem neuen Kanalschluessel.
-	if binary.LittleEndian.Uint32(msg[16:20])&flagsSigned == 0 || len(orig.signingKey) != 16 || !verifyMsg(msg, orig.signingKey) {
+	if binary.LittleEndian.Uint32(msg[16:20])&flagsSigned == 0 || len(orig.signingKey) != 16 || !c.verifyIn(msg, orig.signingKey) {
 		if trace {
 			log.Printf("smb trace: channel bind: request not signed with the session key (signed flag %v)", binary.LittleEndian.Uint32(msg[16:20])&flagsSigned != 0)
 		}
@@ -192,9 +192,12 @@ func (c *conn) handleQueryNetIf(b []byte, h parsedHeader) []byte {
 	if !c.s.Multichannel {
 		return nil
 	}
-	out := netInterfaceInfo()
+	out := netInterfaceInfo(c.s.RDMACapable)
 	var fid [16]byte
 	copy(fid[:], b[8:24])
+	if c.nc != nil {
+		log.Printf("smb: %s asked for the network interfaces: %s", c.nc.RemoteAddr(), describeInterfaces(out))
+	}
 	if len(out) == 0 {
 		return fail(cmdIoctl, statusNotSupported, h)
 	}
@@ -206,7 +209,7 @@ func (c *conn) handleQueryNetIf(b []byte, h parsedHeader) []byte {
 
 // netInterfaceInfo: Liste der NETWORK_INTERFACE_INFO-Eintraege (je 152 Byte), eine je Adresse einer aktiven,
 // nicht lokalen Schnittstelle (IPv4 und globale IPv6; Link-Local bleibt aussen vor)
-func netInterfaceInfo() []byte {
+func netInterfaceInfo(rdma func(net.IP) bool) []byte {
 	ifs, err := net.Interfaces()
 	if err != nil {
 		return nil
@@ -227,7 +230,11 @@ func netInterfaceInfo() []byte {
 			}
 			e := make([]byte, 152)
 			binary.LittleEndian.PutUint32(e[4:8], uint32(in.Index))
-			binary.LittleEndian.PutUint32(e[8:12], 0x1) // RSS_CAPABLE: der Client darf mehrere Verbindungen je Schnittstelle oeffnen
+			caps := uint32(0x1) // RSS_CAPABLE: der Client darf mehrere Verbindungen je Schnittstelle oeffnen
+			if rdma != nil && rdma(ipn.IP) && !ipn.IP.IsLinkLocalUnicast() {
+				caps |= 0x2 // RDMA_CAPABLE
+			}
+			binary.LittleEndian.PutUint32(e[8:12], caps)
 			binary.LittleEndian.PutUint64(e[16:24], linkSpeed(in.Name))
 			if v4 := ipn.IP.To4(); v4 != nil {
 				if v4.IsLinkLocalUnicast() {
@@ -260,4 +267,22 @@ func linkSpeed(name string) uint64 {
 		}
 	}
 	return 1000 * 1000 * 1000
+}
+
+// describeInterfaces: the addresses of a NETWORK_INTERFACE_INFO list, for the log
+func describeInterfaces(b []byte) string {
+	var l []string
+	for off := 0; off+152 <= len(b); off += 152 {
+		e := b[off : off+152]
+		ip := net.IP(e[32:48])
+		if binary.LittleEndian.Uint16(e[24:26]) == 0x0002 {
+			ip = net.IP(e[28:32])
+		}
+		s := ip.String()
+		if binary.LittleEndian.Uint32(e[8:12])&0x2 != 0 {
+			s += " (RDMA)"
+		}
+		l = append(l, s)
+	}
+	return strings.Join(l, ", ")
 }

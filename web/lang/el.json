@@ -1,4 +1,8 @@
 {
+  "SMB Direct (RDMA) einschalten": "Ενεργοποίηση SMB Direct (RDMA)",
+  "Adresse für SMB Direct (leer = :5445 für iWARP; RoCE: Adresse:445)": "Διεύθυνση για SMB Direct (κενό = :5445 για iWARP· RoCE: διεύθυνση:445)",
+  "SMB Direct ohne Signierung und Verschlüsselung (nur für isolierte Speichernetze)": "SMB Direct χωρίς υπογραφή και κρυπτογράφηση (μόνο για απομονωμένα δίκτυα αποθήκευσης)",
+  "Nur Linux mit RDMA-Netzwerkkarte. Das normale SMB über TCP (Port 445) läuft unabhängig davon weiter.": "Μόνο Linux με κάρτα δικτύου RDMA. Το κανονικό SMB μέσω TCP (θύρα 445) συνεχίζει να λειτουργεί ανεξάρτητα.",
  "nur bei nfsv4-ACLs": "μόνο για ACL nfsv4",
  "Empfohlen unter Linux: acltype=posix. NFSv4-ACLs kennt ZFS unter Linux nicht (der Wert wirkt dort wie off); aclmode und aclinherit betreffen nur NFSv4-ACLs. Abweichende Werte sind gelb markiert.": "Προτεινόμενο σε Linux: acltype=posix. Το ZFS σε Linux δεν υποστηρίζει ACL NFSv4 (η τιμή λειτουργεί εκεί σαν off)· τα aclmode και aclinherit αφορούν μόνο ACL NFSv4. Οι τιμές που αποκλίνουν επισημαίνονται με κίτρινο.",
  "empfohlen": "προτεινόμενο",

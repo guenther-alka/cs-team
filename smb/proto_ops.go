@@ -209,6 +209,9 @@ func parseWriteReq(msg []byte) (writeReq, bool) {
 	w.offset = binary.LittleEndian.Uint64(b[8:16])
 	copy(w.fileID[:], b[16:32])
 	w.thru = binary.LittleEndian.Uint32(b[44:48])&0x00000001 != 0
+	if binary.LittleEndian.Uint32(b[32:36]) != 0 { // RDMA channel: no data in the message
+		return w, true
+	}
 	data, ok := sliceAt(msg, dataOff, int(w.length))
 	if !ok {
 		return writeReq{}, false

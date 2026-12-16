@@ -78,7 +78,7 @@ func baseName(rel string) string {
 
 // dirEmpty: true, wenn das Verzeichnis keine Eintraege hat.
 func dirEmpty(p string) bool {
-	f, err := os.Open(p)
+	f, err := openShared(p, os.O_RDONLY, 0)
 	if err != nil {
 		return false
 	}
@@ -182,9 +182,9 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 			if err == nil {
 				reopen = dst
 			}
-			f, oerr := os.OpenFile(reopen, os.O_RDWR, 0)
+			f, oerr := openShared(reopen, os.O_RDWR, 0)
 			if oerr != nil {
-				f, oerr = os.Open(reopen)
+				f, oerr = openShared(reopen, os.O_RDONLY, 0)
 			}
 			if oerr == nil {
 				of.f = f

@@ -110,7 +110,7 @@ func unicodeName(dir, seg string) string {
 	if _, err := os.Lstat(filepath.Join(dir, seg)); err == nil {
 		return seg
 	}
-	f, err := os.Open(dir)
+	f, err := openShared(dir, os.O_RDONLY, 0)
 	if err != nil {
 		return seg
 	}

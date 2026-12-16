@@ -39,7 +39,16 @@ type Server struct {
 	Encrypt bool
 
 	// ReadOnly (0.84.2): HA secondary in mode "readonly": all shares are read only, ACLs stay in force.
+	GuestRead bool // simple mode (anonymous SMB server): the account guest may also connect to read-only (mode read) shares
 	ReadOnly bool
+
+	// NoSigning: TCP clients are not forced to sign (CS_SMB_SIGNING=0). Signed requests are
+	// still verified. Without effect on encrypted sessions.
+	NoSigning bool
+
+	// RDMACapable: set while SMB Direct is listening; marks the addresses reported to clients
+	// (FSCTL_QUERY_NETWORK_INTERFACE_INFO). Windows uses SMB Direct only for marked ones.
+	RDMACapable func(net.IP) bool
 
 	// NTHashOf: liefert den replizierten NT-Hash eines Kontos (auth.Account.NTHash, gesetzt ueber
 	// smb.CredMgr/a.OnPlain - siehe auth/nthash.go, smb/creds.go). Vom Aufrufer (main.go) gesetzt;
@@ -68,6 +77,14 @@ type Server struct {
 	// IsAdmin (0.77.3): ist name aktiver globaler Admin (auth.IsAdminUser, Gruppe globaladmins)? Gibt
 	// das Sonderrecht, Besitz zu uebernehmen und jeden Besitzer zu setzen (access.go). nil = niemand.
 	IsAdmin func(name string) bool
+
+	// cs-smbdirekt hooks (both optional, nil = behaviour of cs-team):
+	// RootOwner: owner/group SID used for a share root without a stored ACL (instead of the requesting user).
+	RootOwner func(root string) (ownerSID, groupSID string, ok bool)
+	// RDMAPlain: SMB Direct connections without signing and encryption (direct.go)
+	RDMAPlain bool
+	// OnCreate: called after a file or folder was created over SMB (e.g. chown to the logged in user).
+	OnCreate func(path, user string, isDir bool)
 
 	// serverweiter Zustand ueber alle Verbindungen (notify.go initExt): wartende ChangeNotify-Anfragen
 	// und Byte-Range-Sperren
@@ -113,6 +130,9 @@ type Server struct {
 	chMu         sync.Mutex
 	chReg        map[uint64]*conn
 }
+
+// rejectLogged: abgelehnte Befehle/Ioctls, die schon im Log stehen (siehe handle ... default).
+var rejectLogged sync.Map
 
 func NewServer() *Server {
 	s := &Server{Multichannel: !multichannelOff()}
@@ -169,6 +189,12 @@ func (s *Server) serve() error {
 	s.lmu.Lock()
 	ln := s.ln
 	s.lmu.Unlock()
+	return s.ServeListener(ln)
+}
+
+// ServeListener (cs-smbdirekt): serve the connections of a further listener (SMB Direct) with the
+// same limits; the caller closes the listener.
+func (s *Server) ServeListener(ln net.Listener) error {
 	if ln == nil {
 		return net.ErrClosed
 	}
@@ -289,7 +315,7 @@ func (s *Server) handleConn(c net.Conn) {
 	// endet dann am naechsten ReadFull.
 	// out wird nie geschlossen (ChangeNotify-Antworten kommen auch aus anderen Verbindungen, notify.go);
 	// done beendet den Sender, danach verwirft send still.
-	out := make(chan []byte, 16)
+	out := make(chan net.Buffers, 16)
 	done := make(chan struct{})
 	wdone := make(chan struct{})
 	go func() {
@@ -297,10 +323,12 @@ func (s *Server) handleConn(c net.Conn) {
 		for {
 			select {
 			case resp := <-out:
-				if _, err := c.Write(resp); err != nil {
+				last := resp[len(resp)-1] // WriteTo verbraucht die Liste
+				if _, err := resp.WriteTo(c); err != nil {
 					c.Close()
 					return
 				}
+				putBuf(last) // grosse Antwort ist raus: Puffer wiederverwenden
 			case <-done:
 				return
 			}
@@ -315,9 +343,16 @@ func (s *Server) handleConn(c net.Conn) {
 	sem := make(chan struct{}, parallelIO)
 	var fail sync.Once
 	sendRaw := func(resp []byte) {
-		frame := make([]byte, 4+len(resp)) // Laenge + Nachricht in einem Write (ein Syscall statt zwei)
-		binary.BigEndian.PutUint32(frame[:4], uint32(len(resp)))
-		copy(frame[4:], resp)
+		// Laenge + Nachricht in einem Syscall. TCP: writev ohne Kopie. Sonst (SMB Direct, smbd.Conn.Write
+		// verlangt genau einen Rahmen je Write): beides in einen Puffer kopieren.
+		var frame net.Buffers
+		if _, tcp := c.(*net.TCPConn); tcp {
+			frame = net.Buffers{binary.BigEndian.AppendUint32(nil, uint32(len(resp))), resp}
+		} else {
+			b := binary.BigEndian.AppendUint32(getBuf(4 + len(resp))[:0], uint32(len(resp)))
+			frame = net.Buffers{append(b, resp...)}
+			putBuf(resp)
+		}
 		select {
 		case out <- frame:
 		case <-done:
@@ -326,7 +361,13 @@ func (s *Server) handleConn(c net.Conn) {
 	}
 	// send: Antwort, bei verschluesselter Sitzung im Transform-Header (crypt.go); force = die
 	// Anfrage kam verschluesselt, dann auch Negotiate/SessionSetup-Antworten verschluesseln
-	send := func(resp []byte, force bool) { sendRaw(cn.seal(resp, force)) }
+	send := func(resp []byte, force bool) {
+		sealed := cn.seal(resp, force)
+		if len(resp) > 0 && len(sealed) > 0 && &sealed[0] != &resp[0] {
+			putBuf(resp) // verschluesselt in einen neuen Puffer, der Klartext wird frei
+		}
+		sendRaw(sealed)
+	}
 	cn.send = func(resp []byte) { send(resp, false) } // asynchrone Antworten (notify.go, lockwait.go)
 	defer func() { wg.Wait(); s.liveDel(cn); cn.closeAll(); close(done); <-wdone }()
 	for {
@@ -345,7 +386,9 @@ func (s *Server) handleConn(c net.Conn) {
 			drop(fmt.Sprintf("bad frame len %d", n))
 			return
 		}
-		msg := make([]byte, n)
+		// 16 Byte Reserve: transformOpen haengt dort das Tag an und entschluesselt an Ort und Stelle
+		msg := getBuf(int(n) + 16)[:n]
+		full := msg
 		if _, err := io.ReadFull(c, msg); err != nil {
 			drop("read msg: " + err.Error())
 			return
@@ -393,6 +436,7 @@ func (s *Server) handleConn(c net.Conn) {
 			wg.Add(1)
 			go func(msg []byte, enc bool) {
 				defer func() { <-sem; wg.Done() }()
+				defer recoverGoroutine("smb request")
 				resp, why := s.processFrameSafe(cn, msg, ra, enc)
 				if why != "" {
 					fail.Do(func() { drop(why); c.Close() }) // Leser endet am naechsten ReadFull
@@ -404,6 +448,7 @@ func (s *Server) handleConn(c net.Conn) {
 					}
 					send(resp, enc)
 				}
+				putBuf(full) // Read/Write auf Dateien halten nichts von der Anfrage fest
 			}(msg, enc)
 			continue
 		}
@@ -480,7 +525,7 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 		if !enc && cn.encrypted(sess) {
 			return []byte{}, ""
 		}
-		if key := cn.signKey(sess); key != nil && !enc && (binary.LittleEndian.Uint32(msg[16:20])&flagsSigned == 0 || !verifyMsg(msg, key)) {
+		if key := cn.signKey(sess); key != nil && !enc && !(cn.unsignedOK() && binary.LittleEndian.Uint32(msg[16:20])&flagsSigned == 0) && (binary.LittleEndian.Uint32(msg[16:20])&flagsSigned == 0 || !cn.verifyIn(msg, key)) {
 			return []byte{}, ""
 		}
 		cn.cancel(msg) // einzelnes CANCEL: wartende ChangeNotify beenden, selbst keine Antwort
@@ -494,6 +539,7 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 		prevStatus uint32
 		haveFile   bool
 		logoffKeys map[int][]byte
+		skipSign   []bool
 	)
 	for off := 0; off < len(msg); {
 		if len(msg)-off < 64 || msg[off] != 0xFE || msg[off+1] != 'S' {
@@ -518,15 +564,19 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 		if c := binary.LittleEndian.Uint16(raw[12:14]); !enc && c != cmdNegotiate && c != cmdSessionSetup && cn.encrypted(sess) {
 			return nil, fmt.Sprintf("unencrypted request on encrypted session (cmd 0x%04x)", c)
 		}
-		if key := cn.signKey(sess); key != nil && !enc {
-			if flags&flagsSigned == 0 || !verifyMsg(raw, key) {
+		if key := cn.signKey(sess); key != nil && !enc && !(cn.unsignedOK() && flags&flagsSigned == 0) {
+			if flags&flagsSigned == 0 || !cn.verifyIn(raw, key) {
 				return nil, fmt.Sprintf("bad or missing signature (cmd 0x%04x next=%d mid=%d flags 0x%08x len %d)",
 					binary.LittleEndian.Uint16(raw[12:14]), next, binary.LittleEndian.Uint64(raw[24:32]), flags, len(raw))
 			}
 		}
 		// Arbeitskopie: verwandte Werte einsetzen, NextCommand fuer die Befehlslogik loeschen
-		el := make([]byte, len(raw))
-		copy(el, raw)
+		// Einzelne Nachricht (kein Compound): keine Kopie, msg gehoert allein dieser Anfrage (spart bei Write 1 MB)
+		el := raw[:len(raw):len(raw)]
+		if off != 0 || next != 0 {
+			el = make([]byte, len(raw))
+			copy(el, raw)
+		}
 		binary.LittleEndian.PutUint32(el[20:24], 0)
 		cmd := binary.LittleEndian.Uint16(el[12:14])
 		if related {
@@ -597,12 +647,16 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 			haveFile = true
 		}
 		resps = append(resps, resp)
+		skipSign = append(skipSign, cn.unsignedOK() && flags&flagsSigned == 0 && cmd != cmdSessionSetup)
 		if next == 0 {
 			break
 		}
 		off = end
 	}
 	// verketten: alle ausser dem letzten auf 8 Byte auffuellen, NextCommand setzen, dann je Element signieren
+	// Verschluesselte Anfrage mit verschluesselter Antwort: seal() loescht die Signaturen (AES-GCM
+	// authentifiziert), also gar nicht erst rechnen. Ausnahme Logoff: Sitzung weg -> Klartext, signiert.
+	sealed := enc && len(resps) > 0 && len(resps[0]) >= 64 && cn.willSeal(binary.LittleEndian.Uint64(resps[0][40:48]))
 	var out []byte
 	for i, r := range resps {
 		if i < len(resps)-1 {
@@ -610,14 +664,17 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 			binary.LittleEndian.PutUint32(r[20:24], uint32(len(r)))
 		}
 		// Negotiate und Zwischenantworten (STATUS_PENDING, MS-SMB2 3.3.4.1.1) bleiben unsigniert
-		if binary.LittleEndian.Uint16(r[12:14]) != cmdNegotiate && binary.LittleEndian.Uint32(r[8:12]) != statusPending {
+		if !sealed && binary.LittleEndian.Uint16(r[12:14]) != cmdNegotiate && binary.LittleEndian.Uint32(r[8:12]) != statusPending && !skipSign[i] {
 			key := cn.signKey(binary.LittleEndian.Uint64(r[40:48]))
 			if key == nil {
 				key = logoffKeys[i]
 			}
 			if key != nil {
-				signMsg(r, key)
+				cn.signOut(r, key)
 			}
+		}
+		if len(resps) == 1 {
+			return r, "" // ohne Kopie (spart bei Read 1 MB)
 		}
 		out = append(out, r...)
 	}
@@ -681,6 +738,9 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 		}
 	}
 	b := negotiateBody(s.guid)
+	for _, at := range []int{28, 32, 36} { // MaxTransact/Read/Write (direct.go)
+		binary.LittleEndian.PutUint32(b[at:], cn.ioLimit())
+	}
 	b[24] |= capLeasing // Leases immer anbieten (0.80.5): Time Machine R/W/H, sonst nur R (leases.go plainLease)
 	if !want311 {
 		cn.own().mu.Lock()
@@ -693,6 +753,9 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 	// mit "required" signiert der Client jede Anfrage, die strenge Pruefung in processFrame bleibt richtig
 	// und die Sitzung ist gegen Manipulation unterwegs geschuetzt.
 	binary.LittleEndian.PutUint16(b[2:4], 0x0003)
+	if cn.unsignedOK() {
+		binary.LittleEndian.PutUint16(b[2:4], 0x0001) // enabled, not required
+	}
 	binary.LittleEndian.PutUint16(b[4:6], dialect311)
 	if s.Multichannel {
 		b[24] |= byte(capMultiChannel)
@@ -705,7 +768,8 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 	binary.LittleEndian.PutUint16(pre[2:4], 32) // SaltLength
 	binary.LittleEndian.PutUint16(pre[4:6], hashSHA512)
 	copy(pre[6:], salt[:])
-	sig := []byte{1, 0, signAESCMAC, 0} // SigningAlgorithmCount=1, AES-CMAC
+	sigAlg := pickSigning(msg)                          // AES-GMAC, wenn der Client es anbietet, sonst AES-CMAC (sign.go)
+	sig := []byte{1, 0, byte(sigAlg), byte(sigAlg >> 8)} // SigningAlgorithmCount=1
 
 	ctx := func(typ uint16, data []byte) []byte {
 		c := make([]byte, 8, 8+len(data))
@@ -762,6 +826,10 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 	cn.dialect = dialect311
 	cn.cipher = cph
 	cn.comp.Store(uint32(cmp))
+	cn.sigAlg.Store(uint32(sigAlg))
+	if trace {
+		log.Printf("smb trace: connection %d signs with %s (client offers %v)", cn.id, map[uint16]string{signAESCMAC: "AES-CMAC", signAESGMAC: "AES-GMAC"}[sigAlg], clientSigning(msg))
+	}
 	cn.preauth = preauthUpdate(preauthUpdate([64]byte{}, msg), resp)
 	cn.own().mu.Unlock()
 	return resp
@@ -811,10 +879,15 @@ func (s *Server) dispatch(cn *conn, msg []byte) []byte {
 		// bis dahin sauber ablehnen, statt falsch zu antworten oder die Verbindung haengen zu lassen.
 		// (QueryInfo/SetInfo werden seit 2026-12-05 bedient, siehe conn.go handleQueryInfo/handleSetInfo -
 		// das fallthrough oben greift nur noch, wenn deren eigene Pruefungen scheitern.)
+		// Gemeldet wird je Befehl/Ioctl nur das erste Mal (Windows fragt z. B. FSCTL_QUERY_FILE_REGIONS bei jedem Zugriff;
+		// eine Logzeile je Anfrage kostet Durchsatz und fuellt das Log).
 		if h.cmd == 0x000b && len(msg) >= 64+8 { // IOCTL: CtlCode steht bei Rumpf-Offset 4
-			log.Printf("smb (internal): ioctl ctl=0x%08x tree=%d not yet implemented, rejecting", binary.LittleEndian.Uint32(msg[68:72]), h.treeID)
-		} else {
-			log.Printf("smb (internal): command 0x%04x not yet implemented, rejecting", h.cmd)
+			ctl := binary.LittleEndian.Uint32(msg[68:72])
+			if _, seen := rejectLogged.LoadOrStore(uint64(h.cmd)<<32|uint64(ctl), true); !seen {
+				log.Printf("smb (internal): ioctl ctl=0x%08x not yet implemented, rejecting (logged once)", ctl)
+			}
+		} else if _, seen := rejectLogged.LoadOrStore(uint64(h.cmd)<<32, true); !seen {
+			log.Printf("smb (internal): command 0x%04x not yet implemented, rejecting (logged once)", h.cmd)
 		}
 		return append(header(h.cmd, statusNotSupported, h.messageID, h.treeID, h.sessionID), errorBody()...)
 	}

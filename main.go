@@ -134,7 +134,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.85.1" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.86.0" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -158,6 +158,13 @@ func main() {
 		fmt.Println("cs-team", version)
 		return
 	}
+	if len(os.Args) >= 2 && (os.Args[1] == "enable" || os.Args[1] == "disable") { // Linux: Autostart per systemd (service_linux.go)
+		serviceCmd(os.Args[1:])
+		return
+	}
+	if len(os.Args) == 1 || (len(os.Args) == 2 && os.Args[1] == "simple") { // second start from the same folder: "already running"
+		singleInstance()
+	}
 	adhoc() // ohne Parameter: team.cfg neben dem Programm oder Setup-Menue (setup.go)
 	loadConf()
 	initLogRotation() // team.log neben der team.cfg, rotiert (logrot.go)
@@ -176,8 +183,10 @@ func main() {
 		return
 	}
 	log.Printf("cs-team %s (%s/%s, %s) starting", version, runtime.GOOS, runtime.GOARCH, runtime.Version())
-	if err := tlsDefault(); err != nil {
-		log.Fatal("tls: cannot create a certificate (CS_TLS_CERT=off would allow plain http): ", err)
+	if !smbOnly() { // anonymous SMB server (start without configuration): no web server, no certificate
+		if err := tlsDefault(); err != nil {
+			log.Fatal("tls: cannot create a certificate (CS_TLS_CERT=off would allow plain http): ", err)
+		}
 	}
 	var st store.Store
 	switch {
@@ -388,6 +397,11 @@ func main() {
 		}
 		os.Exit(0)
 	}()
+	if smbOnly() { // anonymous SMB server: SMB only, no HTTP(S) listener; Ctrl+C / SIGTERM ends it (goroutine above)
+		log.Println("cs-team: anonymous SMB server running (no web server)")
+		fmt.Print(simpleHelp())
+		select {}
+	}
 	haRun(haCfg, haRepl, st, a, handler)
 	log.Println("cs-team listening on", addr)
 	// Timeouts gegen Slowloris; kein Read-/WriteTimeout, weil WebSocket, Datei-Up-/Downloads und WebDAV lange laufen dÃƒÆ’Ã‚Â¼rfen.
@@ -588,6 +602,11 @@ func routes(st store.Store, a *auth.Auth) http.Handler {
 		}
 		if err := a.EnsureSMBGuest(context.Background(), osacct.NTHash("guest")); err != nil {
 			log.Println("smb guest:", err)
+		}
+		if smbOnly() { // anonymous SMB server: the account guest (password guest) is the only one and is on
+			if err := a.EnableSMBGuest(context.Background()); err != nil {
+				log.Println("smb guest:", err)
+			}
 		}
 	}
 	auth.MessageCount = cs.MsgCount

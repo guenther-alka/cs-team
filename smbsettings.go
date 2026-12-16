@@ -25,6 +25,7 @@ import (
 
 	"cs-team/auth"
 	"cs-team/mdns"
+	"cs-team/safe"
 	"cs-team/smb"
 	"cs-team/store"
 	"cs-team/wsd"
@@ -41,6 +42,7 @@ type smbHostSaved struct {
 type smbSettings struct {
 	Mode        smb.Mode                `json:"mode"`
 	NoEncrypt   bool                    `json:"noEncrypt,omitempty"`
+	NoSigning   bool                    `json:"noSigning,omitempty"` // CS_SMB_SIGNING=0: TCP clients are not forced to sign
 	Name        string                  `json:"name,omitempty"`      // NetBIOS-Rechnername ("" = Arbeitsgruppe)
 	Workgroup   string                  `json:"workgroup,omitempty"` // "" = CS-TEAM
 	ShowDot     bool                    `json:"showDot,omitempty"`
@@ -56,6 +58,10 @@ type smbSettings struct {
 	ZFSSnaps    map[string]bool         `json:"zfsSnaps,omitempty"`    // Schalter Snapshots (.zfs) je aus ZFS uebernommener Freigabe (Name klein), Vorgabe: an (0.84.0)
 	ZFSOff      bool                    `json:"zfsOff,omitempty"`      // Freigaben nicht aus ZFS sharesmb uebernehmen (0.83.0, Vorgabe: uebernehmen)
 	PrimaryMode string                  `json:"primaryMode,omitempty"` // Modus der cs-team-Freigabe (0.82.1): "" = files, read, root, off (nie guest)
+	ZFSGuest    bool                    `json:"zfsGuest,omitempty"`    // simple mode (start without configuration): sharesmb alone decides, every ZFS share is a guest share
+	DirectOff   bool                    `json:"directOff,omitempty"`   // SMB Direct (RDMA) aus; Vorgabe: an (nur Linux, startup-Diagnose nennt den Grund, wenn es nicht geht)
+	DirectListen string                 `json:"directListen,omitempty"` // "" = :5445 (iWARP); RoCEv2: Adresse:445
+	DirectPlain bool                    `json:"directPlain,omitempty"` // SMB Direct ohne Signing/Verschluesselung (RDMA read/write), nur fuer isolierte Speichernetze
 	Host        map[string]smbHostSaved `json:"host,omitempty"`
 	Audit       *smbAuditCfg            `json:"audit,omitempty"` // SMB-Audit (0.84.0), nil = Vorgabe (aus)
 	AclBak      *smbAclBak              `json:"aclBak,omitempty"` // Backups der ACL-Dateien (0.84.0), nil = 7, taeglich
@@ -163,6 +169,10 @@ type smbCtl struct {
 	cfg       smbSettings
 	srv       *smb.Server
 	srvEnc    bool
+	dl        []net.Listener // SMB Direct (smbdirect.go): iWARP :5445 and/or RoCE :445, empty = aus
+	srvDirect string       // Direct-Einstellungen des laufenden Servers (Neustart bei Aenderung)
+	directOK  bool
+	directMsg string // Startdiagnose: "ok (...)" oder "aus (Grund)"
 	lastErr   string
 	on        atomic.Bool    // eigener Server laeuft (NT-Hash bei Anmeldung mitschreiben)
 	wsd       *wsd.Responder // WS-Discovery (0.78.0), nur solange der eigene Server laeuft
@@ -235,7 +245,33 @@ func loadSMBSettingsRaw(ctx context.Context, st store.Store, standby bool) (smbS
 	}
 	c.Mode = m
 	c.NoEncrypt = os.Getenv("CS_SMB_ENCRYPT") == "0"
+	c.NoSigning = os.Getenv("CS_SMB_SIGNING") == "0" // only for trusted networks; with encryption on, signing is not used anyway
 	c.Trace = os.Getenv("CS_SMB_TRACE") == "1"
+	// first start without parameters: Windows network discovery (WSD) and Bonjour/macOS on, Time Machine off
+	// team.cfg (CS_* keys) can change these defaults: CS_SMB_DISCOVERY=wsd|off, CS_SMB_MACOS=1|0, CS_SMB_TIMEMACHINE=1|0
+	c.Discovery, c.MacOS, c.TimeMachine = "wsd", true, false
+	if v := strings.ToLower(strings.TrimSpace(os.Getenv("CS_SMB_DISCOVERY"))); v == "off" || v == "0" || v == "no" {
+		c.Discovery = ""
+	}
+	if v := strings.TrimSpace(os.Getenv("CS_SMB_MACOS")); v == "0" || v == "1" {
+		c.MacOS = v == "1"
+	}
+	if v := strings.TrimSpace(os.Getenv("CS_SMB_TIMEMACHINE")); v == "0" || v == "1" {
+		c.TimeMachine = v == "1"
+		c.MacOS = c.MacOS || c.TimeMachine // Time Machine needs macOS support
+	}
+	// SMB Direct (Linux only): CS_SMB_DIRECT=0 off (default on), CS_SMB_DIRECT_LISTEN=addr:port (default :5445, RoCE: addr:445),
+	// CS_SMB_DIRECT_PLAIN=1 without signing/encryption (isolated storage networks only)
+	if v := strings.ToLower(strings.TrimSpace(os.Getenv("CS_SMB_DIRECT"))); v == "0" || v == "off" || v == "no" {
+		c.DirectOff = true
+	}
+	if v := strings.TrimSpace(os.Getenv("CS_SMB_DIRECT_LISTEN")); directListenOK(v) {
+		c.DirectListen = v
+	}
+	c.DirectPlain = strings.TrimSpace(os.Getenv("CS_SMB_DIRECT_PLAIN")) == "1"
+	if smbOnly() { // start without configuration: anonymous SMB server, no cs-team share, ZFS shares as guest
+		c.PrimaryMode, c.ZFSGuest = "off", true
+	}
 	if !standby {
 		if err := saveSMBSettings(ctx, st, c); err != nil {
 			log.Println("smb settings:", err)
@@ -354,7 +390,10 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 	smb.SetAclBackup(c.aclBak())
 	want := c.Mode == smb.ModeInternal && (!k.standby || k.readOnly) && k.startMode != smb.ModeOSAccounts && k.build != nil
 	enc := !c.NoEncrypt
-	if k.srv != nil && (!want || enc != k.srvEnc) {
+	dkey := fmt.Sprint(c.DirectOff, c.DirectListen, c.DirectPlain, c.NoSigning)
+	if k.srv != nil && (!want || enc != k.srvEnc || dkey != k.srvDirect) {
+		k.closeDirect()
+		k.directOK, k.directMsg = false, ""
 		k.srv.Close()
 		k.srv = nil
 		k.on.Store(false)
@@ -371,7 +410,9 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 		}
 		if err == nil {
 			srv.Encrypt = enc
+			srv.NoSigning = c.NoSigning
 			srv.ReadOnly = k.readOnly
+			srv.GuestRead = c.ZFSGuest
 			srv.Audit = k.aud
 			err = srv.Start(k.addr)
 		}
@@ -381,12 +422,16 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 			k.syncWSD(k.cfg)
 			k.syncMDNS(k.cfg)
 			log.Println("smb (internal):", err, "- host SMB or something else already on", k.addr+"?")
+			log.Printf("smb server:  aus (%s)", tcpWhy(err, k.addr))
+			log.Printf("smb-direct:  aus (SMB-Server laeuft nicht)")
 			return err
 		}
-		k.srv, k.srvEnc = srv, enc
+		k.srv, k.srvEnc, k.srvDirect = srv, enc, dkey
 		k.on.Store(true)
 		go srv.Serve()
 		log.Printf("smb (internal): listening on %s, share \\\\<host>\\%s -> %s", k.addr, srv.ShareName, srv.ShareRoot)
+		log.Printf("smb server:  ok (tcp %s)", k.addr)
+		k.startDirect(srv, c)
 	}
 	k.cfg = c
 	k.aud.SetConfig(c.auditCfg())
@@ -647,6 +692,70 @@ func (k *smbCtl) syncMDNS(c smbSettings) {
 	}
 }
 
+// startDirect: SMB Direct next to the TCP server; "smb-direct: ok (...)" or "aus (Grund)" at start. It never stops
+// or hinders the TCP server: a failure only ends SMB Direct (see smb/separation_test.go).
+func (k *smbCtl) startDirect(srv *smb.Server, c smbSettings) {
+	k.directOK = false
+	switch why, found := directCheck(); {
+	case c.DirectOff:
+		k.directMsg = "aus (direct=off in Einstellungen)"
+	case why != "":
+		k.directMsg = "aus (" + why + ")"
+	default:
+		// no address set: iWARP cards listen on :5445, RoCE cards (also soft-RoCE rxe) on :445 (RDMA port space, separate
+		// from TCP 445); a host with both gets both listeners. An address set in the settings gives exactly that one.
+		var addrs []string
+		if c.DirectListen != "" {
+			addrs = []string{c.DirectListen}
+		} else {
+			iw, roce := directKinds()
+			if iw || !roce {
+				addrs = append(addrs, ":5445")
+			}
+			if roce {
+				addrs = append(addrs, ":445")
+			}
+		}
+		var ok, bad []string
+		srv.RDMAPlain = c.DirectPlain // set before the first connection can arrive
+		srv.RDMACapable = directCapable
+		for _, addr := range addrs {
+			ln, err := listenDirect(addr)
+			if err != nil { // a failing listener never hinders the others or the TCP server
+				bad = append(bad, addr+": "+directWhy(err, addr))
+				continue
+			}
+			k.dl = append(k.dl, ln)
+			ok = append(ok, addr)
+			go func(ln net.Listener) {
+				defer safe.Recover("smb direct listener")
+				if err := srv.ServeListener(ln); err != nil && !errors.Is(err, net.ErrClosed) {
+					log.Printf("smb direct: %v", err)
+				}
+			}(ln)
+		}
+		if len(ok) == 0 {
+			srv.RDMACapable = nil
+			k.directMsg = "aus (" + strings.Join(bad, "; ") + ")"
+			break
+		}
+		k.directOK = true
+		k.directMsg = "ok (" + found + ", " + strings.Join(ok, " + ") + ")"
+		if len(bad) > 0 {
+			k.directMsg += "; nicht gestartet: " + strings.Join(bad, "; ")
+		}
+	}
+	log.Printf("smb-direct:  %s", k.directMsg)
+}
+
+// closeDirect: closes all SMB Direct listeners (caller holds k.mu)
+func (k *smbCtl) closeDirect() {
+	for _, l := range k.dl {
+		l.Close()
+	}
+	k.dl = nil
+}
+
 // shutdown: beim Beenden des Prozesses (Bye senden)
 func (k *smbCtl) shutdown() {
 	if k == nil {
@@ -654,6 +763,7 @@ func (k *smbCtl) shutdown() {
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	k.closeDirect()
 	if k.wsd != nil {
 		k.wsd.Close()
 		k.wsd = nil
@@ -705,6 +815,7 @@ func (k *smbCtl) status() map[string]any {
 		"mode": string(c.Mode), "encrypt": !c.NoEncrypt, "name": c.Name, "workgroup": wg,
 		"showDot": c.ShowDot, "trace": c.Trace, "os": runtime.GOOS, "standby": k.standby,
 		"listen": k.addr, "running": k.srv != nil, "error": k.lastErr,
+		"direct": k.directOK, "directInfo": k.directMsg, "directOff": c.DirectOff, "directListen": c.DirectListen, "directPlain": c.DirectPlain,
 		"restartNeeded": (c.Mode == smb.ModeOSAccounts) != (k.startMode == smb.ModeOSAccounts),
 		"wsd":           c.Discovery == "wsd" || c.Discovery == "both", "wsdRunning": k.wsd != nil, "wsdError": k.wsdErr,
 		"zfsOff": c.ZFSOff, "macos": c.MacOS, "timeMachine": c.TimeMachine, "macModel": c.MacModel, "bonjourRunning": k.mdns != nil, "bonjourError": k.mdnsErr,
@@ -888,6 +999,9 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 			TimeMachine bool   `json:"timeMachine"`
 			MacModel    string `json:"macModel"`
 			ZFSOff      bool   `json:"zfsOff"`
+			Direct      *bool   `json:"direct"` // SMB Direct (nil = unchanged)
+			DirectListen *string `json:"directListen"`
+			DirectPlain *bool   `json:"directPlain"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -916,6 +1030,20 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 		c.MacOS, c.TimeMachine, c.MacModel = in.MacOS, in.MacOS && in.TimeMachine, in.MacModel
 		c.Mode, c.NoEncrypt, c.Name, c.Workgroup, c.ShowDot, c.Trace = m, !in.Encrypt, in.Name, in.Workgroup, in.ShowDot, in.Trace
 		c.ZFSOff = in.ZFSOff
+		if in.Direct != nil {
+			c.DirectOff = !*in.Direct
+		}
+		if in.DirectListen != nil {
+			l := strings.TrimSpace(*in.DirectListen)
+			if !directListenOK(l) {
+				http.Error(w, "invalid SMB Direct address (empty, :port or address:port)", http.StatusBadRequest)
+				return
+			}
+			c.DirectListen = l
+		}
+		if in.DirectPlain != nil {
+			c.DirectPlain = *in.DirectPlain
+		}
 		c.Discovery = ""
 		if in.WSD {
 			c.Discovery = "wsd"

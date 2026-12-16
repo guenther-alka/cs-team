@@ -1,4 +1,8 @@
 {
+  "SMB Direct (RDMA) einschalten": "SMB Direct (RDMA) を有効にする",
+  "Adresse für SMB Direct (leer = :5445 für iWARP; RoCE: Adresse:445)": "SMB Direct のアドレス（空欄 = iWARP は :5445、RoCE は アドレス:445）",
+  "SMB Direct ohne Signierung und Verschlüsselung (nur für isolierte Speichernetze)": "署名と暗号化なしの SMB Direct（分離されたストレージネットワーク専用）",
+  "Nur Linux mit RDMA-Netzwerkkarte. Das normale SMB über TCP (Port 445) läuft unabhängig davon weiter.": "RDMA ネットワークカードを備えた Linux のみ。TCP（ポート 445）上の通常の SMB は独立して動作し続けます。",
  "nur bei nfsv4-ACLs": "nfsv4 ACL のみ",
  "Empfohlen unter Linux: acltype=posix. NFSv4-ACLs kennt ZFS unter Linux nicht (der Wert wirkt dort wie off); aclmode und aclinherit betreffen nur NFSv4-ACLs. Abweichende Werte sind gelb markiert.": "Linux での推奨: acltype=posix。Linux 上の ZFS は NFSv4 ACL をサポートしません（この値は off と同じ動作になります）。aclmode と aclinherit は NFSv4 ACL にのみ影響します。推奨値と異なる値は黄色で表示されます。",
  "empfohlen": "推奨",

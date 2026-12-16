@@ -222,7 +222,7 @@ func (c *conn) completeAsync(p *pendingReq, status uint32, data []byte) {
 	binary.LittleEndian.PutUint64(resp[32:40], p.asyncID) // ASYNC-Kopf: AsyncId statt Reserved+TreeId
 	binary.LittleEndian.PutUint16(resp[14:16], 0)         // Kredite gab es schon mit der Zwischenantwort
 	if key := c.signKey(p.sessID); key != nil {
-		signMsg(resp, key)
+		c.signOut(resp, key)
 	}
 	if trace {
 		log.Printf("smb trace: cmd 0x000f async=%d mid=%d -> status 0x%08x len %d (notify complete)", p.asyncID, p.msgID, status, len(data))

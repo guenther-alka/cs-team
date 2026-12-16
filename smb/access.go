@@ -58,7 +58,13 @@ func (c *conn) aclAt(ctx context.Context, sh *Share, sess *session, p, rel strin
 	}
 	// p kann ein Pfad in einem Snapshot sein (Vorgaengerversion): die Datei muss live nicht mehr da sein,
 	// deshalb Art des Objekts aus p, nicht aus dem Livepfad (sonst "Zugriff verweigert" bei geloeschten Dateien)
-	acl, err = resolveACLDir(sh.acl(), sh.Root, rel, user, groupSID, pfi.IsDir()) // inkl. Vererbung (inherit.go)
+	ownerDef, groupDef := user, groupSID
+	if c.s.RootOwner != nil {
+		if o, g, found := c.s.RootOwner(sh.Root); found {
+			ownerDef, groupDef = o, g
+		}
+	}
+	acl, err = resolveACLDir(sh.acl(), sh.Root, rel, ownerDef, groupDef, pfi.IsDir()) // inkl. Vererbung (inherit.go)
 	if err != nil {
 		return Acl{}, "", nil, false
 	}

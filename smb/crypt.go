@@ -75,20 +75,22 @@ func cipherKeys311(sessionKey []byte, preauth [64]byte) (enc, dec cipher.AEAD) {
 // transformSeal: msg (vollstaendige SMB2-Nachricht/Compound) in einen Transform-Header packen.
 // Nonce = 8 Byte Zaehler der Sitzung + 4 Byte Zufall (GCM: 12 Byte, Rest des 16-Byte-Feldes 0).
 func transformSeal(g cipher.AEAD, ctr uint64, sessID uint64, msg []byte) []byte {
-	out := make([]byte, transformLen, transformLen+len(msg)+16)
+	// 0.85.2: direkt hinter den Kopf verschluesseln, ohne Zwischenpuffer
+	out := getBuf(transformLen + len(msg) + 16)
+	clear(out[:transformLen])
 	out[0], out[1], out[2], out[3] = 0xFD, 'S', 'M', 'B'
 	binary.LittleEndian.PutUint64(out[20:28], ctr)
 	rand.Read(out[28:32])
 	binary.LittleEndian.PutUint32(out[36:40], uint32(len(msg)))
 	binary.LittleEndian.PutUint16(out[42:44], 1) // Flags: Encrypted
 	binary.LittleEndian.PutUint64(out[44:52], sessID)
-	ct := g.Seal(nil, out[20:32], msg, out[20:52])
-	out = append(out, ct[:len(msg)]...)
-	copy(out[4:20], ct[len(msg):]) // Tag = Signature-Feld
-	return out
+	out = g.Seal(out[:transformLen], out[20:32], msg, out[20:52])
+	copy(out[4:20], out[transformLen+len(msg):]) // Tag = Signature-Feld
+	return out[:transformLen+len(msg)]
 }
 
-// transformOpen: Gegenstueck; liefert SessionId und Klartext.
+// transformOpen: Gegenstueck; liefert SessionId und Klartext. Entschluesselt in frame selbst (frame
+// wird dabei ueberschrieben).
 func transformOpen(frame []byte, dec func(sessID uint64) cipher.AEAD) (uint64, []byte, error) {
 	if len(frame) < transformLen+64 {
 		return 0, nil, errors.New("transform too short")
@@ -102,10 +104,8 @@ func transformOpen(frame []byte, dec func(sessID uint64) cipher.AEAD) (uint64, [
 	if g == nil {
 		return sid, nil, errors.New("no cipher for session")
 	}
-	ct := make([]byte, 0, size+16)
-	ct = append(ct, frame[transformLen:]...)
-	ct = append(ct, frame[4:20]...)
-	plain, err := g.Open(nil, frame[20:32], ct, frame[20:52])
+	ct := append(frame[transformLen:], frame[4:20]...) // Tag hinter die Daten: handleConn liest mit 16 Byte Reserve
+	plain, err := g.Open(ct[:0], frame[20:32], ct, frame[20:52])
 	if err != nil {
 		return sid, nil, errors.New("decrypt failed")
 	}
@@ -125,6 +125,14 @@ func (c *conn) decKey(sessID uint64) cipher.AEAD {
 // encrypted: verlangt die Sitzung Verschluesselung?
 func (c *conn) encrypted(sessID uint64) bool {
 	return c.decKey(sessID) != nil
+}
+
+// willSeal: seal wird eine Antwort dieser Sitzung verschluesseln (gleiche Bedingung wie dort).
+func (c *conn) willSeal(sessID uint64) bool {
+	c.own().mu.Lock()
+	defer c.own().mu.Unlock()
+	s, _ := c.getSess(sessID)
+	return s != nil && s.enc != nil
 }
 
 // seal: Antwort verschluesseln, wenn ihre Sitzung verschluesselt ist. Negotiate und SessionSetup
