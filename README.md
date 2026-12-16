@@ -28,7 +28,7 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 **ACLs and users from Windows clients:** via Windows Explorer *Properties > Security*.  
 **From Linux clients:** `smbcacls` (names) or `getcifsacl` / `setcifsacl` (SIDs), manual 16.19.
 
-## Changes in 0.86.0 (not released yet)
+## Changes in 0.86.0
 
 - **SMB Direct (RDMA), Linux server only:** merged from cs-smbdirekt (archived). iWARP (port 5445) and RoCEv2 (port 445 of the RDMA connection setup) next to the TCP server; Windows stays a TCP-only server. SMB over TCP and SMB Direct are separate code (`smb` imports no RDMA/cgo); `CS_SMB_DIRECT=0` switches it off. Windows clients need Windows 11 Pro for Workstations or Enterprise. Manual 20.4 to 20.8 (setup for Linux server, Linux client, Windows client, measurements against ksmbd).
 - **Simple mode (guest only):** `cs-team` without `team.cfg`, without napp-it and without parameters is an anonymous SMB server (account guest/guest, shares from ZFS `sharesmb`); `cs-team simple` forces it. Manual 14.3.
