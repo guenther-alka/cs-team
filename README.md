@@ -5,7 +5,7 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 
 **Manual (PDF):** [English](https://www.napp-it.org/pdf/cs-team_en.pdf) · [Deutsch](https://www.napp-it.org/pdf/cs-team_de.pdf)
 
-**Current release:** [0.85.1 (rc)](https://github.com/guenther-alka/cs-team/releases/tag/v0.85.1) - release candidate, see [CHANGELOG.md](CHANGELOG.md).
+**Current release:** [0.86.0](https://github.com/guenther-alka/cs-team/releases/tag/v0.86.0) - SMB Direct (RDMA) is part of cs-team, simple mode, autostart on Linux; see [CHANGELOG.md](CHANGELOG.md).
 · Changes: [CHANGELOG.md](CHANGELOG.md)
 · Part of [napp-it 4ai](https://napp-it.org) ([cs-tools](https://www.napp-it.org/cs-tools_en.html)); managed in the napp-it CS web GUI or standalone.
 
@@ -67,7 +67,8 @@ CS_FAILOVER=master                       # the other host: standby
 the account `guest` (password `guest`) shares every ZFS file system with `sharesmb=on`; on Linux with SMB Direct if the machine has an RDMA card.
 `cs-team simple` forces this mode even if a `team.cfg` exists. Everything else needs the full mode:
 
-**Standalone (any OS, no napp-it, no ZFS needed):** download the program from [Releases](https://github.com/guenther-alka/cs-team/releases)
+**Standalone (any OS, no napp-it, no ZFS needed):** download the program from [Releases](https://github.com/guenther-alka/cs-team/releases/latest)
+(Linux: `cs-team-linux-amd64` has SMB Direct and needs glibc 2.34 or newer, i.e. Debian 12, Ubuntu 22.04, Proxmox 8; `cs-team-linux-amd64-nonrdma` is static, TCP only, for Debian 11 and older)
 into a folder of its own, run `cs-team setup`; a short menu asks data folder, PEM folder, port (`9004`),
 SMB users, SMB Direct (Linux) and the admin start password (Enter keeps the default). Then open `https://<host>:9004` and sign in as `admin`.
 Settings are kept in `team.cfg`; `cs-team setup` opens the menu again. Details: [docs/HOWTO-standalone.md](docs/HOWTO-standalone.md), manual chapter 3.
