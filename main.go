@@ -134,7 +134,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.86.0" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.86.1" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -158,10 +158,14 @@ func main() {
 		fmt.Println("cs-team", version)
 		return
 	}
-	if len(os.Args) >= 2 && (os.Args[1] == "enable" || os.Args[1] == "disable") { // Linux: Autostart per systemd (service_linux.go)
-		serviceCmd(os.Args[1:])
-		return
+	if len(os.Args) >= 2 {
+		switch os.Args[1] {
+		case "start", "stop", "enable", "disable": // Linux: background start and systemd autostart (service_linux.go)
+			serviceCmd(os.Args[1:])
+			return
+		}
 	}
+	rdmaProviders()
 	if len(os.Args) == 1 || (len(os.Args) == 2 && os.Args[1] == "simple") { // second start from the same folder: "already running"
 		singleInstance()
 	}

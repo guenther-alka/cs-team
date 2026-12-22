@@ -216,7 +216,9 @@ func simpleHelp() string {
 		"  cs-team setup      menu: full server (web, team cloud, LDAP, SMB options), writes team.cfg\n" +
 		"  cs-team simple     this anonymous SMB server only, ignores team.cfg and napp-it settings\n"
 	if runtime.GOOS == "linux" {
-		s += "  cs-team enable     start with the system (systemd service), also starts it now\n" +
+		s += "  cs-team start      run in the background, stops the OS SMB server\n" +
+			"  cs-team stop       stop the running cs-team\n" +
+			"  cs-team enable     start with the system (systemd service), disables the OS SMB server, also starts it now\n" +
 			"  cs-team disable    no autostart any more\n"
 	}
 	return s + "  cs-team version    show the version\n" +
