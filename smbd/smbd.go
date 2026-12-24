@@ -21,8 +21,9 @@ type Link interface {
 	// Send blocks until a send buffer is free and does not keep b; invalidate != 0: remote invalidation of that token
 	Send(b []byte, invalidate uint32) error
 	// Transfers of up to maxReadWr through a registered buffer of the link, without a copy in between:
-	// use gets the data read from the peer; fill writes into the buffer and returns how much to send.
-	ReadRemote(n int, addr uint64, rkey uint32, use func(off int, b []byte) error) error
+	// use gets the data read from the peer (all pieces addr/rkey/size in one buffer); fill writes into the buffer
+	// and returns how much to send. WriteRemote may return before the data has arrived, a later Send never overtakes it.
+	ReadRemote(n int, addr []uint64, rkey []uint32, size []int, use func(b []byte) error) error
 	WriteRemote(n int, addr uint64, rkey uint32, fill func(off int, b []byte) (int, error)) (int, error)
 	RemoteAddr() net.Addr
 	LocalAddr() net.Addr
@@ -358,15 +359,35 @@ func descriptors(size int, desc []byte, op func(off, n int, addr uint64, rkey ui
 	return done, nil
 }
 
-// RDMARead: read size bytes of the client memory, use gets them piece by piece
+// RDMARead: read size bytes of the client memory; use gets them in one piece per maxReadWr
 func (c *Conn) RDMARead(size int, desc []byte, use func(off int, b []byte) error) error {
-	_, err := descriptors(size, desc, func(off, n int, addr uint64, rkey uint32) (int, error) {
-		if err := c.link.ReadRemote(n, addr, rkey, func(rel int, b []byte) error { return use(off+rel, b) }); err != nil {
-			return 0, err
+	var addr []uint64
+	var rkey []uint32
+	var part []int
+	at, sum := 0, 0 // offset and size of the collected pieces
+	flush := func() error {
+		if sum == 0 {
+			return nil
 		}
+		err := c.link.ReadRemote(sum, addr, rkey, part, func(b []byte) error { return use(at, b) })
+		at, sum = at+sum, 0
+		addr, rkey, part = addr[:0], rkey[:0], part[:0]
+		return err
+	}
+	_, err := descriptors(size, desc, func(_, n int, a uint64, k uint32) (int, error) {
+		if sum+n > maxReadWr {
+			if err := flush(); err != nil {
+				return 0, err
+			}
+		}
+		addr, rkey, part = append(addr, a), append(rkey, k), append(part, n)
+		sum += n
 		return n, nil
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	return flush()
 }
 
 // RDMAWrite: put up to size bytes into the client memory, fill provides them piece by piece

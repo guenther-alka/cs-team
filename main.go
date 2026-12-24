@@ -134,7 +134,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.86.1" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.87.0" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -356,10 +356,9 @@ func main() {
 			}
 		}
 	}
-	smbC.startup(smbCfg)
-
 	handler := &swapHandler{}
 	handler.set(routes(st, a))
+	smbC.startup(smbCfg) // after routes: only that sets up the SMB account guest; clients that reconnect at once got "wrong password"
 	if !haStandby { // alte Spiegelkonten "name@realm" auf "name" umstellen (0.72), bevor Anfragen bedient werden
 		if r := a.MigrateDirKeys(ctx); len(r.Renamed)+len(r.Kept)+len(r.Failed) > 0 {
 			log.Printf("identity: mirror accounts renamed %d, kept %d (name in use), failed %d", len(r.Renamed), len(r.Kept), len(r.Failed))

@@ -31,7 +31,6 @@ int rd_accept(rd_conn *c);
 int rd_post_recv(rd_conn *c, int i);
 int rd_post_send(rd_conn *c, int i, int len, uint32_t invalidate);
 int rd_buffer(rd_conn *c, int i);
-int rd_post_rdma(rd_conn *c, int i, int len, uint64_t addr, uint32_t rkey, int write);
 int rd_post_rdma_at(rd_conn *c, int i, int off, int len, uint64_t addr, uint32_t rkey, int write);
 int rd_poll(rd_conn *c, rd_wc *wc, int max, int timeout_ms);
 void rd_disconnect(rd_conn *c);

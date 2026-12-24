@@ -246,8 +246,8 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 				return statusSuccess
 			}
 		}
-		if of.f.Truncate(size) != nil {
-			return statusAccessDenied
+		if err := of.f.Truncate(size); err != nil {
+			return ioStatus(err, statusAccessDenied)
 		}
 		return statusSuccess
 	case 14, 16: // FilePositionInformation / FileModeInformation: ohne Wirkung bei SMB2

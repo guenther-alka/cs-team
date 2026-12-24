@@ -146,7 +146,7 @@ func (c *conn) handleCopyChunk(ctl uint32, msg []byte, h parsedHeader) []byte {
 			break
 		}
 		if _, err := dst.f.WriteAt(buf[:n], int64(ck.dst)); err != nil {
-			return fail(cmdIoctl, statusAccessDenied, h)
+			return fail(cmdIoctl, ioStatus(err, statusAccessDenied), h)
 		}
 		written += uint64(n)
 		if uint32(n) < ck.n { // Quelle zu Ende: Block nur teilweise kopiert
@@ -159,7 +159,7 @@ func (c *conn) handleCopyChunk(ctl uint32, msg []byte, h parsedHeader) []byte {
 	dst.written.Store(true)
 	if dst.writeThru {
 		if err := syncFile(dst.f); err != nil {
-			return fail(cmdIoctl, statusUnexpectedIOError, h)
+			return fail(cmdIoctl, ioStatus(err, statusUnexpectedIOError), h)
 		}
 	}
 	out := make([]byte, 12)

@@ -165,16 +165,6 @@ int rd_post_rdma_at(rd_conn *c, int i, int off, int len, uint64_t addr, uint32_t
 	return -ibv_post_send(c->id->qp, &wr, &bad);
 }
 
-int rd_post_rdma(rd_conn *c, int i, int len, uint64_t addr, uint32_t rkey, int write)
-{
-	struct ibv_sge sge = { (uintptr_t)c->bbuf[i], len, c->bmr[i]->lkey };
-	struct ibv_send_wr wr = { .wr_id = RD_DATA << 56 | i, .sg_list = &sge, .num_sge = 1,
-				  .opcode = write ? IBV_WR_RDMA_WRITE : IBV_WR_RDMA_READ, .send_flags = IBV_SEND_SIGNALED }, *bad;
-	wr.wr.rdma.remote_addr = addr;
-	wr.wr.rdma.rkey = rkey;
-	return -ibv_post_send(c->id->qp, &wr, &bad);
-}
-
 static int rd_setup(rd_conn *c)
 {
 	struct ibv_context *v = c->id->verbs;

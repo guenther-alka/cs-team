@@ -219,15 +219,15 @@ func (c *conn) createStream(h parsedHeader, sess *session, t *tree, req createRe
 		flag = os.O_RDONLY
 	} else if !exists || req.disposition == 4 || req.disposition == 5 || req.disposition == 0 {
 		flag |= os.O_CREATE | os.O_TRUNC
-		if os.MkdirAll(filepath.Dir(sp), 0o755) != nil {
+		if err := os.MkdirAll(filepath.Dir(sp), 0o755); err != nil {
 			c.s.shares.release(of)
-			return fail(cmdCreate, statusAccessDenied, h)
+			return fail(cmdCreate, ioStatus(err, statusAccessDenied), h)
 		}
 	}
 	f, err := openShared(sp, flag, 0o644)
 	if err != nil {
 		c.s.shares.release(of)
-		return fail(cmdCreate, statusAccessDenied, h)
+		return fail(cmdCreate, ioStatus(err, statusAccessDenied), h)
 	}
 	of.f = f
 	id := c.newFileID()

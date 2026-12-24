@@ -96,14 +96,14 @@ func (c *conn) handleSparseIoctl(ctl uint32, msg []byte, h parsedHeader) []byte 
 				return fail(cmdIoctl, statusFileLockConflict, h)
 			}
 			if _, err := of.f.WriteAt(zero[:k], pos); err != nil {
-				return fail(cmdIoctl, statusAccessDenied, h)
+				return fail(cmdIoctl, ioStatus(err, statusAccessDenied), h)
 			}
 			pos += k
 		}
 		of.written.Store(true)
 		if of.writeThru {
 			if err := syncFile(of.f); err != nil {
-				return fail(cmdIoctl, statusUnexpectedIOError, h)
+				return fail(cmdIoctl, ioStatus(err, statusUnexpectedIOError), h)
 			}
 		}
 		return reply(statusSuccess, nil)

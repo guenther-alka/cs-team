@@ -5,7 +5,7 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 
 **Manual (PDF):** [English](https://www.napp-it.org/pdf/cs-team_en.pdf) · [Deutsch](https://www.napp-it.org/pdf/cs-team_de.pdf)
 
-**Current release:** [0.86.1](https://github.com/guenther-alka/cs-team/releases/tag/v0.86.1) - `cs-team start|stop` on Linux, SMB Direct (RDMA), simple mode, autostart; see [CHANGELOG.md](CHANGELOG.md).
+**Current release:** [0.87.0](https://github.com/guenther-alka/cs-team/releases/tag/v0.87.0) - SMB Direct (RDMA) faster when files are overwritten, full disk reported as such, clean reconnect after a server restart; see [CHANGELOG.md](CHANGELOG.md).
 · Changes: [CHANGELOG.md](CHANGELOG.md)
 · Part of [napp-it 4ai](https://napp-it.org) ([cs-tools](https://www.napp-it.org/cs-tools_en.html)); managed in the napp-it CS web GUI or standalone.
 

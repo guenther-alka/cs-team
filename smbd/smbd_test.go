@@ -32,8 +32,15 @@ func (f *fake) Send(b []byte, _ uint32) error {
 		return io.ErrClosedPipe
 	}
 }
-func (f *fake) ReadRemote(n int, a uint64, _ uint32, use func(int, []byte) error) error {
-	return use(0, append([]byte(nil), f.mem[a:a+uint64(n)]...))
+func (f *fake) ReadRemote(n int, a []uint64, _ []uint32, size []int, use func([]byte) error) error {
+	var b []byte
+	for i, s := range size {
+		b = append(b, f.mem[a[i]:a[i]+uint64(s)]...)
+	}
+	if len(b) != n {
+		return io.ErrShortBuffer
+	}
+	return use(b)
 }
 func (f *fake) WriteRemote(n int, a uint64, _ uint32, fill func(int, []byte) (int, error)) (int, error) {
 	b := make([]byte, n)
@@ -41,8 +48,8 @@ func (f *fake) WriteRemote(n int, a uint64, _ uint32, fill func(int, []byte) (in
 	copy(f.mem[a:], b[:got])
 	return got, err
 }
-func (f *fake) RemoteAddr() net.Addr                           { return &net.TCPAddr{IP: net.IPv4(10, 0, 0, 1), Port: 1} }
-func (f *fake) LocalAddr() net.Addr                            { return &net.TCPAddr{} }
+func (f *fake) RemoteAddr() net.Addr { return &net.TCPAddr{IP: net.IPv4(10, 0, 0, 1), Port: 1} }
+func (f *fake) LocalAddr() net.Addr  { return &net.TCPAddr{} }
 func (f *fake) Close() error {
 	select {
 	case <-f.done:
@@ -154,6 +161,30 @@ func TestDescriptors(t *testing.T) {
 	}
 	if n, err := c.RDMAWrite(len(src), desc, from(src[:1500000])); err != nil || n != 1500000 {
 		t.Fatal("end of file", n, err)
+	}
+	// 1 MB in two halves that are not adjacent (as Windows describes it) has to arrive as one piece
+	half := make([]byte, 32)
+	le.PutUint64(half[0:], 100+1<<20)
+	le.PutUint32(half[12:], 512<<10)
+	le.PutUint64(half[16:], 100)
+	le.PutUint32(half[28:], 512<<10)
+	calls := 0
+	want := append(append([]byte(nil), src[1<<20:1<<20+512<<10]...), src[:512<<10]...)
+	if err := c.RDMARead(1<<20, half, func(off int, b []byte) error {
+		calls++
+		if off != 0 || !bytes.Equal(b, want) {
+			t.Error("wrong data")
+		}
+		return nil
+	}); err != nil || calls != 1 {
+		t.Fatal("two halves", calls, err)
+	}
+	if err := c.RDMARead(1<<20, half, func(int, []byte) error { return io.ErrShortWrite }); err != io.ErrShortWrite {
+		t.Fatal("error of use is lost", err)
+	}
+	calls = 0
+	if err := c.RDMARead(1<<20+1, half, func(int, []byte) error { calls++; return nil }); err == nil || calls != 0 {
+		t.Fatal("client buffer too small", calls, err)
 	}
 	_, e1 := c.RDMAWrite(4<<20, desc, from(make([]byte, 4<<20)))
 	_, e2 := c.RDMAWrite(len(src), desc[:5], from(src))

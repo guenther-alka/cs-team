@@ -137,6 +137,11 @@ var rejectLogged sync.Map
 func NewServer() *Server {
 	s := &Server{Multichannel: !multichannelOff()}
 	rand.Read(s.guid[:]) // Fehler hier egal: eine Null-GUID waere nur kosmetisch falsch, kein Sicherheitsproblem
+	// session numbers must differ from those before a restart: Windows clients keep the old ones for a while and
+	// then reject the new session (signature check, system error 59)
+	var sc [8]byte
+	rand.Read(sc[:])
+	s.sessCtr.Store(binary.LittleEndian.Uint64(sc[:]) >> 16 &^ 0xFFFFF)
 	return s
 }
 

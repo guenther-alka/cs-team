@@ -658,7 +658,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	if of.isDir {
 		if !exists {
 			if err := os.Mkdir(p, 0o755); err != nil {
-				return fail(cmdCreate, statusAccessDenied, h)
+				return fail(cmdCreate, ioStatus(err, statusAccessDenied), h)
 			}
 			if c.s.OnCreate != nil {
 				c.s.OnCreate(p, sess.user, true)
@@ -695,7 +695,7 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 		f, err := openShared(p, flag, 0o644)
 		if err != nil {
 			c.s.shares.release(of)
-			return fail(cmdCreate, statusAccessDenied, h)
+			return fail(cmdCreate, ioStatus(err, statusAccessDenied), h)
 		}
 		of.f = f
 		if !exists && c.s.OnCreate != nil {
@@ -1003,7 +1003,7 @@ func (c *conn) handleWrite(msg []byte, h parsedHeader) []byte {
 			return ferr
 		})
 		if ferr != nil {
-			return fail(cmdWrite, statusAccessDenied, h)
+			return fail(cmdWrite, ioStatus(ferr, statusAccessDenied), h)
 		}
 		if err != nil {
 			log.Printf("smb direct: read from client: %v", err)
@@ -1012,13 +1012,13 @@ func (c *conn) handleWrite(msg []byte, h parsedHeader) []byte {
 	} else {
 		var err error
 		if n, err = of.f.WriteAt(req.data, int64(req.offset)); err != nil {
-			return fail(cmdWrite, statusAccessDenied, h)
+			return fail(cmdWrite, ioStatus(err, statusAccessDenied), h)
 		}
 	}
 	of.written.Store(true)
 	if req.thru || of.writeThru { // Write-through (SMB2_WRITEFLAG_WRITE_THROUGH / FILE_WRITE_THROUGH): erst nach fsync antworten
 		if err := syncFile(of.f); err != nil {
-			return fail(cmdWrite, statusUnexpectedIOError, h)
+			return fail(cmdWrite, ioStatus(err, statusUnexpectedIOError), h)
 		}
 	}
 	return append(header(cmdWrite, statusSuccess, h.messageID, h.treeID, h.sessionID), writeBody(uint32(n))...)

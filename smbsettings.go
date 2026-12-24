@@ -400,7 +400,7 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 		log.Println("smb (internal): stopped")
 	}
 	k.lastErr = ""
-	hostChanged := false
+	hostChanged, started := false, false
 	if want && k.srv == nil {
 		var err error
 		hostChanged, err = k.hostGuardLocked(&c)
@@ -428,15 +428,18 @@ func (k *smbCtl) applyLocked(ctx context.Context, c smbSettings, persist bool) e
 		}
 		k.srv, k.srvEnc, k.srvDirect = srv, enc, dkey
 		k.on.Store(true)
-		go srv.Serve()
-		log.Printf("smb (internal): listening on %s, share \\\\<host>\\%s -> %s", k.addr, srv.ShareName, srv.ShareRoot)
-		log.Printf("smb server:  ok (tcp %s)", k.addr)
-		k.startDirect(srv, c)
+		started = true
 	}
 	k.cfg = c
 	k.aud.SetConfig(c.auditCfg())
 	k.pushShares()
 	k.syncZFS()
+	if started { // serve only now that all shares are known: clients that reconnect at once got "network name not found"
+		go k.srv.Serve()
+		log.Printf("smb (internal): listening on %s, share \\\\<host>\\%s -> %s", k.addr, k.srv.ShareName, k.srv.ShareRoot)
+		log.Printf("smb server:  ok (tcp %s)", k.addr)
+		k.startDirect(k.srv, c)
+	}
 	k.syncWSD(c)
 	k.syncMDNS(c)
 	if k.srv == nil {
