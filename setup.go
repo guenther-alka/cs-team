@@ -222,7 +222,8 @@ func simpleHelp() string {
 			"  cs-team disable    no autostart any more\n"
 	}
 	return s + "  cs-team version    show the version\n" +
-		"  settings: environment CS_SMB_DIRECT=0 (no SMB Direct), CS_SMB_SIGNING=0 (no signing over TCP), CS_SMB_ENCRYPT=0\n\n"
+		"  simple mode is open and fast: no signing, no encryption, for trusted networks. User rights (ACL): full mode, cs-team setup\n" +
+		"  settings: environment CS_SMB_ENCRYPT=1 (encrypted, slower), CS_SMB_SIGNING=1, CS_SMB_DIRECT=0 (no SMB Direct)\n\n"
 }
 
 // simpleEnv: environment of the simple mode (anonymous SMB server, see smbOnly); why goes to the log.
@@ -232,6 +233,12 @@ func simpleEnv(why string) {
 	os.Setenv("CS_MEM", "1")
 	if os.Getenv("CS_SMB_SHARE_ROOT") == "" { // the primary share is off; the folder is only a placeholder
 		os.Setenv("CS_SMB_SHARE_ROOT", filepath.Join(os.TempDir(), "cs-team-smb-unused"))
+	}
+	// The password guest is known to everyone, so signing and encryption would protect little here: fastest mode
+	for k, v := range map[string]string{"CS_SMB_ENCRYPT": "0", "CS_SMB_SIGNING": "0", "CS_SMB_DIRECT_PLAIN": "1"} {
+		if os.Getenv(k) == "" {
+			os.Setenv(k, v)
+		}
 	}
 	log.Printf("%s: anonymous SMB server (guest/guest, shares from ZFS sharesmb); \"cs-team setup\" for the full server", why)
 }
@@ -306,15 +313,20 @@ func askSMBAuto(n, c map[string]string, label string) {
 	}
 }
 
-// askSMBDirect: Frage "SMB Direct (RDMA) verwenden" (nur Linux; Vorgabe ja; aus = CS_SMB_DIRECT=0). Die Adress- und
+// askSMBDirect: Frage "SMB Direct (RDMA) verwenden" (Linux, Windows fuer erste Tests; Vorgabe ja; aus =
+// CS_SMB_DIRECT=0). Die Adress- und
 // Schutz-Schluessel bleiben erhalten, wenn SMB Direct an bleibt.
 func askSMBDirect(n, c map[string]string, label string) {
-	if runtime.GOOS != "linux" {
+	q := "SMB Direct (RDMA) on Linux when the machine has an RDMA card; off = SMB over TCP only (y/n)"
+	switch {
+	case directTest:
+		q = "SMB Direct (RDMA) on Windows, for first tests, when the machine has an RDMA card; recommended is Linux, Windows only for a pure Windows environment; off = SMB over TCP only (y/n)"
+	case runtime.GOOS != "linux":
 		return
 	}
 	v := strings.ToLower(c["CS_SMB_DIRECT"])
 	on := !(v == "0" || v == "off" || v == "no")
-	if yes(ask(label+"SMB Direct (RDMA) on Linux when the machine has an RDMA card; off = SMB over TCP only (y/n)", yn(on))) {
+	if yes(ask(label+q, yn(on))) {
 		for _, k := range []string{"CS_SMB_DIRECT_LISTEN", "CS_SMB_DIRECT_PLAIN"} {
 			if c[k] != "" {
 				n[k] = c[k]

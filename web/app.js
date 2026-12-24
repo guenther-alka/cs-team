@@ -4039,6 +4039,7 @@ function smbPanel(o,s){
     '<div class="muted row">'+t('Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.')+'</div>'+
     (s.restartNeeded?'<div class="row"><b>'+t('Neustart von cs-team nötig, damit die Betriebsart wirksam wird.')+'</b></div>':'')+(s.cfgChanged?'<div class="row" style="color:#b00020"><b>'+t('Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.')+'</b></div>':'')+st+
     cb('smbenc',s.encrypt,'SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)')+
+    cb('smbsign',s.signing,'SMB-Signierung über TCP verlangen (aus = schneller, nur im vertrauenswürdigen Netz)')+
     '<div class="row">'+t('NetBIOS-Name (leer = Rechnername)')+': <input id="smbname" maxlength="15" value="'+esc(s.name||'')+'"> <span class="muted">'+t('wirksam: {0}',esc(s.netbios||''))+'</span></div>'+
     '<div class="row">'+t('Arbeitsgruppe')+': <input id="smbwg" maxlength="15" value="'+esc(s.workgroup||'')+'"></div>'+
     cb('smbdot',s.showDot,'Punkt-Dateien anzeigen (sonst versteckt)')+
@@ -4056,7 +4057,8 @@ function smbPanel(o,s){
     cb('smbdirect',!s.directOff,'SMB Direct (RDMA) einschalten')+
     '<div class="row">'+t('Adresse für SMB Direct (leer = :5445 für iWARP; RoCE: Adresse:445)')+': <input id="smbdlisten" maxlength="64" style="width:160px" value="'+esc(s.directListen||'')+'"></div>'+
     cb('smbdplain',s.directPlain,'SMB Direct ohne Signierung und Verschlüsselung (nur für isolierte Speichernetze)')+
-    '<div class="muted row">'+t('Nur Linux mit RDMA-Netzwerkkarte. Das normale SMB über TCP (Port 445) läuft unabhängig davon weiter.')+'</div>'+
+    (!s.directOff&&(s.signing||s.encrypt||!s.directPlain)?'<div class="muted row">'+t('cs-team wählt für Windows-Clients automatisch den schnelleren Weg: SMB Direct ohne Signierung und Verschlüsselung (alle drei Schalter und am Client), sonst normales SMB.')+'</div>':'')+
+    (s.directTest?'<div class="row"><b>'+t('Für erste Tests. Empfohlen ist cs-team unter Linux als SMB-Direct-Server; Windows nur, wenn es eine reine Windows-Umgebung sein soll. Linux-Clients erreichen diesen Server nur über TCP.')+'</b></div>':'')+'<div class="muted row">'+t('Nur mit RDMA-Netzwerkkarte: unter Linux empfohlen, unter Windows 11 für erste Tests. Das normale SMB über TCP (Port 445) läuft unabhängig davon weiter.')+'</div>'+
     (s.directInfo?'<div class="row">SMB Direct: <b>'+esc(s.directInfo)+'</b></div>':'')+'</div>'+
     '<div class="row"><button id="ssaveSmb" type="button">'+t('Speichern')+'</button> <button id="osarefresh" type="button">'+t('Aktualisieren')+'</button></div></div>'+aclSet+auditSet+osa,shares:(shr||'<div class="panel"><b>'+t('Freigaben')+'</b></div>')+'<div class="row"><button id="shrefresh" type="button">'+t('Aktualisieren')+'</button></div>'};
 }
@@ -4237,7 +4239,7 @@ S.set={
     const smbReload=async()=>{this.osa=(await J('GET','/api/osaccounts'))||{};this.smbs=(await J('GET','/api/settings/smb'))||{};this.select(this.tab);};
     $('#osarefresh').onclick=smbReload;if($('#shrefresh'))$('#shrefresh').onclick=smbReload;
     $('#ssaveSmb').onclick=async()=>{
-      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked,zfsOff:!$('#smbzfs').checked,wsd:$('#smbwsd').checked,macos:$('#smbmac').checked,timeMachine:$('#smbtm').checked,macModel:$('#smbmodel').value,direct:$('#smbdirect').checked,directListen:$('#smbdlisten').value.trim(),directPlain:$('#smbdplain').checked};
+      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked,zfsOff:!$('#smbzfs').checked,wsd:$('#smbwsd').checked,macos:$('#smbmac').checked,timeMachine:$('#smbtm').checked,macModel:$('#smbmodel').value,direct:$('#smbdirect').checked,directListen:$('#smbdlisten').value.trim(),directPlain:$('#smbdplain').checked,signing:$('#smbsign').checked};
       if(s.conns>0&&(b.mode!='internal'||b.encrypt!=s.encrypt)&&!confirm(t('Es sind {0} SMB-Verbindungen offen; sie werden dabei getrennt. Fortfahren?',s.conns)))return;
       if(await api('POST','/api/settings/smb',b)){await smbReload();alert(t('Gespeichert'));}else smbReload();
     };

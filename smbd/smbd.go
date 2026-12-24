@@ -30,6 +30,12 @@ type Link interface {
 	Close() error
 }
 
+// gatherer: a link that sends one buffer to several pieces of client memory (Windows, where every piece costs a message to
+// the helper process and Windows clients describe 1 MB as two halves)
+type gatherer interface {
+	WriteGather(n int, addr []uint64, rkey []uint32, size []int, fill func(b []byte) (int, error)) (int, error)
+}
+
 const (
 	Version     = 0x0100
 	RecvCredits = 255  // receive buffers the Link has posted
@@ -265,6 +271,12 @@ func (c *Conn) Invalidate(messageID uint64, desc []byte) {
 	c.mu.Unlock()
 }
 
+// NoInvalidate: the link cannot do the remote invalidation (Windows)
+func (c *Conn) NoInvalidate() bool {
+	l, ok := c.link.(interface{ NoInvalidate() bool })
+	return ok && l.NoInvalidate()
+}
+
 // invalidation: the token for this reply, if it is one that was announced
 func (c *Conn) invalidation(m []byte) uint32 {
 	// not for interim replies (STATUS_PENDING), the request is still running then
@@ -392,6 +404,19 @@ func (c *Conn) RDMARead(size int, desc []byte, use func(off int, b []byte) error
 
 // RDMAWrite: put up to size bytes into the client memory, fill provides them piece by piece
 func (c *Conn) RDMAWrite(size int, desc []byte, fill func(off int, b []byte) (int, error)) (int, error) {
+	if g, ok := c.link.(gatherer); ok && size <= maxReadWr && len(desc) <= 16*16 { // one file read for all pieces
+		var addr []uint64
+		var rkey []uint32
+		var part []int
+		n, err := descriptors(size, desc, func(_, n int, a uint64, k uint32) (int, error) {
+			addr, rkey, part = append(addr, a), append(rkey, k), append(part, n)
+			return n, nil
+		})
+		if err != nil {
+			return 0, err
+		}
+		return g.WriteGather(n, addr, rkey, part, func(b []byte) (int, error) { return fill(0, b) })
+	}
 	return descriptors(size, desc, func(off, n int, addr uint64, rkey uint32) (int, error) {
 		return c.link.WriteRemote(n, addr, rkey, func(rel int, b []byte) (int, error) { return fill(off+rel, b) })
 	})

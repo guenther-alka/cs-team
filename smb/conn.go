@@ -13,6 +13,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -49,6 +50,7 @@ type openFile struct {
 	path     string
 	relPath  string   // der rohe SMB-Pfad aus dem Create-Request (Backslash-getrennt) - Schluessel fuer AclBackend (aclstore.go)
 	f        *os.File // nil bei einem Verzeichnis oder einer Pipe
+	raw      rawFile  // SMB Direct unter Windows: zweites Handle am Dateicache vorbei (open_windows.go)
 	isDir    bool
 	dirNames []string // einmal eingelesen bei Create (siehe cmdCreate) und bei QueryDirectory abgearbeitet
 	dirPos   int
@@ -105,6 +107,7 @@ type conn struct {
 	comp    atomic.Uint32 // ausgehandelter Kompressionsalgorithmus (compress.go), 0 = keiner
 	sigAlg  atomic.Uint32 // ausgehandeltes Signierverfahren (sign.go), 0 oder 1 = AES-CMAC, 2 = AES-GMAC
 
+	signReq  atomic.Bool // the client demands signing (direct.go rdmaFaster)
 	firstEnc atomic.Bool // nur fuer Trace: erste verschluesselte Anfrage gemeldet
 
 	ip       string // Gegenstelle ohne Port (Anmeldedrossel, limits.go)
@@ -168,6 +171,11 @@ func (c *conn) sessionSetup311(msg []byte, h parsedHeader) []byte {
 	bt := s.bindTo
 	switch status {
 	case statusMoreProcessingReq:
+		if bt != nil { // Kanal-Anmeldung: auch die Zwischenantwort ist mit dem Schluessel der Sitzung signiert, sonst meldet Windows einen Signaturfehler (Ereignis 31013)
+			if key := bt.signKey(sid); key != nil {
+				c.signOut(resp, key)
+			}
+		}
 		s.preauth = preauthUpdate(pre, resp)
 	case statusSuccess:
 		s.preauth = pre
@@ -286,6 +294,7 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 	if !ok {
 		return fail(cmdSessionSetup, statusLogonFailure, h)
 	}
+	c.noteSigning(msg[64+3]) // SecurityMode
 
 	sessID := h.sessionID
 	c.own().mu.Lock()
@@ -549,7 +558,9 @@ func (c *conn) handleCreate(msg []byte, h parsedHeader) []byte {
 	if dc, ok := createCtx(msg, "DH2C"); ok { // Durable Reconnect (durable.go)
 		return c.reconnectDurable(msg, h, sess, t, dc)
 	}
-	if on, _, _ := c.s.MacState(); on { // benannte Datenstroeme (streams.go)
+	// benannte Datenstroeme (streams.go); auf einem Windows-Host immer: sonst wuerde Windows den Namen selbst als Strom
+	// lesen, und "datei::$DATA" kaeme an der ACL der Datei vorbei
+	if on, _, _ := c.s.MacState(); on || runtime.GOOS == "windows" {
 		base, sname, has, ok := splitStream(req.name)
 		if has && !ok {
 			return fail(cmdCreate, statusObjectNameNotFound, h)
@@ -808,6 +819,7 @@ func (c *conn) handleClose(msg []byte, h parsedHeader) []byte {
 		return fail(cmdClose, statusInvalidHandle, h)
 	}
 	if of.f != nil {
+		of.raw.close()
 		of.f.Close()
 	}
 	if of.isPipe && of.pipe != nil {

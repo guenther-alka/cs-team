@@ -192,3 +192,45 @@ func TestDescriptors(t *testing.T) {
 		t.Fatal("bad descriptors accepted")
 	}
 }
+
+// gatherLink: a link that takes all pieces of a client buffer at once (Windows)
+type gatherLink struct {
+	*fake
+	calls int
+}
+
+func (l *gatherLink) WriteGather(n int, addr []uint64, rkey []uint32, size []int, fill func(b []byte) (int, error)) (int, error) {
+	l.calls++
+	b := make([]byte, n)
+	got, err := fill(b)
+	at := 0
+	for i := 0; i < len(size) && at < got; i++ {
+		at += copy(l.mem[addr[i]:addr[i]+uint64(size[i])], b[at:got])
+	}
+	return got, err
+}
+
+func TestWriteGather(t *testing.T) {
+	c, f := open(t)
+	defer c.Close()
+	g := &gatherLink{fake: f}
+	c.link = g
+	src := make([]byte, 1<<20)
+	rand.Read(src)
+	le := binary.LittleEndian
+	desc := make([]byte, 32)
+	le.PutUint64(desc[0:], 2<<20)
+	le.PutUint32(desc[12:], 512<<10)
+	le.PutUint64(desc[16:], 100)
+	le.PutUint32(desc[28:], 512<<10)
+	if n, err := c.RDMAWrite(len(src), desc, from(src)); err != nil || n != len(src) || g.calls != 1 ||
+		!bytes.Equal(f.mem[2<<20:2<<20+512<<10], src[:512<<10]) || !bytes.Equal(f.mem[100:100+512<<10], src[512<<10:]) {
+		t.Fatal("two halves", n, err, g.calls)
+	}
+	if n, err := c.RDMAWrite(len(src), desc, from(src[:600000])); err != nil || n != 600000 {
+		t.Fatal("end of file", n, err)
+	}
+	if n, err := c.RDMAWrite(len(src), desc[:16], from(src)); err == nil || n != 0 {
+		t.Fatal("client buffer too small", n, err)
+	}
+}

@@ -29,6 +29,7 @@ type durables struct {
 // dropOpen: ein Handle endgueltig freigeben (wie Close ohne Antwort): Datei, Sperren, Freigabemodus
 func (s *Server) dropOpen(of *openFile) {
 	if of.f != nil {
+		of.raw.close()
 		of.f.Close()
 	}
 	s.notifier() // initialisiert locks

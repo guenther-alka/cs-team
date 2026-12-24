@@ -22,6 +22,7 @@ var winReserved = map[string]bool{
 	"com6": true, "com7": true, "com8": true, "com9": true,
 	"lpt1": true, "lpt2": true, "lpt3": true, "lpt4": true, "lpt5": true,
 	"lpt6": true, "lpt7": true, "lpt8": true, "lpt9": true,
+	"com¹": true, "com²": true, "com³": true, "lpt¹": true, "lpt²": true, "lpt³": true, "conin$": true, "conout$": true,
 }
 
 // validateComponent prueft einen einzelnen Pfadbestandteil (noch unuebersetzt), BEVOR er in einen
@@ -60,7 +61,7 @@ func nameFailStatus(smbPath string) uint32 {
 		if len(seg) > 255 {
 			return statusNameTooLong
 		}
-		if !validateComponent(seg) && !strings.EqualFold(seg, streamDirName) {
+		if !validateComponent(seg) && !strings.EqualFold(seg, streamDirName) || !hostChars(seg) {
 			return statusObjectNameInvalid
 		}
 	}
@@ -78,11 +79,14 @@ func resolvePath(root, smbPath string) (string, bool) {
 			if !validateComponent(seg) {
 				return "", false
 			}
+			if !hostName(p, seg) {
+				return "", false
+			}
 			p = filepath.Join(p, unicodeName(p, seg))
 		}
 	}
 	p = filepath.Clean(p)
-	if p != root && !strings.HasPrefix(p, root+string(filepath.Separator)) {
+	if !inDir(p, root) {
 		return "", false // Verteidigung in der Tiefe: selbst bei bestandener Einzelpruefung nie aus root heraus
 	}
 	if !noSymlinkInPath(root, p) {
@@ -127,6 +131,11 @@ func unicodeName(dir, seg string) string {
 			return seg
 		}
 	}
+}
+
+// inDir: p is dir or lies below it; dir may be a drive root ("R:\"), which already ends with a separator
+func inDir(p, dir string) bool {
+	return p == dir || strings.HasPrefix(p, strings.TrimRight(dir, string(filepath.Separator))+string(filepath.Separator))
 }
 
 // noSymlinkInPath: lehnt ab, wenn root selbst oder ein Zwischensegment zwischen root und p ein

@@ -11,6 +11,7 @@ import (
 	"encoding/binary"
 	"hash/fnv"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -209,7 +210,7 @@ func fsInfo(class byte, root, label, user string) ([]byte, bool) {
 		b := make([]byte, 12, 12+len(n))
 		// CASE_SENSITIVE_SEARCH|CASE_PRESERVED_NAMES|UNICODE_ON_DISK|PERSISTENT_ACLS
 		attr := uint32(0x0000000F)
-		if namedStreams.Load() {
+		if namedStreams.Load() || runtime.GOOS == "windows" {
 			attr |= 0x00040000 // FILE_NAMED_STREAMS
 		}
 		binary.LittleEndian.PutUint32(b[0:4], attr)

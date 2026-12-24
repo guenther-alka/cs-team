@@ -17,6 +17,7 @@ type rdmaConn interface {
 	RDMARead(n int, desc []byte, use func(off int, b []byte) error) error
 	RDMAWrite(n int, desc []byte, fill func(off int, b []byte) (int, error)) (int, error)
 	Invalidate(messageID uint64, desc []byte)
+	NoInvalidate() bool // the driver cannot do that: Linux clients would hang and are refused
 }
 
 const (
@@ -30,6 +31,20 @@ const (
 func (c *conn) plain() bool {
 	_, ok := c.nc.(rdmaConn)
 	return ok && c.s.RDMAPlain
+}
+
+// rdmaFaster: does this client gain from SMB Direct? Signed or encrypted data travels in messages instead of RDMA
+// read/write and is slower than TCP (measured with Linux and Windows as server: reads 3 to 16 %, writes 28 to 40 %).
+// Windows clients demand signing in the default configuration; the server then only offers TCP.
+func (c *conn) rdmaFaster() bool {
+	return c.s.RDMAPlain && c.s.NoSigning && !c.s.Encrypt && !c.own().signReq.Load()
+}
+
+// noteSigning: the client demands signing (SecurityMode of NEGOTIATE or SESSION_SETUP, SIGNING_REQUIRED)
+func (c *conn) noteSigning(mode byte) {
+	if mode&2 != 0 {
+		c.own().signReq.Store(true)
+	}
 }
 
 // unsignedOK: unsigned requests are accepted on this connection.
@@ -46,6 +61,33 @@ func (c *conn) ioLimit() uint32 {
 		return min(maxIO, r.MaxIO())
 	}
 	return min(maxIO, r.MaxIO(), r.MaxMessage())
+}
+
+// refuseLinux: the Linux client leaves the end of its memory registrations to the server. Where the driver of the
+// server cannot do that (Windows), it would hang for ever; TCP works. It is known by its POSIX extensions context.
+func (c *conn) refuseLinux(msg []byte, want311 bool) bool {
+	r, ok := c.nc.(rdmaConn)
+	if !ok || !r.NoInvalidate() || want311 && !hasContext(msg, 0x0100) {
+		return false
+	}
+	log.Printf("smb direct %v: this server cannot serve Linux clients over SMB Direct, mount without the option rdma", c.nc.RemoteAddr())
+	return true
+}
+
+// hasContext: NEGOTIATE context of this type
+func hasContext(msg []byte, typ uint16) bool {
+	if len(msg) < 64+36 {
+		return false
+	}
+	le := binary.LittleEndian
+	off := int(le.Uint32(msg[64+28:]))
+	for i := int(le.Uint16(msg[64+32:])); i > 0 && off >= 64 && off+8 <= len(msg); i-- {
+		if le.Uint16(msg[off:]) == typ {
+			return true
+		}
+		off += (8 + int(le.Uint16(msg[off+2:])) + 7) &^ 7
+	}
+	return false
 }
 
 // channelDesc: transport and descriptor of a read/write that moves its data by RDMA.
@@ -80,7 +122,7 @@ func (c *conn) rdmaReadReply(msg []byte, of *openFile, offset uint64, length uin
 	}
 	var ferr error
 	n, err := r.RDMAWrite(int(length), desc, func(off int, b []byte) (int, error) {
-		n, e := of.f.ReadAt(b, int64(offset)+int64(off))
+		n, e := of.readRDMA(b, int64(offset)+int64(off))
 		if n == 0 && e != nil && e != io.EOF {
 			ferr = e
 			return 0, e

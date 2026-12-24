@@ -5,7 +5,7 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 
 **Manual (PDF):** [English](https://www.napp-it.org/pdf/cs-team_en.pdf) · [Deutsch](https://www.napp-it.org/pdf/cs-team_de.pdf)
 
-**Current release:** [0.87.0](https://github.com/guenther-alka/cs-team/releases/tag/v0.87.0) - SMB Direct (RDMA) faster when files are overwritten, full disk reported as such, clean reconnect after a server restart; see [CHANGELOG.md](CHANGELOG.md).
+**Current release:** [0.88.0](https://github.com/guenther-alka/cs-team/releases/tag/v0.88.0) - SMB Direct (RDMA) server on Windows 11 Pro for Workstations for first tests, security fix for Windows hosts (ACL past second file names); see [CHANGELOG.md](CHANGELOG.md).
 · Changes: [CHANGELOG.md](CHANGELOG.md)
 · Part of [napp-it 4ai](https://napp-it.org) ([cs-tools](https://www.napp-it.org/cs-tools_en.html)); managed in the napp-it CS web GUI or standalone.
 
@@ -28,9 +28,17 @@ Open source, no database, no web server stack, file based (a folder, e.g. a ZFS 
 **ACLs and users from Windows clients:** via Windows Explorer *Properties > Security*.  
 **From Linux clients:** `smbcacls` (names) or `getcifsacl` / `setcifsacl` (SIDs), manual 16.19.
 
+## Changes in 0.88.0
+
+- **SMB Direct (RDMA) server on Windows 11 Pro for Workstations, for first tests:** on by default, also in simple mode, `CS_SMB_DIRECT=0` or Settings > SMB switches it off. It is isolated from normal SMB: the RDMA driver runs in a helper process of its own; if that crashes, clients go on over TCP. **Recommended is cs-team on Linux as SMB Direct server; Windows only if it has to be a pure Windows environment.** Tested with Chelsio T6225-CR (iWARP); other cards need a NetworkDirect version 1 driver and are untested. Linux clients use TCP with this server. Manual 20.4 and 20.10.
+- **One computer as workstation and NAS:** in a Windows workgroup a computer can be both, manual 20.10.
+- **Security fix, Windows hosts:** second names of a file (8.3 names, `::$INDEX_ALLOCATION`, `::$DATA`) no longer lead past its ACL. Update recommended for shares in mode `files` on NTFS.
+- **Signing over TCP** can be switched in Settings > SMB.
+- **Always the fastest way:** cs-team offers SMB Direct to Windows clients only without signing and encryption; otherwise normal SMB is faster and is used. **Simple mode** (guest/guest) now starts without signing and encryption: open and fast, for trusted networks only (`CS_SMB_ENCRYPT=1` switches encryption on). For users and rights take the full mode and set an ACL on the share root.
+
 ## Changes in 0.86.0
 
-- **SMB Direct (RDMA), Linux server only:** merged from cs-smbdirekt (archived). iWARP (port 5445) and RoCEv2 (port 445 of the RDMA connection setup) next to the TCP server; Windows stays a TCP-only server. SMB over TCP and SMB Direct are separate code (`smb` imports no RDMA/cgo); `CS_SMB_DIRECT=0` switches it off. Windows clients need Windows 11 Pro for Workstations or Enterprise. Manual 20.4 to 20.8 (setup for Linux server, Linux client, Windows client, measurements against ksmbd).
+- **SMB Direct (RDMA), Linux server** (Windows server: see 0.88.0): merged from cs-smbdirekt (archived). iWARP (port 5445) and RoCEv2 (port 445 of the RDMA connection setup) next to the TCP server. SMB over TCP and SMB Direct are separate code (`smb` imports no RDMA/cgo); `CS_SMB_DIRECT=0` switches it off. Windows clients need Windows 11 Pro for Workstations or Enterprise. Manual 20.4 to 20.8 (setup for Linux server, Linux client, Windows client, measurements against ksmbd).
 - **Simple mode (guest only):** `cs-team` without `team.cfg`, without napp-it and without parameters is an anonymous SMB server (account guest/guest, shares from ZFS `sharesmb`); `cs-team simple` forces it. Manual 14.3.
 - **Autostart on Linux (simple and standalone mode):** `cs-team enable` sets up a systemd service and starts it, `cs-team disable` removes it (`cs-team enable simple` forces simple mode, also on a napp-it host). Manual 14.3.
 - **Start/stop on Linux (0.86.1):** `cs-team start` and `cs-team stop`; `start` and `enable` stop the SMB server of the OS first (`enable` also disables it).

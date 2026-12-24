@@ -742,6 +742,12 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 			}
 		}
 	}
+	if len(msg) > 64+4 {
+		cn.noteSigning(msg[64+4])
+	}
+	if cn.refuseLinux(msg, want311) {
+		return fail(cmdNegotiate, statusNotSupported, h)
+	}
 	b := negotiateBody(s.guid)
 	for _, at := range []int{28, 32, 36} { // MaxTransact/Read/Write (direct.go)
 		binary.LittleEndian.PutUint32(b[at:], cn.ioLimit())

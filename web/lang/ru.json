@@ -1,8 +1,11 @@
 {
+  "SMB-Signierung über TCP verlangen (aus = schneller, nur im vertrauenswürdigen Netz)": "Требовать подпись SMB по TCP (выкл. = быстрее, только в доверенной сети)",
+  "cs-team wählt für Windows-Clients automatisch den schnelleren Weg: SMB Direct ohne Signierung und Verschlüsselung (alle drei Schalter und am Client), sonst normales SMB.": "cs-team автоматически выбирает более быстрый путь для клиентов Windows: SMB Direct без подписи и шифрования (все три переключателя и на клиенте), иначе обычный SMB.",
   "SMB Direct (RDMA) einschalten": "Включить SMB Direct (RDMA)",
   "Adresse für SMB Direct (leer = :5445 für iWARP; RoCE: Adresse:445)": "Адрес для SMB Direct (пусто = :5445 для iWARP; RoCE: адрес:445)",
   "SMB Direct ohne Signierung und Verschlüsselung (nur für isolierte Speichernetze)": "SMB Direct без подписи и шифрования (только для изолированных сетей хранения)",
-  "Nur Linux mit RDMA-Netzwerkkarte. Das normale SMB über TCP (Port 445) läuft unabhängig davon weiter.": "Только Linux с сетевой картой RDMA. Обычный SMB по TCP (порт 445) продолжает работать независимо.",
+  "Nur mit RDMA-Netzwerkkarte: unter Linux empfohlen, unter Windows 11 für erste Tests. Das normale SMB über TCP (Port 445) läuft unabhängig davon weiter.": "Только с сетевой картой RDMA: рекомендуется в Linux, в Windows 11 — для первых тестов. Обычный SMB по TCP (порт 445) продолжает работать независимо от этого.",
+  "Für erste Tests. Empfohlen ist cs-team unter Linux als SMB-Direct-Server; Windows nur, wenn es eine reine Windows-Umgebung sein soll. Linux-Clients erreichen diesen Server nur über TCP.": "Для первых тестов. В качестве сервера SMB Direct рекомендуется cs-team в Linux; Windows — только если среда должна быть полностью на Windows. Клиенты Linux работают с этим сервером только по TCP.",
  "nur bei nfsv4-ACLs": "только для ACL nfsv4",
  "Empfohlen unter Linux: acltype=posix. NFSv4-ACLs kennt ZFS unter Linux nicht (der Wert wirkt dort wie off); aclmode und aclinherit betreffen nur NFSv4-ACLs. Abweichende Werte sind gelb markiert.": "Рекомендуется в Linux: acltype=posix. ZFS в Linux не поддерживает ACL NFSv4 (значение там действует как off); aclmode и aclinherit относятся только к ACL NFSv4. Отличающиеся значения выделены жёлтым.",
  "empfohlen": "рекомендуется",

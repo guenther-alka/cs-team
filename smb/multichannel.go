@@ -192,7 +192,12 @@ func (c *conn) handleQueryNetIf(b []byte, h parsedHeader) []byte {
 	if !c.s.Multichannel {
 		return nil
 	}
-	out := netInterfaceInfo(c.s.RDMACapable)
+	capable := c.s.RDMACapable
+	if capable != nil && !c.rdmaFaster() {
+		capable = nil // direct.go: the client stays with TCP
+		log.Printf("smb: %s: SMB Direct not offered, normal SMB is faster with signing or encryption", c.ip)
+	}
+	out := netInterfaceInfo(capable)
 	var fid [16]byte
 	copy(fid[:], b[8:24])
 	if c.nc != nil {

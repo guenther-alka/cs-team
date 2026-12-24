@@ -1,8 +1,11 @@
 {
+  "SMB-Signierung über TCP verlangen (aus = schneller, nur im vertrauenswürdigen Netz)": "要求 TCP 上的 SMB 签名（关闭 = 更快，仅限可信网络）",
+  "cs-team wählt für Windows-Clients automatisch den schnelleren Weg: SMB Direct ohne Signierung und Verschlüsselung (alle drei Schalter und am Client), sonst normales SMB.": "cs-team 会自动为 Windows 客户端选择更快的方式：不签名、不加密时用 SMB Direct（三个开关以及客户端都要关闭），否则用普通 SMB。",
   "SMB Direct (RDMA) einschalten": "启用 SMB Direct (RDMA)",
   "Adresse für SMB Direct (leer = :5445 für iWARP; RoCE: Adresse:445)": "SMB Direct 地址（留空 = iWARP 使用 :5445；RoCE：地址:445）",
   "SMB Direct ohne Signierung und Verschlüsselung (nur für isolierte Speichernetze)": "不带签名和加密的 SMB Direct（仅限隔离的存储网络）",
-  "Nur Linux mit RDMA-Netzwerkkarte. Das normale SMB über TCP (Port 445) läuft unabhängig davon weiter.": "仅限带 RDMA 网卡的 Linux。基于 TCP 的普通 SMB（端口 445）独立继续运行。",
+  "Nur mit RDMA-Netzwerkkarte: unter Linux empfohlen, unter Windows 11 für erste Tests. Das normale SMB über TCP (Port 445) läuft unabhängig davon weiter.": "仅适用于 RDMA 网卡：推荐在 Linux 上使用，在 Windows 11 上供首次测试。基于 TCP（端口 445）的普通 SMB 独立继续运行。",
+  "Für erste Tests. Empfohlen ist cs-team unter Linux als SMB-Direct-Server; Windows nur, wenn es eine reine Windows-Umgebung sein soll. Linux-Clients erreichen diesen Server nur über TCP.": "供首次测试。推荐使用 Linux 上的 cs-team 作为 SMB Direct 服务器；仅当必须是纯 Windows 环境时才使用 Windows。Linux 客户端只能通过 TCP 访问此服务器。",
  "nur bei nfsv4-ACLs": "仅适用于 nfsv4 ACL",
  "Empfohlen unter Linux: acltype=posix. NFSv4-ACLs kennt ZFS unter Linux nicht (der Wert wirkt dort wie off); aclmode und aclinherit betreffen nur NFSv4-ACLs. Abweichende Werte sind gelb markiert.": "Linux 上的推荐设置：acltype=posix。Linux 上的 ZFS 不支持 NFSv4 ACL（该值在那里等同于 off）；aclmode 和 aclinherit 仅影响 NFSv4 ACL。与推荐值不同的设置以黄色标出。",
  "empfohlen": "推荐",

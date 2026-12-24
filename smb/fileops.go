@@ -176,6 +176,7 @@ func (c *conn) setFileInfo(class byte, data []byte, of *openFile, treeID uint32)
 			if runtime.GOOS != "windows" || of.f == nil {
 				return statusAccessDenied
 			}
+			of.raw.close()
 			of.f.Close()
 			err = os.Rename(of.path, dst)
 			reopen := of.path

@@ -1,4 +1,4 @@
-//go:build !(linux && cgo)
+//go:build !(linux && cgo) && !(windows && amd64)
 
 package main
 
@@ -13,9 +13,10 @@ func listenDirect(string) (net.Listener, error) {
 
 func directCapable(net.IP) bool { return false }
 
-// directKinds: which kinds of RDMA devices exist (iWARP / RoCE); none in this build
-func directKinds() (iw, roce bool) { return false, false }
+const directTest = false
+
+func directAddrs() []string { return nil }
 
 func directCheck() (string, string) {
-	return "dieser Build hat kein SMB Direct (nur Linux mit cgo; Windows: nur TCP)", ""
+	return "dieser Build hat kein SMB Direct (nur Linux mit cgo und Windows x64)", ""
 }

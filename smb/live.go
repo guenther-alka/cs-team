@@ -168,6 +168,7 @@ func (s *Server) CloseHandle(conn uint64, id string) bool {
 			return false
 		}
 		if of.f != nil {
+			of.raw.close()
 			of.f.Close()
 		}
 		s.notifier()

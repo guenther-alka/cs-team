@@ -101,7 +101,7 @@ func (s *Server) initExt() {
 // WATCH_TREE auch tiefer); Windows-Trenner fuer die Antwort.
 func (w *watch) relTo(p string) (string, bool) {
 	parent := filepath.Dir(p)
-	if parent != w.dir && !(w.tree && strings.HasPrefix(parent, w.dir+string(filepath.Separator))) {
+	if parent != w.dir && !(w.tree && inDir(parent, w.dir)) {
 		return "", false
 	}
 	rel, err := filepath.Rel(w.dir, p)

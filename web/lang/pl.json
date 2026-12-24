@@ -1,8 +1,11 @@
 {
+  "SMB-Signierung über TCP verlangen (aus = schneller, nur im vertrauenswürdigen Netz)": "Wymagaj podpisywania SMB przez TCP (wyłączone = szybciej, tylko w zaufanej sieci)",
+  "cs-team wählt für Windows-Clients automatisch den schnelleren Weg: SMB Direct ohne Signierung und Verschlüsselung (alle drei Schalter und am Client), sonst normales SMB.": "cs-team automatycznie wybiera szybszą drogę dla klientów Windows: SMB Direct bez podpisywania i szyfrowania (wszystkie trzy przełączniki oraz klient), w przeciwnym razie zwykłe SMB.",
   "SMB Direct (RDMA) einschalten": "Włącz SMB Direct (RDMA)",
   "Adresse für SMB Direct (leer = :5445 für iWARP; RoCE: Adresse:445)": "Adres dla SMB Direct (puste = :5445 dla iWARP; RoCE: adres:445)",
   "SMB Direct ohne Signierung und Verschlüsselung (nur für isolierte Speichernetze)": "SMB Direct bez podpisywania i szyfrowania (tylko dla izolowanych sieci pamięci masowej)",
-  "Nur Linux mit RDMA-Netzwerkkarte. Das normale SMB über TCP (Port 445) läuft unabhängig davon weiter.": "Tylko Linux z kartą sieciową RDMA. Zwykły SMB przez TCP (port 445) działa niezależnie.",
+  "Nur mit RDMA-Netzwerkkarte: unter Linux empfohlen, unter Windows 11 für erste Tests. Das normale SMB über TCP (Port 445) läuft unabhängig davon weiter.": "Tylko z kartą sieciową RDMA: zalecane w systemie Linux, do pierwszych testów w Windows 11. Zwykły SMB przez TCP (port 445) działa niezależnie dalej.",
+  "Für erste Tests. Empfohlen ist cs-team unter Linux als SMB-Direct-Server; Windows nur, wenn es eine reine Windows-Umgebung sein soll. Linux-Clients erreichen diesen Server nur über TCP.": "Do pierwszych testów. Jako serwer SMB Direct zalecany jest cs-team w systemie Linux; Windows tylko wtedy, gdy ma to być środowisko wyłącznie z Windows. Klienci Linux łączą się z tym serwerem tylko przez TCP.",
  "nur bei nfsv4-ACLs": "tylko dla ACL nfsv4",
  "Empfohlen unter Linux: acltype=posix. NFSv4-ACLs kennt ZFS unter Linux nicht (der Wert wirkt dort wie off); aclmode und aclinherit betreffen nur NFSv4-ACLs. Abweichende Werte sind gelb markiert.": "Zalecane w Linuksie: acltype=posix. ZFS w Linuksie nie obsługuje ACL NFSv4 (wartość działa tam jak off); aclmode i aclinherit dotyczą tylko ACL NFSv4. Wartości odbiegające od zalecanych są zaznaczone na żółto.",
  "empfohlen": "zalecane",

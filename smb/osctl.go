@@ -52,12 +52,14 @@ func DetectHostSMB() (HostSMBStatus, error) {
 		}
 		return HostSMBStatus{Name: illumosSMBSvc, Running: strings.TrimSpace(out) == "online", Known: true}, nil
 	case "windows":
-		// the service LanmanServer and the kernel SMB drivers srv2/srvnet: with the service stopped the drivers can still hold port 445
+		// the service LanmanServer; with it stopped the kernel SMB driver srv2 can still hold port 445 (but it may also run
+		// without holding it, e.g. after a restart with the service disabled)
 		running := false
-		for _, svc := range []string{"LanmanServer", "srv2"} {
-			if out, err := run("sc.exe", "query", svc); err == nil && strings.Contains(out, "RUNNING") {
-				running = true
-			}
+		if out, err := run("sc.exe", "query", "LanmanServer"); err == nil && strings.Contains(out, "RUNNING") {
+			running = true
+		} else if out, err := run("sc.exe", "query", "srv2"); err == nil && strings.Contains(out, "RUNNING") {
+			out, err := run("netstat.exe", "-ano", "-p", "TCP")
+			running = err != nil || systemHolds445(out)
 		}
 		return HostSMBStatus{Name: "LanmanServer", Running: running, Known: true}, nil
 	case "darwin":
@@ -195,4 +197,16 @@ func RestoreHostSMB(saved HostSMBStatus, persist bool) error {
 	default:
 		return fmt.Errorf("starting the host SMB server is not supported on %s", runtime.GOOS)
 	}
+}
+
+// systemHolds445: in the output of netstat -ano (Windows) the process System (4) listens on port 445. The word for
+// LISTENING depends on the language, therefore only the columns address, peer and process count.
+func systemHolds445(netstat string) bool {
+	for _, l := range strings.Split(netstat, "\n") {
+		f := strings.Fields(l)
+		if len(f) == 5 && strings.HasSuffix(f[1], ":445") && strings.HasSuffix(f[2], ":0") && f[4] == "4" {
+			return true
+		}
+	}
+	return false
 }

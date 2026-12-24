@@ -59,7 +59,7 @@ type smbSettings struct {
 	ZFSOff      bool                    `json:"zfsOff,omitempty"`      // Freigaben nicht aus ZFS sharesmb uebernehmen (0.83.0, Vorgabe: uebernehmen)
 	PrimaryMode string                  `json:"primaryMode,omitempty"` // Modus der cs-team-Freigabe (0.82.1): "" = files, read, root, off (nie guest)
 	ZFSGuest    bool                    `json:"zfsGuest,omitempty"`    // simple mode (start without configuration): sharesmb alone decides, every ZFS share is a guest share
-	DirectOff   bool                    `json:"directOff,omitempty"`   // SMB Direct (RDMA) aus; Vorgabe: an (nur Linux, startup-Diagnose nennt den Grund, wenn es nicht geht)
+	DirectOff   bool                    `json:"directOff,omitempty"`   // SMB Direct (RDMA) aus; Vorgabe: an (Linux und Windows x64, startup-Diagnose nennt den Grund, wenn es nicht geht)
 	DirectListen string                 `json:"directListen,omitempty"` // "" = :5445 (iWARP); RoCEv2: Adresse:445
 	DirectPlain bool                    `json:"directPlain,omitempty"` // SMB Direct ohne Signing/Verschluesselung (RDMA read/write), nur fuer isolierte Speichernetze
 	Host        map[string]smbHostSaved `json:"host,omitempty"`
@@ -260,7 +260,8 @@ func loadSMBSettingsRaw(ctx context.Context, st store.Store, standby bool) (smbS
 		c.TimeMachine = v == "1"
 		c.MacOS = c.MacOS || c.TimeMachine // Time Machine needs macOS support
 	}
-	// SMB Direct (Linux only): CS_SMB_DIRECT=0 off (default on), CS_SMB_DIRECT_LISTEN=addr:port (default :5445, RoCE: addr:445),
+	// SMB Direct (Linux, Windows x64 for first tests): CS_SMB_DIRECT=0 off (default on),
+	// CS_SMB_DIRECT_LISTEN=addr:port (default :5445, RoCE: addr:445),
 	// CS_SMB_DIRECT_PLAIN=1 without signing/encryption (isolated storage networks only)
 	if v := strings.ToLower(strings.TrimSpace(os.Getenv("CS_SMB_DIRECT"))); v == "0" || v == "off" || v == "no" {
 		c.DirectOff = true
@@ -699,25 +700,18 @@ func (k *smbCtl) syncMDNS(c smbSettings) {
 // or hinders the TCP server: a failure only ends SMB Direct (see smb/separation_test.go).
 func (k *smbCtl) startDirect(srv *smb.Server, c smbSettings) {
 	k.directOK = false
-	switch why, found := directCheck(); {
-	case c.DirectOff:
+	if c.DirectOff { // nothing is loaded or started then
 		k.directMsg = "aus (direct=off in Einstellungen)"
+		log.Printf("smb-direct:  %s", k.directMsg)
+		return
+	}
+	switch why, found := directCheck(); {
 	case why != "":
 		k.directMsg = "aus (" + why + ")"
 	default:
-		// no address set: iWARP cards listen on :5445, RoCE cards (also soft-RoCE rxe) on :445 (RDMA port space, separate
-		// from TCP 445); a host with both gets both listeners. An address set in the settings gives exactly that one.
-		var addrs []string
-		if c.DirectListen != "" {
+		addrs := directAddrs()
+		if c.DirectListen != "" { // exactly this one
 			addrs = []string{c.DirectListen}
-		} else {
-			iw, roce := directKinds()
-			if iw || !roce {
-				addrs = append(addrs, ":5445")
-			}
-			if roce {
-				addrs = append(addrs, ":445")
-			}
 		}
 		var ok, bad []string
 		srv.RDMAPlain = c.DirectPlain // set before the first connection can arrive
@@ -735,6 +729,7 @@ func (k *smbCtl) startDirect(srv *smb.Server, c smbSettings) {
 				if err := srv.ServeListener(ln); err != nil && !errors.Is(err, net.ErrClosed) {
 					log.Printf("smb direct: %v", err)
 				}
+				k.directEnded(ln)
 			}(ln)
 		}
 		if len(ok) == 0 {
@@ -744,11 +739,32 @@ func (k *smbCtl) startDirect(srv *smb.Server, c smbSettings) {
 		}
 		k.directOK = true
 		k.directMsg = "ok (" + found + ", " + strings.Join(ok, " + ") + ")"
+		if !c.DirectPlain || !c.NoSigning || !c.NoEncrypt {
+			k.directMsg += "; Windows-Clients nutzen TCP (mit Signierung/Verschluesselung schneller)"
+		}
 		if len(bad) > 0 {
 			k.directMsg += "; nicht gestartet: " + strings.Join(bad, "; ")
 		}
 	}
 	log.Printf("smb-direct:  %s", k.directMsg)
+}
+
+// directEnded: a listener that ended by itself (error, helper process) is no longer shown as running
+func (k *smbCtl) directEnded(ln net.Listener) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for i, l := range k.dl {
+		if l == ln {
+			k.dl = append(k.dl[:i:i], k.dl[i+1:]...)
+			k.directOK = len(k.dl) > 0
+			k.directMsg = "aus (SMB Direct wurde nach Fehlern beendet, siehe Protokoll)"
+			if k.directOK {
+				k.directMsg = "ok, aber ein Listener wurde nach Fehlern beendet, siehe Protokoll"
+			}
+			log.Printf("smb-direct:  %s", k.directMsg)
+			return
+		}
+	}
 }
 
 // closeDirect: closes all SMB Direct listeners (caller holds k.mu)
@@ -818,7 +834,7 @@ func (k *smbCtl) status() map[string]any {
 		"mode": string(c.Mode), "encrypt": !c.NoEncrypt, "name": c.Name, "workgroup": wg,
 		"showDot": c.ShowDot, "trace": c.Trace, "os": runtime.GOOS, "standby": k.standby,
 		"listen": k.addr, "running": k.srv != nil, "error": k.lastErr,
-		"direct": k.directOK, "directInfo": k.directMsg, "directOff": c.DirectOff, "directListen": c.DirectListen, "directPlain": c.DirectPlain,
+		"direct": k.directOK, "directInfo": k.directMsg, "directOff": c.DirectOff, "directTest": directTest, "signing": !c.NoSigning, "directListen": c.DirectListen, "directPlain": c.DirectPlain,
 		"restartNeeded": (c.Mode == smb.ModeOSAccounts) != (k.startMode == smb.ModeOSAccounts),
 		"wsd":           c.Discovery == "wsd" || c.Discovery == "both", "wsdRunning": k.wsd != nil, "wsdError": k.wsdErr,
 		"zfsOff": c.ZFSOff, "macos": c.MacOS, "timeMachine": c.TimeMachine, "macModel": c.MacModel, "bonjourRunning": k.mdns != nil, "bonjourError": k.mdnsErr,
@@ -1005,6 +1021,7 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 			Direct      *bool   `json:"direct"` // SMB Direct (nil = unchanged)
 			DirectListen *string `json:"directListen"`
 			DirectPlain *bool   `json:"directPlain"`
+			Signing     *bool   `json:"signing"` // require signing over TCP (nil = unchanged)
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -1046,6 +1063,9 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 		}
 		if in.DirectPlain != nil {
 			c.DirectPlain = *in.DirectPlain
+		}
+		if in.Signing != nil {
+			c.NoSigning = !*in.Signing
 		}
 		c.Discovery = ""
 		if in.WSD {
