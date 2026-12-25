@@ -1,7 +1,6 @@
 # cs-team
 
-LDAP directory, team collaboration and an SMB file server with Windows rights - **one single file** (about 17 MB) for any OS.
-Open source, no database, no web server stack, file based (a folder, e.g. a ZFS dataset, or an S3 bucket).
+LDAP directory, team collaboration and an SMB (SMB Direct on Linux and Windows for Workgroups) file server with Windows rights - **one single file** (about 17 MB) for any OS. Open source, no database, no web server stack, file based (a folder, e.g. a ZFS dataset, or an S3 bucket).
 
 **Manual (PDF):** [English](https://www.napp-it.org/pdf/cs-team_en.pdf) · [Deutsch](https://www.napp-it.org/pdf/cs-team_de.pdf)
 
