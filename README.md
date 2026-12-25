@@ -4,7 +4,7 @@ LDAP directory, team collaboration and an SMB (SMB Direct on Linux and Windows f
 
 **Manual (PDF):** [English](https://www.napp-it.org/pdf/cs-team_en.pdf) · [Deutsch](https://www.napp-it.org/pdf/cs-team_de.pdf)
 
-**Current release:** [0.88.0](https://github.com/guenther-alka/cs-team/releases/tag/v0.88.0) - SMB Direct (RDMA) server on Windows 11 Pro for Workstations for first tests, security fix for Windows hosts (ACL past second file names); see [CHANGELOG.md](CHANGELOG.md).
+**Current release:** [0.88.0](https://github.com/guenther-alka/cs-team/releases/tag/v0.88.0) - SMB Direct (RDMA) server on Linux and Windows 11 Pro for Workstations for first tests, security fix for Windows hosts (ACL past second file names); see [CHANGELOG.md](CHANGELOG.md).
 · Changes: [CHANGELOG.md](CHANGELOG.md)
 · Part of [napp-it 4ai](https://napp-it.org) ([cs-tools](https://www.napp-it.org/cs-tools_en.html)); managed in the napp-it CS web GUI or standalone.
 
