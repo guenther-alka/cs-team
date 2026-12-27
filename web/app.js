@@ -4040,6 +4040,8 @@ function smbPanel(o,s){
     (s.restartNeeded?'<div class="row"><b>'+t('Neustart von cs-team nötig, damit die Betriebsart wirksam wird.')+'</b></div>':'')+(s.cfgChanged?'<div class="row" style="color:#b00020"><b>'+t('Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.')+'</b></div>':'')+st+
     cb('smbenc',s.encrypt,'SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)')+
     cb('smbsign',s.signing,'SMB-Signierung über TCP verlangen (aus = schneller, nur im vertrauenswürdigen Netz)')+
+    '<div class="row">'+t('Tuning für Videoschnitt und große Dateien')+': <select id="smbtune">'+[['',t('automatisch je Client')],['osx','macOS'],['linux','Linux'],['windows','Windows'],['off',t('aus (Standardwerte)')]].concat(['','osx','linux','windows','off'].includes(s.tuning||'')?[]:[[s.tuning,s.tuning]]).map(x=>'<option value="'+esc(x[0])+'"'+((s.tuning||'')==x[0]?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select></div>'+
+    '<div class="muted row">'+t('Automatisch erkennt cs-team das Betriebssystem jedes Clients. Eine feste Auswahl gilt für alle Clients. Wirkt für neue Verbindungen, Rechte und Verschlüsselung bleiben unberührt.')+'</div>'+
     '<div class="row">'+t('NetBIOS-Name (leer = Rechnername)')+': <input id="smbname" maxlength="15" value="'+esc(s.name||'')+'"> <span class="muted">'+t('wirksam: {0}',esc(s.netbios||''))+'</span></div>'+
     '<div class="row">'+t('Arbeitsgruppe')+': <input id="smbwg" maxlength="15" value="'+esc(s.workgroup||'')+'"></div>'+
     cb('smbdot',s.showDot,'Punkt-Dateien anzeigen (sonst versteckt)')+
@@ -4239,7 +4241,7 @@ S.set={
     const smbReload=async()=>{this.osa=(await J('GET','/api/osaccounts'))||{};this.smbs=(await J('GET','/api/settings/smb'))||{};this.select(this.tab);};
     $('#osarefresh').onclick=smbReload;if($('#shrefresh'))$('#shrefresh').onclick=smbReload;
     $('#ssaveSmb').onclick=async()=>{
-      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked,zfsOff:!$('#smbzfs').checked,wsd:$('#smbwsd').checked,macos:$('#smbmac').checked,timeMachine:$('#smbtm').checked,macModel:$('#smbmodel').value,direct:$('#smbdirect').checked,directListen:$('#smbdlisten').value.trim(),directPlain:$('#smbdplain').checked,signing:$('#smbsign').checked};
+      const s=this.smbs||{},b={mode:$('#smbmode').value,encrypt:$('#smbenc').checked,name:$('#smbname').value.trim(),workgroup:$('#smbwg').value.trim(),showDot:$('#smbdot').checked,trace:$('#smbtrace').checked,zfsOff:!$('#smbzfs').checked,wsd:$('#smbwsd').checked,macos:$('#smbmac').checked,timeMachine:$('#smbtm').checked,macModel:$('#smbmodel').value,direct:$('#smbdirect').checked,directListen:$('#smbdlisten').value.trim(),directPlain:$('#smbdplain').checked,signing:$('#smbsign').checked,tuning:$('#smbtune').value};
       if(s.conns>0&&(b.mode!='internal'||b.encrypt!=s.encrypt)&&!confirm(t('Es sind {0} SMB-Verbindungen offen; sie werden dabei getrennt. Fortfahren?',s.conns)))return;
       if(await api('POST','/api/settings/smb',b)){await smbReload();alert(t('Gespeichert'));}else smbReload();
     };
@@ -4274,8 +4276,8 @@ S.set={
       const draw=r=>{
         lv=r;const ss=r.sessions||[],ff=r.files||[];
         $('#lv_info').textContent=t('{0} Treffer',ss.length+' / '+(r.filesTotal||0));
-        $('#lv_res').innerHTML='<table style="border-collapse:collapse;font-size:90%"><tr>'+['Benutzer','Adresse','seit','Freigabe','Dateien',''].map(th).join('')+'</tr>'+
-          (ss.length?ss.map((x,i)=>'<tr>'+td(esc(x.user))+td(esc(x.ip))+td(tm(x.since))+td(esc((x.shares||[]).join(', ')))+td(x.files)+td('<button type="button" class="lv_dis" data-i="'+i+'">'+t('Trennen')+'</button>')+'</tr>').join(''):'<tr>'+td(t('keine Treffer'))+'</tr>')+'</table>'+
+        $('#lv_res').innerHTML='<table style="border-collapse:collapse;font-size:90%"><tr>'+['Benutzer','Adresse','Client','seit','Freigabe','Dateien',''].map(th).join('')+'</tr>'+
+          (ss.length?ss.map((x,i)=>'<tr>'+td(esc(x.user))+td(esc(x.ip))+td('<span title="'+esc(x.clientInfo||'')+'">'+esc(x.client||'?')+'</span>')+td(tm(x.since))+td(esc((x.shares||[]).join(', ')))+td(x.files)+td('<button type="button" class="lv_dis" data-i="'+i+'">'+t('Trennen')+'</button>')+'</tr>').join(''):'<tr>'+td(t('keine Treffer'))+'</tr>')+'</table>'+
           '<table style="border-collapse:collapse;font-size:90%;margin-top:8px"><tr>'+['Benutzer','Freigabe','Pfad','geöffnet','gelesen','geschrieben',''].map(th).join('')+'</tr>'+
           (ff.length?ff.map((x,i)=>'<tr>'+td(esc(x.user))+td(esc(x.share))+td(esc(x.path))+td(tm(x.opened))+td(x.read?'✓':'')+td(x.wrote?'✓':'')+td('<button type="button" class="lv_cls" data-i="'+i+'">'+t('Schließen')+'</button>')+'</tr>').join(''):'<tr>'+td(t('keine Treffer'))+'</tr>')+'</table>'+(r.filesTotal>ff.length?'<div class="muted row">'+t('Liste gekürzt')+'</div>':'');
         document.querySelectorAll('.lv_dis').forEach(b=>b.onclick=async()=>{

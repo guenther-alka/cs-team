@@ -130,6 +130,9 @@ func (c *Conn) MaxMessage() uint32 {
 	return uint32(max(n, 8192) &^ 4095)
 }
 
+// Peer: receive buffer size, largest message and credits the client named in the SMB Direct negotiation (log)
+func (c *Conn) Peer() (recv, frag, credits int) { return c.peerRecv, c.peerFrag, c.peerCredits0 }
+
 func (c *Conn) fail(err error) {
 	c.mu.Lock()
 	first := c.err == nil

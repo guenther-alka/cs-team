@@ -44,6 +44,14 @@ func TestSMBSettings(t *testing.T) {
 	if s := k.status(); s["running"] != true || s["workgroup"] != "LAB" {
 		t.Fatalf("status %v", s)
 	}
+	// tuning (0.88.1): a change reaches the running server without a restart
+	run := k.srv
+	for _, x := range [][2]string{{"osx", "macOS"}, {"off", "off"}, {"", "auto"}} {
+		c.Tuning = x[0]
+		if err := k.apply(ctx, c); err != nil || k.srv != run || k.srv.TuningMode() != x[1] || k.status()["tuning"] != x[0] {
+			t.Fatalf("tuning %q: %v, %q", x[0], err, k.srv.TuningMode())
+		}
+	}
 	// WS-Discovery (0.78.0): nur mit laufendem Server, Namenswechsel startet neu
 	k.wsdCfg = wsd.Config{UDPPort: 37022, HTTPPort: 53572}
 	c.Discovery = "wsd"

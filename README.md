@@ -4,7 +4,7 @@ LDAP directory, team collaboration and an SMB (SMB Direct on Linux and Windows f
 
 **Manual (PDF):** [English](https://www.napp-it.org/pdf/cs-team_en.pdf) · [Deutsch](https://www.napp-it.org/pdf/cs-team_de.pdf)
 
-**Current release:** [0.88.0](https://github.com/guenther-alka/cs-team/releases/tag/v0.88.0) - SMB Direct (RDMA) server on Linux and Windows 11 Pro for Workstations for first tests, security fix for Windows hosts (ACL past second file names); see [CHANGELOG.md](CHANGELOG.md).
+**Current release:** [0.88.1](https://github.com/guenther-alka/cs-team/releases/tag/v0.88.1) - fix for stalled transfers on Linux servers with kernel 6.17/6.18 (Proxmox VE 9), faster overwriting of large files with macOS and Linux clients (video editing). SMB Direct (RDMA) server on Linux and, for first tests, on Windows 11 Pro for Workstations; see [CHANGELOG.md](CHANGELOG.md).
 · Changes: [CHANGELOG.md](CHANGELOG.md)
 · Part of [napp-it 4ai](https://napp-it.org) ([cs-tools](https://www.napp-it.org/cs-tools_en.html)); managed in the napp-it CS web GUI or standalone.
 
@@ -26,6 +26,11 @@ LDAP directory, team collaboration and an SMB (SMB Direct on Linux and Windows f
 
 **ACLs and users from Windows clients:** via Windows Explorer *Properties > Security*.  
 **From Linux clients:** `smbcacls` (names) or `getcifsacl` / `setcifsacl` (SIDs), manual 16.19.
+
+## Changes in 0.88.1
+
+- **Tuning for video editing:** cs-team recognizes the system of every SMB client (macOS, Linux, Windows, Samba tools) and adjusts the transfer. `CS_SMB_TUNING=auto|osx|linux|windows|off` (default `auto`) or Settings > SMB. Overwriting large files on ZFS with `recordsize=1M`: Linux over SMB Direct 628 -> 1112 MB/s, macOS 479 -> 626 MB/s (one request at a time). The recognized client is shown in the log and in the list of signed-in users. Manual 14.3 and 20.8.
+- **Fix, Linux servers with kernel 6.17/6.18 (Proxmox VE 9):** transfers no longer stop for 5 to 40 seconds. The kernel could shrink the receive buffer of a connection to about 1 KB; cs-team now sets it itself. Manual 20.9.
 
 ## Changes in 0.88.0
 

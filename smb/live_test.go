@@ -15,6 +15,7 @@ func TestLiveSessionsFilesAndActions(t *testing.T) {
 	defer b.Close()
 	c.id, c.since, c.nc, c.ip = srv.connCtr.Add(1), time.Now(), a, "10.0.0.5"
 	srv.liveAdd(c)
+	c.noteNegotiate(negMsg([]uint16{0x0311}, 1, make([]byte, 38), 0x100, make([]byte, 16)))
 
 	sess := &session{authenticated: true, user: "me"}
 	c.sessions[1] = sess
@@ -36,7 +37,7 @@ func TestLiveSessionsFilesAndActions(t *testing.T) {
 	c.files[c.newFileID()] = &openFile{isPipe: true, sess: sess}
 
 	ss := srv.LiveSessions()
-	if len(ss) != 1 || ss[0].User != "me" || ss[0].IP != "10.0.0.5" || ss[0].Files != 1 || len(ss[0].Shares) != 1 || ss[0].Shares[0] != "data" {
+	if len(ss) != 1 || ss[0].User != "me" || ss[0].IP != "10.0.0.5" || ss[0].Files != 1 || len(ss[0].Shares) != 1 || ss[0].Shares[0] != "data" || ss[0].Client != "Linux" || ss[0].Info == "" {
 		t.Fatalf("sessions: %+v", ss)
 	}
 	fl, total := srv.LiveFiles(10)

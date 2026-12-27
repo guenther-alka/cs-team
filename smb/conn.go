@@ -51,6 +51,7 @@ type openFile struct {
 	relPath  string   // der rohe SMB-Pfad aus dem Create-Request (Backslash-getrennt) - Schluessel fuer AclBackend (aclstore.go)
 	f        *os.File // nil bei einem Verzeichnis oder einer Pipe
 	raw      rawFile  // SMB Direct unter Windows: zweites Handle am Dateicache vorbei (open_windows.go)
+	wjoin    gather  // pieces of a record written as one (gather.go)
 	isDir    bool
 	dirNames []string // einmal eingelesen bei Create (siehe cmdCreate) und bei QueryDirectory abgearbeitet
 	dirPos   int
@@ -108,6 +109,8 @@ type conn struct {
 	sigAlg  atomic.Uint32 // ausgehandeltes Signierverfahren (sign.go), 0 oder 1 = AES-CMAC, 2 = AES-GMAC
 
 	signReq  atomic.Bool // the client demands signing (direct.go rdmaFaster)
+	hint     clientHint  // operating system of the client (clienthint.go)
+	tuned    atomic.Pointer[profile] // transfer settings for it (tuning.go)
 	firstEnc atomic.Bool // nur fuer Trace: erste verschluesselte Anfrage gemeldet
 
 	ip       string // Gegenstelle ohne Port (Anmeldedrossel, limits.go)
@@ -158,7 +161,7 @@ func (c *conn) sessionSetup311(msg []byte, h parsedHeader) []byte {
 	if len(resp) < 64 {
 		return resp
 	}
-	grantCredits(msg, resp) // vor dem Hash: die gehashten Bytes muessen die gesendeten sein
+	grantCredits(msg, resp, creditMax) // vor dem Hash: die gehashten Bytes muessen die gesendeten sein
 	sid := binary.LittleEndian.Uint64(resp[40:48])
 	status := binary.LittleEndian.Uint32(resp[8:12])
 	o := c.own()
@@ -215,6 +218,10 @@ func newConn(s *Server) *conn {
 		files:    map[[16]byte]*openFile{},
 	}
 	c.grp.Store(1)
+	if s != nil {
+		p := s.tuningNow().profileFor(osUnknown)
+		c.tuned.Store(&p)
+	}
 	return c
 }
 
@@ -330,6 +337,7 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 			return fail(cmdSessionSetup, statusInsufficientResources, h)
 		}
 		sessID = newID()
+		c.noteNTLM(req.secBuf)
 		sess = &session{challenge: newServerChallenge(), raw: true, bindTo: bindTo}
 		c.own().sessions[sessID] = sess
 		c.own().mu.Unlock()
@@ -367,6 +375,7 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 			return append(header(cmdSessionSetup, statusMoreProcessingReq, h.messageID, h.treeID, sessID), sessionSetupBody(resp)...)
 		}
 
+		c.noteNTLM(tok)
 		challengeMsg := buildChallenge(sess.challenge, workgroup())
 		resp := buildNegTokenResp(spnegoAcceptIncomplete, true, challengeMsg)
 		return append(header(cmdSessionSetup, statusMoreProcessingReq, h.messageID, h.treeID, sessID), sessionSetupBody(resp)...)
@@ -390,6 +399,7 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 		c.own().mu.Lock()
 		sess.wantNegotiate = false
 		c.own().mu.Unlock()
+		c.noteNTLM(tok)
 		resp := buildNegTokenResp(spnegoAcceptIncomplete, false, buildChallenge(sess.challenge, workgroup()))
 		return append(header(cmdSessionSetup, statusMoreProcessingReq, h.messageID, h.treeID, sessID), sessionSetupBody(resp)...)
 	}
@@ -447,6 +457,10 @@ func (c *conn) handleSessionSetup(msg []byte, h parsedHeader) []byte {
 	sess.sessionKey = exportedSessionKey(baseKey, am)
 	c.own().mu.Unlock()
 	c.auditAt("login", am.user, "", "", "", "ok")
+	c.noteNTLM(tok)
+	if sess.bindTo == nil { // not for additional channels
+		c.logClient(am.user)
+	}
 
 	var resp []byte // roh: leerer Sicherheitspuffer
 	if !sess.raw {
@@ -1008,10 +1022,14 @@ func (c *conn) handleWrite(msg []byte, h parsedHeader) []byte {
 		return fail(cmdWrite, statusFileLockConflict, h)
 	}
 	n := length
+	put := func(b []byte, off int64) error { _, err := of.f.WriteAt(b, off); return err }
+	if c.prof().gather {
+		put = func(b []byte, off int64) error { return of.wjoin.writeAt(of.f, b, off) }
+	}
 	if direct != nil {
 		var ferr error // direkt aus dem RDMA-Puffer in die Datei
 		err := direct.RDMARead(length, desc, func(off int, b []byte) error {
-			_, ferr = of.f.WriteAt(b, int64(req.offset)+int64(off))
+			ferr = put(b, int64(req.offset)+int64(off))
 			return ferr
 		})
 		if ferr != nil {
@@ -1022,8 +1040,7 @@ func (c *conn) handleWrite(msg []byte, h parsedHeader) []byte {
 			return fail(cmdWrite, statusInvalidParameter, h)
 		}
 	} else {
-		var err error
-		if n, err = of.f.WriteAt(req.data, int64(req.offset)); err != nil {
+		if err := put(req.data, int64(req.offset)); err != nil {
 			return fail(cmdWrite, ioStatus(err, statusAccessDenied), h)
 		}
 	}

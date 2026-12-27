@@ -62,6 +62,7 @@ type smbSettings struct {
 	DirectOff   bool                    `json:"directOff,omitempty"`   // SMB Direct (RDMA) aus; Vorgabe: an (Linux und Windows x64, startup-Diagnose nennt den Grund, wenn es nicht geht)
 	DirectListen string                 `json:"directListen,omitempty"` // "" = :5445 (iWARP); RoCEv2: Adresse:445
 	DirectPlain bool                    `json:"directPlain,omitempty"` // SMB Direct ohne Signing/Verschluesselung (RDMA read/write), nur fuer isolierte Speichernetze
+	Tuning      string                  `json:"tuning,omitempty"`      // CS_SMB_TUNING: "" = auto, osx, linux, windows, off (smb/tuning.go)
 	Host        map[string]smbHostSaved `json:"host,omitempty"`
 	Audit       *smbAuditCfg            `json:"audit,omitempty"` // SMB-Audit (0.84.0), nil = Vorgabe (aus)
 	AclBak      *smbAclBak              `json:"aclBak,omitempty"` // Backups der ACL-Dateien (0.84.0), nil = 7, taeglich
@@ -270,6 +271,12 @@ func loadSMBSettingsRaw(ctx context.Context, st store.Store, standby bool) (smbS
 		c.DirectListen = v
 	}
 	c.DirectPlain = strings.TrimSpace(os.Getenv("CS_SMB_DIRECT_PLAIN")) == "1"
+	// transfer settings per client system: auto (default), osx, linux, windows, off
+	if v := strings.ToLower(strings.TrimSpace(os.Getenv("CS_SMB_TUNING"))); v != "auto" && smb.TuningOK(v) {
+		c.Tuning = v
+	} else if v != "" && v != "auto" {
+		log.Printf("smb: CS_SMB_TUNING=%q is not valid (auto, osx, linux, windows, off), using auto", v)
+	}
 	if smbOnly() { // start without configuration: anonymous SMB server, no cs-team share, ZFS shares as guest
 		c.PrimaryMode, c.ZFSGuest = "off", true
 	}
@@ -486,6 +493,7 @@ func (k *smbCtl) pushShares() {
 	k.srv.SetPrimarySnaps(!k.cfg.SnapsOff)
 	k.srv.SetPrimaryMode(k.cfg.PrimaryMode)
 	k.srv.SetMac(k.cfg.MacOS, macModelOf(k.cfg), k.cfg.MacOS && k.cfg.TimeMachine)
+	k.srv.SetTuning(k.cfg.Tuning)
 }
 
 func (k *smbCtl) shareACLFile(x smbShare) string {
@@ -834,7 +842,7 @@ func (k *smbCtl) status() map[string]any {
 		"mode": string(c.Mode), "encrypt": !c.NoEncrypt, "name": c.Name, "workgroup": wg,
 		"showDot": c.ShowDot, "trace": c.Trace, "os": runtime.GOOS, "standby": k.standby,
 		"listen": k.addr, "running": k.srv != nil, "error": k.lastErr,
-		"direct": k.directOK, "directInfo": k.directMsg, "directOff": c.DirectOff, "directTest": directTest, "signing": !c.NoSigning, "directListen": c.DirectListen, "directPlain": c.DirectPlain,
+		"direct": k.directOK, "directInfo": k.directMsg, "directOff": c.DirectOff, "directTest": directTest, "signing": !c.NoSigning, "directListen": c.DirectListen, "directPlain": c.DirectPlain, "tuning": c.Tuning,
 		"restartNeeded": (c.Mode == smb.ModeOSAccounts) != (k.startMode == smb.ModeOSAccounts),
 		"wsd":           c.Discovery == "wsd" || c.Discovery == "both", "wsdRunning": k.wsd != nil, "wsdError": k.wsdErr,
 		"zfsOff": c.ZFSOff, "macos": c.MacOS, "timeMachine": c.TimeMachine, "macModel": c.MacModel, "bonjourRunning": k.mdns != nil, "bonjourError": k.mdnsErr,
@@ -1022,6 +1030,7 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 			DirectListen *string `json:"directListen"`
 			DirectPlain *bool   `json:"directPlain"`
 			Signing     *bool   `json:"signing"` // require signing over TCP (nil = unchanged)
+			Tuning      *string `json:"tuning"`  // nil = unchanged
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -1066,6 +1075,17 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 		}
 		if in.Signing != nil {
 			c.NoSigning = !*in.Signing
+		}
+		if in.Tuning != nil {
+			v := strings.ToLower(strings.TrimSpace(*in.Tuning))
+			if !smb.TuningOK(v) {
+				http.Error(w, "invalid tuning (auto, osx, linux, windows or off)", http.StatusBadRequest)
+				return
+			}
+			if v == "auto" {
+				v = ""
+			}
+			c.Tuning = v
 		}
 		c.Discovery = ""
 		if in.WSD {

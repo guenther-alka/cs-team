@@ -60,7 +60,8 @@ func listenDirect(addr string) (net.Listener, error) {
 				}
 				select {
 				case l.conns <- c:
-					log.Printf("smb direct %s: connected", link.RemoteAddr())
+					recv, frag, credits := c.Peer()
+					log.Printf("smb direct %s: connected (client: receive %d, message %d, credits %d)", link.RemoteAddr(), recv, frag, credits)
 				case <-l.done:
 					c.Close()
 				}

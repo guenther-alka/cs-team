@@ -27,6 +27,8 @@ type SessionInfo struct {
 	Since  time.Time `json:"since"`
 	Shares []string  `json:"shares"`
 	Files  int       `json:"files"`
+	Client string    `json:"client"`     // guessed system, empty = unknown (clienthint.go)
+	Info   string    `json:"clientInfo"` // the raw signs behind it
 }
 
 // OpenInfo: eine offene Datei
@@ -65,6 +67,7 @@ func (s *Server) LiveSessions() []SessionInfo {
 			continue
 		}
 		st := c.own()
+		client, info := c.clientName()
 		st.mu.Lock()
 		shares := []string{}
 		seen := map[string]bool{}
@@ -85,7 +88,7 @@ func (s *Server) LiveSessions() []SessionInfo {
 					n++
 				}
 			}
-			out = append(out, SessionInfo{Conn: c.id, User: ss.user, IP: c.ip, Since: c.since, Shares: shares, Files: n})
+			out = append(out, SessionInfo{Conn: c.id, User: ss.user, IP: c.ip, Since: c.since, Shares: shares, Files: n, Client: client, Info: info})
 		}
 		st.mu.Unlock()
 	}

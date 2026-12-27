@@ -55,7 +55,7 @@ func (c *conn) unsignedOK() bool { return (c.s != nil && c.s.NoSigning) || c.pla
 func (c *conn) ioLimit() uint32 {
 	r, ok := c.nc.(rdmaConn)
 	if !ok {
-		return maxIO
+		return c.prof().maxIO
 	}
 	if c.plain() {
 		return min(maxIO, r.MaxIO())

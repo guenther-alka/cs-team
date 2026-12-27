@@ -24,7 +24,7 @@ func TestGrantCreditsCharge(t *testing.T) {
 	} {
 		resp := make([]byte, 64)
 		resp[0] = 0xFE
-		grantCredits(mk(c.charge, c.req), resp)
+		grantCredits(mk(c.charge, c.req), resp, creditMax)
 		if got := binary.LittleEndian.Uint16(resp[14:16]); got != c.want {
 			t.Errorf("charge=%d req=%d: got %d want %d", c.charge, c.req, got, c.want)
 		}

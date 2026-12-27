@@ -211,6 +211,10 @@ func (c *conn) macCreateReply(msg []byte, root string, sh *Share, body []byte, o
 		return body
 	}
 	on, model, tm := c.s.MacState()
+	aapl, isMac := createCtx(msg, "AAPL")
+	if isMac {
+		c.noteAAPL()
+	}
 	var list []ctxOut
 	if !on || !tm || sh == nil || !sh.TM { // alle anderen Freigaben: Lesecache-Lease (leases.go plainLease)
 		if x, ok := c.plainLease(msg, body, of); ok {
@@ -224,8 +228,8 @@ func (c *conn) macCreateReply(msg []byte, root string, sh *Share, body []byte, o
 		}
 		return withCreateCtxs(body, list)
 	}
-	if req, ok := createCtx(msg, "AAPL"); ok {
-		if data := aaplData(req, model, !caseInsensitiveFS(root), tm && sh != nil && sh.TM); data != nil {
+	if isMac {
+		if data := aaplData(aapl, model, !caseInsensitiveFS(root), tm && sh != nil && sh.TM); data != nil {
 			if trace {
 				log.Printf("smb trace: aapl query answered (model %q, timemachine share %v)", model, tm && sh != nil && sh.TM)
 			}

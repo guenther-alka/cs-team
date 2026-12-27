@@ -22,6 +22,12 @@ func TestSimpleModeFastest(t *testing.T) {
 	for _, k := range keys {
 		os.Setenv(k, "")
 	}
+	for v, want := range map[string]string{"auto": "", "OSX": "osx", "nonsense": "", "linux,gather=0": "linux,gather=0"} {
+		t.Setenv("CS_SMB_TUNING", v)
+		if c, _ = loadSMBSettingsRaw(context.Background(), store.NewMem(), true); c.Tuning != want {
+			t.Fatalf("CS_SMB_TUNING=%s: %q", v, c.Tuning)
+		}
+	}
 	os.Setenv("CS_SMB_ENCRYPT", "1")
 	simpleEnv("test")
 	if c, _ = loadSMBSettingsRaw(context.Background(), store.NewMem(), true); c.NoEncrypt {

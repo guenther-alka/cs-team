@@ -26,6 +26,7 @@ import (
 // Dateisystem.
 type Server struct {
 	guid [16]byte
+	tune atomic.Pointer[tuning] // CS_SMB_TUNING or the settings (tuning.go), for new connections
 
 	// ShareName/ShareRoot: genau eine feste Freigabe (kein Per-User-Mapping in dieser Ausbaustufe -
 	// siehe csweb-gui/data/howto.ai/cs-team-smb.info Abschnitt 2, bewusste Scope-Reduktion gegenueber
@@ -136,6 +137,7 @@ var rejectLogged sync.Map
 
 func NewServer() *Server {
 	s := &Server{Multichannel: !multichannelOff()}
+	s.SetTuning(os.Getenv("CS_SMB_TUNING"))
 	rand.Read(s.guid[:]) // Fehler hier egal: eine Null-GUID waere nur kosmetisch falsch, kein Sicherheitsproblem
 	// session numbers must differ from those before a restart: Windows clients keep the old ones for a while and
 	// then reject the new session (signature check, system error 59)
@@ -217,6 +219,7 @@ func (s *Server) ServeListener(ln net.Listener) error {
 		if s.conns == nil {
 			s.conns, s.perIP = map[net.Conn]struct{}{}, map[string]int{}
 		}
+		fixRecvBuffer(c) // rcvbuf_linux.go
 		ip := hostOf(c.RemoteAddr().String())
 		if len(s.conns) >= maxConns || s.perIP[ip] >= maxConnsPerIP { // H2
 			s.lmu.Unlock()
@@ -345,7 +348,7 @@ func (s *Server) handleConn(c net.Conn) {
 	// (Negotiate/SessionSetup mit Preauth-Hashkette, Create, Rename, Compound ...) bleibt streng
 	// nacheinander - eine solche Anfrage wartet, bis alle laufenden Read/Write fertig sind.
 	var wg sync.WaitGroup
-	sem := make(chan struct{}, parallelIO)
+	var sem chan struct{} // made at the first read/write: the client is known by then (tuning.go)
 	var fail sync.Once
 	sendRaw := func(resp []byte) {
 		// Laenge + Nachricht in einem Syscall. TCP: writev ohne Kopie. Sonst (SMB Direct, smbd.Conn.Write
@@ -437,6 +440,9 @@ func (s *Server) handleConn(c net.Conn) {
 			return
 		}
 		if parallelOK(msg) && cn.anyAuthed() && cn.diskTree(binary.LittleEndian.Uint32(msg[36:40])) {
+			if sem == nil {
+				sem = make(chan struct{}, cn.prof().parallel)
+			}
 			sem <- struct{}{}
 			wg.Add(1)
 			go func(msg []byte, enc bool) {
@@ -629,7 +635,7 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 				return nil, fmt.Sprintf("no response for cmd 0x%04x", cmd)
 			}
 		}
-		grantCredits(el, resp)
+		grantCredits(el, resp, cn.prof().credits)
 		if related {
 			binary.LittleEndian.PutUint32(resp[16:20], binary.LittleEndian.Uint32(resp[16:20])|flagsRelated)
 		}
@@ -745,6 +751,7 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 	if len(msg) > 64+4 {
 		cn.noteSigning(msg[64+4])
 	}
+	cn.noteNegotiate(msg)
 	if cn.refuseLinux(msg, want311) {
 		return fail(cmdNegotiate, statusNotSupported, h)
 	}
@@ -832,7 +839,7 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 	binary.LittleEndian.PutUint32(b[60:64], uint32(ctxOff))
 
 	resp := append(header(cmdNegotiate, statusSuccess, h.messageID, 0, 0), b...)
-	grantCredits(msg, resp)
+	grantCredits(msg, resp, creditMax)
 	cn.own().mu.Lock()
 	cn.dialect = dialect311
 	cn.cipher = cph
@@ -853,7 +860,12 @@ func (s *Server) negotiate(cn *conn, msg []byte, h parsedHeader) []byte {
 // ueberein und Windows verwirft die Signatur (0x80090006).
 const creditMax = 256 // 2 volle 8-MB-Anfragen gleichzeitig unterwegs
 
-func grantCredits(req, resp []byte) {
+func grantCredits(req, resp []byte, limit uint16) {
+	if len(resp) >= 64 {
+		if cmd := binary.LittleEndian.Uint16(resp[12:14]); cmd == cmdNegotiate || cmd == cmdSessionSetup {
+			limit = creditMax // these replies are hashed: the value must not change with the detected client
+		}
+	}
 	if len(req) < 64 || len(resp) < 64 || req[0] != 0xFE || resp[0] != 0xFE {
 		return
 	}
@@ -864,8 +876,8 @@ func grantCredits(req, resp []byte) {
 	if cr < 1 {
 		cr = 1
 	}
-	if cr > creditMax {
-		cr = creditMax
+	if cr > limit {
+		cr = limit
 	}
 	binary.LittleEndian.PutUint16(resp[14:16], cr)
 }
@@ -873,7 +885,11 @@ func grantCredits(req, resp []byte) {
 func (s *Server) dispatch(cn *conn, msg []byte) []byte {
 	h, ok := parseHeader(msg)
 	if !ok {
-		return s.smb1Negotiate(msg)
+		resp := s.smb1Negotiate(msg)
+		if resp != nil {
+			cn.noteSMB1()
+		}
+		return resp
 	}
 	switch h.cmd {
 	case cmdNegotiate:
