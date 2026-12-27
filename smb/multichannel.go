@@ -177,7 +177,7 @@ func (c *conn) finishBind(msg, resp []byte, h parsedHeader, sc *session, p *conn
 	delete(c.sessions, h.sessionID)
 	c.mu.Unlock()
 	c.prim.Store(p)
-	if orig.enc != nil && len(resp) >= 68 {
+	if orig.mustEnc && len(resp) >= 68 {
 		f := binary.LittleEndian.Uint16(resp[66:68])
 		binary.LittleEndian.PutUint16(resp[66:68], f|sessFlagEncrypt)
 	}

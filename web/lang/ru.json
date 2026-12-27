@@ -1,5 +1,6 @@
 {
-  "SMB-Signierung über TCP verlangen (aus = schneller, nur im vertrauenswürdigen Netz)": "Требовать подпись SMB по TCP (выкл. = быстрее, только в доверенной сети)",
+  "SMB-Signierung für alle Clients verlangen (aus = schneller, ein Client kann sie trotzdem anfordern)": "Требовать подпись SMB от всех клиентов (выкл. = быстрее, клиент всё равно может её запросить)",
+  "Schnellster Modus: Daten gehen ohne Signierung und Verschlüsselung über das Netz, nur für vertrauenswürdige Netze. Windows 11 verlangt Signierung von sich aus, bis man es am Client abschaltet.": "Самый быстрый режим: данные идут по сети без подписи и шифрования, только для доверенных сетей. Windows 11 сама требует подпись, пока её не отключат на клиенте.",
   "cs-team wählt für Windows-Clients automatisch den schnelleren Weg: SMB Direct ohne Signierung und Verschlüsselung (alle drei Schalter und am Client), sonst normales SMB.": "cs-team автоматически выбирает более быстрый путь для клиентов Windows: SMB Direct без подписи и шифрования (все три переключателя и на клиенте), иначе обычный SMB.",
   "SMB Direct (RDMA) einschalten": "Включить SMB Direct (RDMA)",
   "Adresse für SMB Direct (leer = :5445 für iWARP; RoCE: Adresse:445)": "Адрес для SMB Direct (пусто = :5445 для iWARP; RoCE: адрес:445)",
@@ -60,7 +61,7 @@
  "WS-Discovery": "WS-Discovery",
  "Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.": "Встроенный SMB-сервер запускается и останавливается сразу. Переключение на учётные записи ОС или с них вступает в силу только после перезапуска cs-team.",
  "Neustart von cs-team nötig, damit die Betriebsart wirksam wird.": "Чтобы режим вступил в силу, нужен перезапуск cs-team.",
- "SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)": "Требовать шифрование SMB3 (отключать только в доверенной ЛВС; тогда работают и старые клиенты)",
+ "SMB3-Verschlüsselung für alle Clients erzwingen (aus = schneller, ein Client kann sie trotzdem anfordern)": "Требовать шифрование SMB3 от всех клиентов (выкл. = быстрее, клиент всё равно может его запросить)",
  "NetBIOS-Name (leer = Arbeitsgruppe)": "Имя NetBIOS (пусто = рабочая группа)",
  "Arbeitsgruppe": "Рабочая группа",
  "Punkt-Dateien anzeigen (sonst versteckt)": "Показывать файлы с точкой (иначе скрыты)",

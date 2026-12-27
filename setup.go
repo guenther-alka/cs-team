@@ -282,8 +282,8 @@ func parToCS(p map[string]string) map[string]string {
 	if p["smbdirect"] == "no" { // 0.86.0: SMB Direct aus
 		c["CS_SMB_DIRECT"] = "0"
 	}
-	if p["smbsign"] == "no" { // 0.86.0: Signierung ueber TCP nicht verlangen
-		c["CS_SMB_SIGNING"] = "0"
+	if p["smbsign"] == "yes" { // demand signing over TCP (default no since 0.89.0)
+		c["CS_SMB_SIGNING"] = "1"
 	}
 	return c
 }
@@ -337,12 +337,12 @@ func askSMBDirect(n, c map[string]string, label string) {
 	}
 }
 
-// askSMBSigning: Frage "SMB-Signierung ueber TCP verlangen" (Vorgabe ja; aus = CS_SMB_SIGNING=0, nur fuer vertrauenswuerdige Netze).
+// askSMBSigning: Frage "SMB-Signierung ueber TCP verlangen" (Vorgabe nein = schnellster Modus, 0.89.0; an = CS_SMB_SIGNING=1).
 func askSMBSigning(n, c map[string]string, label string) {
-	if yes(ask(label+"SMB signing: require signed SMB over TCP; n = faster, only for trusted networks (y/n)", yn(c["CS_SMB_SIGNING"] != "0"))) {
-		delete(n, "CS_SMB_SIGNING")
+	if yes(ask(label+"SMB signing: require signed SMB over TCP; n = fastest, for trusted networks, clients can still ask for signing (y/n)", yn(c["CS_SMB_SIGNING"] == "1"))) {
+		n["CS_SMB_SIGNING"] = "1"
 	} else {
-		n["CS_SMB_SIGNING"] = "0"
+		delete(n, "CS_SMB_SIGNING")
 	}
 }
 
@@ -385,9 +385,9 @@ func saveNapp(cfg string, par, n map[string]string, pw string) error {
 	if n["CS_SMB_DIRECT"] == "0" {
 		par["smbdirect"] = "no"
 	}
-	par["smbsign"] = "yes"
-	if n["CS_SMB_SIGNING"] == "0" {
-		par["smbsign"] = "no"
+	par["smbsign"] = "no"
+	if n["CS_SMB_SIGNING"] == "1" {
+		par["smbsign"] = "yes"
 	}
 	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
 		return err
@@ -479,8 +479,8 @@ func napCfg(c map[string]string) string {
 	if c["smbdirect"] == "no" {
 		l = append(l, "CS_SMB_DIRECT=0")
 	}
-	if c["smbsign"] == "no" {
-		l = append(l, "CS_SMB_SIGNING=0")
+	if c["smbsign"] == "yes" {
+		l = append(l, "CS_SMB_SIGNING=1")
 	}
 	return strings.Join(l, "\n") + "\n"
 }

@@ -1,5 +1,6 @@
 {
-  "SMB-Signierung über TCP verlangen (aus = schneller, nur im vertrauenswürdigen Netz)": "Exigir firma SMB por TCP (desactivado = más rápido, solo en una red de confianza)",
+  "SMB-Signierung für alle Clients verlangen (aus = schneller, ein Client kann sie trotzdem anfordern)": "Exigir firma SMB a todos los clientes (desactivado = más rápido, un cliente puede pedirla igualmente)",
+  "Schnellster Modus: Daten gehen ohne Signierung und Verschlüsselung über das Netz, nur für vertrauenswürdige Netze. Windows 11 verlangt Signierung von sich aus, bis man es am Client abschaltet.": "Modo más rápido: los datos circulan por la red sin firma ni cifrado, solo para redes de confianza. Windows 11 exige la firma por sí mismo hasta que se desactive en el cliente.",
   "cs-team wählt für Windows-Clients automatisch den schnelleren Weg: SMB Direct ohne Signierung und Verschlüsselung (alle drei Schalter und am Client), sonst normales SMB.": "cs-team elige automáticamente la vía más rápida para los clientes Windows: SMB Direct sin firma ni cifrado (las tres opciones y en el cliente); si no, SMB normal.",
   "SMB Direct (RDMA) einschalten": "Activar SMB Direct (RDMA)",
   "Adresse für SMB Direct (leer = :5445 für iWARP; RoCE: Adresse:445)": "Dirección para SMB Direct (vacío = :5445 para iWARP; RoCE: dirección:445)",
@@ -60,7 +61,7 @@
  "WS-Discovery": "WS-Discovery",
  "Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.": "El servidor SMB propio se inicia y detiene de inmediato. El cambio desde o hacia cuentas del sistema solo surte efecto tras reiniciar cs-team.",
  "Neustart von cs-team nötig, damit die Betriebsart wirksam wird.": "Es necesario reiniciar cs-team para que el modo surta efecto.",
- "SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)": "Exigir cifrado SMB3 (desactivar solo en una LAN de confianza; entonces también funcionan clientes antiguos)",
+ "SMB3-Verschlüsselung für alle Clients erzwingen (aus = schneller, ein Client kann sie trotzdem anfordern)": "Exigir cifrado SMB3 a todos los clientes (desactivado = más rápido, un cliente puede pedirlo igualmente)",
  "NetBIOS-Name (leer = Arbeitsgruppe)": "Nombre NetBIOS (vacío = grupo de trabajo)",
  "Arbeitsgruppe": "Grupo de trabajo",
  "Punkt-Dateien anzeigen (sonst versteckt)": "Mostrar archivos con punto (si no, ocultos)",

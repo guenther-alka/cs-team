@@ -134,7 +134,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.88.1" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.89.0" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -558,7 +558,7 @@ func routes(st store.Store, a *auth.Auth) http.Handler {
 		// Write/QueryDirectory, siehe smb/conn.go) fuer dieselbe Anzeige wie CS_OSACCOUNTS; beide koennen
 		// gleichzeitig im JSON stehen, da main() den Start bereits ablehnt, wenn beide Startparameter
 		// gleichzeitig gesetzt sind.
-		smbInternal := map[string]any{"mode": string(smbMode), "listen": env("CS_SMB_LISTEN", ":445"), "encrypt": env("CS_SMB_ENCRYPT", "1") != "0"}
+		smbInternal := map[string]any{"mode": string(smbMode), "listen": env("CS_SMB_LISTEN", ":445"), "encrypt": env("CS_SMB_ENCRYPT", "0") == "1"}
 		if host, err := smb.DetectHostSMB(); err == nil && host.Known {
 			smbInternal["hostRunning"] = host.Running
 			smbInternal["hostName"] = host.Name

@@ -37,7 +37,7 @@ func (c *conn) plain() bool {
 // read/write and is slower than TCP (measured with Linux and Windows as server: reads 3 to 16 %, writes 28 to 40 %).
 // Windows clients demand signing in the default configuration; the server then only offers TCP.
 func (c *conn) rdmaFaster() bool {
-	return c.s.RDMAPlain && c.s.NoSigning && !c.s.Encrypt && !c.own().signReq.Load()
+	return c.s.RDMAPlain && c.s.NoSigning && !c.s.Encrypt && !c.own().signReq.Load() && !c.own().encReq.Load()
 }
 
 // noteSigning: the client demands signing (SecurityMode of NEGOTIATE or SESSION_SETUP, SIGNING_REQUIRED)
@@ -47,8 +47,19 @@ func (c *conn) noteSigning(mode byte) {
 	}
 }
 
-// unsignedOK: unsigned requests are accepted on this connection.
-func (c *conn) unsignedOK() bool { return (c.s != nil && c.s.NoSigning) || c.plain() }
+// unsignedOK: unsigned requests are accepted on this connection. Not from a client that demands signing and signs its
+// requests (Windows, Linux): an unsigned one does not come from it. macOS 12 (nsmb.conf signing_required=yes) demands
+// signing but signs only the TREE_CONNECT, so the demand alone is not enough.
+func (c *conn) unsignedOK() bool {
+	return ((c.s != nil && c.s.NoSigning) || c.plain()) && !c.own().signAll.Load()
+}
+
+// noteSigned: a request with a valid signature arrived. TREE_CONNECT does not count: 3.1.1 clients always sign it.
+func (c *conn) noteSigned(cmd uint16) {
+	if o := c.own(); cmd != cmdTreeConnect && cmd != cmdSessionSetup && o.signReq.Load() && !o.signAll.Load() {
+		o.signAll.Store(true)
+	}
+}
 
 // ioLimit: MaxTransact/Read/Write size offered in NEGOTIATE. Signed or encrypted data travels in
 // messages, which the client must be able to buffer as a whole.
@@ -57,10 +68,17 @@ func (c *conn) ioLimit() uint32 {
 	if !ok {
 		return c.prof().maxIO
 	}
-	if c.plain() {
+	if c.plain() && !c.own().signReq.Load() { // a client that demands signing (Linux: rdma,sign) moves its data in messages
 		return min(maxIO, r.MaxIO())
 	}
 	return min(maxIO, r.MaxIO(), r.MaxMessage())
+}
+
+// sealTooBig: the client encrypts on a SMB Direct connection although larger requests were agreed than its messages can
+// hold (Linux: rdma,seal; NEGOTIATE does not tell). It would hang for ever, so the connection ends; TCP works.
+func (c *conn) sealTooBig() bool {
+	r, ok := c.nc.(rdmaConn)
+	return ok && c.plain() && r.MaxMessage() < c.ioLimit()
 }
 
 // refuseLinux: the Linux client leaves the end of its memory registrations to the server. Where the driver of the

@@ -1,5 +1,6 @@
 {
-  "SMB-Signierung über TCP verlangen (aus = schneller, nur im vertrauenswürdigen Netz)": "TCP üzerinden SMB imzalamayı zorunlu tut (kapalı = daha hızlı, yalnızca güvenilir ağda)",
+  "SMB-Signierung für alle Clients verlangen (aus = schneller, ein Client kann sie trotzdem anfordern)": "Tüm istemciler için SMB imzalamayı zorunlu kıl (kapalı = daha hızlı, istemci yine de isteyebilir)",
+  "Schnellster Modus: Daten gehen ohne Signierung und Verschlüsselung über das Netz, nur für vertrauenswürdige Netze. Windows 11 verlangt Signierung von sich aus, bis man es am Client abschaltet.": "En hızlı mod: veriler ağ üzerinden imzasız ve şifresiz gider, yalnızca güvenilir ağlar için. Windows 11, istemcide kapatılana kadar imzalamayı kendiliğinden ister.",
   "cs-team wählt für Windows-Clients automatisch den schnelleren Weg: SMB Direct ohne Signierung und Verschlüsselung (alle drei Schalter und am Client), sonst normales SMB.": "cs-team, Windows istemcileri için daha hızlı yolu otomatik seçer: imzalama ve şifreleme olmadan SMB Direct (üç anahtar ve istemci), aksi halde normal SMB.",
   "SMB Direct (RDMA) einschalten": "SMB Direct'i (RDMA) etkinleştir",
   "Adresse für SMB Direct (leer = :5445 für iWARP; RoCE: Adresse:445)": "SMB Direct adresi (boş = iWARP için :5445; RoCE: adres:445)",
@@ -60,7 +61,7 @@
  "WS-Discovery": "WS-Discovery",
  "Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.": "Yerleşik SMB sunucusu hemen başlar ve durur. İşletim sistemi hesaplarına geçiş veya bunlardan çıkış ancak cs-team yeniden başlatıldıktan sonra etkili olur.",
  "Neustart von cs-team nötig, damit die Betriebsart wirksam wird.": "Modun etkili olması için cs-team'in yeniden başlatılması gerekir.",
- "SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)": "SMB3 şifrelemesini zorunlu kıl (yalnızca güvenilir bir LAN'da kapatın; o zaman eski istemciler de çalışır)",
+ "SMB3-Verschlüsselung für alle Clients erzwingen (aus = schneller, ein Client kann sie trotzdem anfordern)": "Tüm istemciler için SMB3 şifrelemesini zorunlu kıl (kapalı = daha hızlı, istemci yine de isteyebilir)",
  "NetBIOS-Name (leer = Arbeitsgruppe)": "NetBIOS adı (boş = çalışma grubu)",
  "Arbeitsgruppe": "Çalışma grubu",
  "Punkt-Dateien anzeigen (sonst versteckt)": "Nokta ile başlayan dosyaları göster (aksi halde gizli)",

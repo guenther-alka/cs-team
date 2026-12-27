@@ -1,5 +1,6 @@
 {
-  "SMB-Signierung über TCP verlangen (aus = schneller, nur im vertrauenswürdigen Netz)": "要求 TCP 上的 SMB 签名（关闭 = 更快，仅限可信网络）",
+  "SMB-Signierung für alle Clients verlangen (aus = schneller, ein Client kann sie trotzdem anfordern)": "要求所有客户端使用 SMB 签名（关闭 = 更快，客户端仍可自行请求）",
+  "Schnellster Modus: Daten gehen ohne Signierung und Verschlüsselung über das Netz, nur für vertrauenswürdige Netze. Windows 11 verlangt Signierung von sich aus, bis man es am Client abschaltet.": "最快模式：数据在网络中传输时不签名也不加密，仅适用于可信网络。Windows 11 会自行要求签名，直到在客户端关闭为止。",
   "cs-team wählt für Windows-Clients automatisch den schnelleren Weg: SMB Direct ohne Signierung und Verschlüsselung (alle drei Schalter und am Client), sonst normales SMB.": "cs-team 会自动为 Windows 客户端选择更快的方式：不签名、不加密时用 SMB Direct（三个开关以及客户端都要关闭），否则用普通 SMB。",
   "SMB Direct (RDMA) einschalten": "启用 SMB Direct (RDMA)",
   "Adresse für SMB Direct (leer = :5445 für iWARP; RoCE: Adresse:445)": "SMB Direct 地址（留空 = iWARP 使用 :5445；RoCE：地址:445）",
@@ -60,7 +61,7 @@
  "WS-Discovery": "WS-Discovery",
  "Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.": "内置 SMB 服务器会立即启动和停止。切换到或离开操作系统账户模式需重启 cs-team 后生效。",
  "Neustart von cs-team nötig, damit die Betriebsart wirksam wird.": "需要重启 cs-team 才能使运行模式生效。",
- "SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)": "强制 SMB3 加密（仅在可信局域网中关闭；关闭后旧客户端也可使用）",
+ "SMB3-Verschlüsselung für alle Clients erzwingen (aus = schneller, ein Client kann sie trotzdem anfordern)": "要求所有客户端使用 SMB3 加密（关闭 = 更快，客户端仍可自行请求）",
  "NetBIOS-Name (leer = Arbeitsgruppe)": "NetBIOS 名称（留空 = 工作组）",
  "Arbeitsgruppe": "工作组",
  "Punkt-Dateien anzeigen (sonst versteckt)": "显示以点开头的文件（否则隐藏）",

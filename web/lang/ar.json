@@ -1,5 +1,6 @@
 {
-  "SMB-Signierung über TCP verlangen (aus = schneller, nur im vertrauenswürdigen Netz)": "اشتراط توقيع SMB عبر TCP (إيقاف = أسرع، فقط في شبكة موثوقة)",
+  "SMB-Signierung für alle Clients verlangen (aus = schneller, ein Client kann sie trotzdem anfordern)": "فرض توقيع SMB على جميع العملاء (إيقاف = أسرع، ويمكن للعميل طلبه مع ذلك)",
+  "Schnellster Modus: Daten gehen ohne Signierung und Verschlüsselung über das Netz, nur für vertrauenswürdige Netze. Windows 11 verlangt Signierung von sich aus, bis man es am Client abschaltet.": "الوضع الأسرع: تنتقل البيانات عبر الشبكة دون توقيع أو تشفير، للشبكات الموثوقة فقط. يطلب Windows 11 التوقيع من تلقاء نفسه إلى أن يتم إيقافه على العميل.",
   "cs-team wählt für Windows-Clients automatisch den schnelleren Weg: SMB Direct ohne Signierung und Verschlüsselung (alle drei Schalter und am Client), sonst normales SMB.": "يختار cs-team تلقائيًا الطريق الأسرع لعملاء Windows: ‏SMB Direct بدون توقيع وتشفير (المفاتيح الثلاثة وعلى العميل)، وإلا SMB العادي.",
   "SMB Direct (RDMA) einschalten": "تفعيل SMB Direct (RDMA)",
   "Adresse für SMB Direct (leer = :5445 für iWARP; RoCE: Adresse:445)": "عنوان SMB Direct (فارغ = :5445 لـ iWARP؛ RoCE: العنوان:445)",
@@ -60,7 +61,7 @@
  "WS-Discovery": "WS-Discovery",
  "Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.": "يبدأ خادم SMB المدمج ويتوقف فورًا. التبديل من حسابات نظام التشغيل أو إليها يسري فقط بعد إعادة تشغيل cs-team.",
  "Neustart von cs-team nötig, damit die Betriebsart wirksam wird.": "يلزم إعادة تشغيل cs-team ليسري وضع التشغيل.",
- "SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)": "فرض تشفير SMB3 (أوقفه فقط في شبكة محلية موثوقة؛ عندها تعمل العملاء الأقدم أيضًا)",
+ "SMB3-Verschlüsselung für alle Clients erzwingen (aus = schneller, ein Client kann sie trotzdem anfordern)": "فرض تشفير SMB3 على جميع العملاء (إيقاف = أسرع، ويمكن للعميل طلبه مع ذلك)",
  "NetBIOS-Name (leer = Arbeitsgruppe)": "اسم NetBIOS (فارغ = مجموعة العمل)",
  "Arbeitsgruppe": "مجموعة العمل",
  "Punkt-Dateien anzeigen (sonst versteckt)": "إظهار الملفات التي تبدأ بنقطة (وإلا فهي مخفية)",

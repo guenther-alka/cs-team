@@ -1,5 +1,6 @@
 {
-  "SMB-Signierung über TCP verlangen (aus = schneller, nur im vertrauenswürdigen Netz)": "TCP での SMB 署名を必須にする（オフ = 高速、信頼できるネットワークのみ）",
+  "SMB-Signierung für alle Clients verlangen (aus = schneller, ein Client kann sie trotzdem anfordern)": "すべてのクライアントに SMB 署名を必須にする（オフ = 高速、クライアントからの要求は引き続き可能）",
+  "Schnellster Modus: Daten gehen ohne Signierung und Verschlüsselung über das Netz, nur für vertrauenswürdige Netze. Windows 11 verlangt Signierung von sich aus, bis man es am Client abschaltet.": "最速モード: データは署名も暗号化もなしでネットワークを流れます。信頼できるネットワーク専用です。Windows 11 は、クライアント側で無効にするまで自ら署名を要求します。",
   "cs-team wählt für Windows-Clients automatisch den schnelleren Weg: SMB Direct ohne Signierung und Verschlüsselung (alle drei Schalter und am Client), sonst normales SMB.": "cs-team は Windows クライアントに速い方式を自動で選びます。署名と暗号化がない場合（3 つのスイッチとクライアント側）は SMB Direct、それ以外は通常の SMB です。",
   "SMB Direct (RDMA) einschalten": "SMB Direct (RDMA) を有効にする",
   "Adresse für SMB Direct (leer = :5445 für iWARP; RoCE: Adresse:445)": "SMB Direct のアドレス（空欄 = iWARP は :5445、RoCE は アドレス:445）",
@@ -60,7 +61,7 @@
  "WS-Discovery": "WS-Discovery",
  "Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.": "内蔵 SMB サーバーはすぐに起動・停止します。OS アカウントとの切り替えは cs-team の再起動後に有効になります。",
  "Neustart von cs-team nötig, damit die Betriebsart wirksam wird.": "動作モードを有効にするには cs-team の再起動が必要です。",
- "SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)": "SMB3 暗号化を必須にする（信頼できる LAN でのみ無効化。無効時は古いクライアントも接続可）",
+ "SMB3-Verschlüsselung für alle Clients erzwingen (aus = schneller, ein Client kann sie trotzdem anfordern)": "すべてのクライアントに SMB3 暗号化を必須にする（オフ = 高速、クライアントからの要求は引き続き可能）",
  "NetBIOS-Name (leer = Arbeitsgruppe)": "NetBIOS 名（空欄 = ワークグループ）",
  "Arbeitsgruppe": "ワークグループ",
  "Punkt-Dateien anzeigen (sonst versteckt)": "ドットファイルを表示（それ以外は非表示）",

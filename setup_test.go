@@ -138,17 +138,17 @@ func TestNappCfgSMBAuto(t *testing.T) {
 	}
 }
 
-// 0.86.0: SMB Direct aus und Signierung aus (napp-it team.par -> team.cfg) und zurueck.
+// SMB Direct aus und Signierung verlangt (napp-it team.par -> team.cfg) und zurueck; Vorgabe seit 0.89.0: Signierung nicht verlangt.
 func TestNappCfgSMBDirectSigning(t *testing.T) {
-	po := map[string]string{"listen": "9004", "storage": "dir", "dir": "/d", "smbdirect": "no", "smbsign": "no"}
+	po := map[string]string{"listen": "9004", "storage": "dir", "dir": "/d", "smbdirect": "no", "smbsign": "yes"}
 	got := napCfg(po)
-	if !strings.Contains(got, "CS_SMB_DIRECT=0\n") || !strings.Contains(got, "CS_SMB_SIGNING=0\n") {
-		t.Fatalf("smbdirect/smbsign=no: %s", got)
+	if !strings.Contains(got, "CS_SMB_DIRECT=0\n") || !strings.Contains(got, "CS_SMB_SIGNING=1\n") {
+		t.Fatalf("smbdirect=no, smbsign=yes: %s", got)
 	}
-	if c := parToCS(po); c["CS_SMB_DIRECT"] != "0" || c["CS_SMB_SIGNING"] != "0" {
+	if c := parToCS(po); c["CS_SMB_DIRECT"] != "0" || c["CS_SMB_SIGNING"] != "1" {
 		t.Fatalf("parToCS: %v", c)
 	}
-	po = map[string]string{"listen": "9004", "storage": "dir", "dir": "/d", "smbdirect": "yes", "smbsign": "yes"}
+	po = map[string]string{"listen": "9004", "storage": "dir", "dir": "/d", "smbdirect": "yes", "smbsign": "no"}
 	if got := napCfg(po); strings.Contains(got, "CS_SMB_DIRECT") || strings.Contains(got, "CS_SMB_SIGNING") {
 		t.Fatalf("Vorgabe: %s", got)
 	}

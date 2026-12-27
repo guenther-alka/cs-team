@@ -4,7 +4,7 @@ LDAP directory, team collaboration and an SMB (SMB Direct on Linux and Windows f
 
 **Manual (PDF):** [English](https://www.napp-it.org/pdf/cs-team_en.pdf) · [Deutsch](https://www.napp-it.org/pdf/cs-team_de.pdf)
 
-**Current release:** [0.88.1](https://github.com/guenther-alka/cs-team/releases/tag/v0.88.1) - fix for stalled transfers on Linux servers with kernel 6.17/6.18 (Proxmox VE 9), faster overwriting of large files with macOS and Linux clients (video editing). SMB Direct (RDMA) server on Linux and, for first tests, on Windows 11 Pro for Workstations; see [CHANGELOG.md](CHANGELOG.md).
+**Current release:** [0.89.0](https://github.com/guenther-alka/cs-team/releases/tag/v0.89.0) - fastest mode is the default in full mode too (signing and encryption on demand), fix for stalled transfers on Linux servers with kernel 6.17/6.18 (Proxmox VE 9), faster overwriting of large files with macOS and Linux clients. SMB Direct (RDMA) server on Linux and, for first tests, on Windows 11 Pro for Workstations; see [CHANGELOG.md](CHANGELOG.md).
 · Changes: [CHANGELOG.md](CHANGELOG.md)
 · Part of [napp-it 4ai](https://napp-it.org) ([cs-tools](https://www.napp-it.org/cs-tools_en.html)); managed in the napp-it CS web GUI or standalone.
 
@@ -26,6 +26,13 @@ LDAP directory, team collaboration and an SMB (SMB Direct on Linux and Windows f
 
 **ACLs and users from Windows clients:** via Windows Explorer *Properties > Security*.  
 **From Linux clients:** `smbcacls` (names) or `getcifsacl` / `setcifsacl` (SIDs), manual 16.19.
+
+## Changes in 0.89.0
+
+- **Changed default, full mode: fastest mode.** The server no longer demands SMB signing and encryption, as in simple mode. SMB mostly runs in a protected network; switch protection on for all clients in Settings > SMB (or `CS_SMB_SIGNING=1` / `CS_SMB_ENCRYPT=1` before the first start). Servers that are already set up keep their settings.
+- **A client can always ask for signing or encryption by itself** (Windows, macOS, Linux); before, encryption worked only when the server demanded it.
+- **Full speed needs signing and encryption off on the client too.** Windows 11 demands signing by default: `Set-SmbClientConfiguration -RequireSecuritySignature $false` (protected networks only). Settings per client system: manual 20.8.
+- **Performance measured again** (25 GbE, ZFS on Optane, reads with 8 requests of 1 MB, no signing and encryption). Samba 4.22 / cs-team normal SMB / cs-team SMB Direct: Windows client 1104 / 1516 / 2223 MB/s, Linux client 1297 / 1284 / 2189 MB/s, macOS client 1084 / 1045 MB/s (no SMB Direct). All figures with latency, CPU and RAM: manual 20.8.
 
 ## Changes in 0.88.1
 

@@ -1,5 +1,6 @@
 {
-  "SMB-Signierung über TCP verlangen (aus = schneller, nur im vertrauenswürdigen Netz)": "Require SMB signing over TCP (off = faster, only in a trusted network)",
+  "SMB-Signierung für alle Clients verlangen (aus = schneller, ein Client kann sie trotzdem anfordern)": "Require SMB signing for all clients (off = faster, a client can still ask for it)",
+  "Schnellster Modus: Daten gehen ohne Signierung und Verschlüsselung über das Netz, nur für vertrauenswürdige Netze. Windows 11 verlangt Signierung von sich aus, bis man es am Client abschaltet.": "Fastest mode: data crosses the network without signing and encryption, for trusted networks only. Windows 11 demands signing by itself until it is switched off on the client.",
   "cs-team wählt für Windows-Clients automatisch den schnelleren Weg: SMB Direct ohne Signierung und Verschlüsselung (alle drei Schalter und am Client), sonst normales SMB.": "cs-team picks the faster way for Windows clients automatically: SMB Direct without signing and encryption (all three switches, and on the client), otherwise normal SMB.",
   "SMB Direct (RDMA) einschalten": "Enable SMB Direct (RDMA)",
   "Adresse für SMB Direct (leer = :5445 für iWARP; RoCE: Adresse:445)": "Address for SMB Direct (empty = :5445 for iWARP; RoCE: address:445)",
@@ -60,7 +61,7 @@
  "WS-Discovery": "WS-Discovery",
  "Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.": "The built-in SMB server starts and stops immediately. Switching to or from OS accounts takes effect only after a cs-team restart.",
  "Neustart von cs-team nötig, damit die Betriebsart wirksam wird.": "A cs-team restart is needed for the mode to take effect.",
- "SMB3-Verschlüsselung erzwingen (aus nur im vertrauenswürdigen LAN, dann auch ältere Clients)": "Require SMB3 encryption (turn off only in a trusted LAN; then older clients work too)",
+ "SMB3-Verschlüsselung für alle Clients erzwingen (aus = schneller, ein Client kann sie trotzdem anfordern)": "Require SMB3 encryption for all clients (off = faster, a client can still ask for it)",
  "NetBIOS-Name (leer = Arbeitsgruppe)": "NetBIOS name (empty = workgroup)",
  "Arbeitsgruppe": "Workgroup",
  "Punkt-Dateien anzeigen (sonst versteckt)": "Show dot files (otherwise hidden)",

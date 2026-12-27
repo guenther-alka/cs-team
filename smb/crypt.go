@@ -5,7 +5,9 @@ package smb
 // Ausgehandelt im Negotiate-Kontext SMB2_ENCRYPTION_CAPABILITIES, Schluessel nach erfolgreichem
 // SessionSetup aus dem NTLM-Sitzungsschluessel und dem Preauth-Hash der Sitzung (wie der
 // Signierschluessel). Mit Server.Encrypt verlangt die Sitzung Verschluesselung (SessionFlags
-// ENCRYPT_DATA); Clients ohne AES-128-GCM werden beim Anmelden abgewiesen. KISS: nur AES-128-GCM
+// ENCRYPT_DATA); Clients ohne AES-128-GCM werden beim Anmelden abgewiesen. Without Server.Encrypt the client decides
+// (0.89.0: Linux seal, macOS force_sess_encrypt, Windows RequireEncryption): an encrypted request gets an encrypted
+// answer, and a tree used encrypted once accepts nothing else any more. KISS: nur AES-128-GCM
 // (jeder Windows 10/11-, macOS- und Linux-Client bietet es an), kein CCM, kein AES-256.
 // Innerhalb einer verschluesselten Nachricht wird nicht signiert (GCM authentifiziert schon).
 
@@ -15,6 +17,7 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"errors"
+	"log"
 )
 
 const (
@@ -124,7 +127,45 @@ func (c *conn) decKey(sessID uint64) cipher.AEAD {
 
 // encrypted: verlangt die Sitzung Verschluesselung?
 func (c *conn) encrypted(sessID uint64) bool {
-	return c.decKey(sessID) != nil
+	c.own().mu.Lock()
+	defer c.own().mu.Unlock()
+	s, ok := c.getSess(sessID)
+	return ok && s.mustEnc
+}
+
+// noteEnc: an encrypted request of this session arrived (treeID 0 = without a tree)
+// false: encryption does not work on this connection, it has to end
+func (c *conn) noteEnc(sessID uint64, treeID uint32) bool {
+	o := c.own()
+	o.mu.Lock()
+	s, _ := c.getSess(sessID)
+	t := o.trees[treeID]
+	o.mu.Unlock()
+	if t != nil && !t.enc.Load() {
+		t.enc.Store(true)
+	}
+	if s != nil && !s.mustEnc && s.usedEnc.CompareAndSwap(false, true) {
+		o.encReq.Store(true)
+		if c.sealTooBig() {
+			log.Printf("smb direct: %s user=%q: this client cannot use encryption over SMB Direct, mount without the option rdma", c.ip, s.user)
+			return false
+		}
+		log.Printf("smb: %s user=%q: encrypted on demand of the client", c.ip, s.user)
+	}
+	return true
+}
+
+// needEnc: must this request have come encrypted? The server demands it, or the client uses the tree encrypted.
+func (c *conn) needEnc(sessID uint64, treeID uint32) bool {
+	o := c.own()
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	s, ok := c.getSess(sessID)
+	if !ok || s.mustEnc || !s.usedEnc.Load() {
+		return ok && s.mustEnc
+	}
+	t := o.trees[treeID]
+	return t != nil && t.enc.Load()
 }
 
 // willSeal: seal wird eine Antwort dieser Sitzung verschluesseln (gleiche Bedingung wie dort).
@@ -153,6 +194,11 @@ func (c *conn) seal(resp []byte, force bool) []byte {
 	c.own().mu.Unlock()
 	if g == nil {
 		return resp
+	}
+	if !force && !s.mustEnc { // the client decides: only late answers (ChangeNotify, lock) of a session that uses encryption
+		if binary.LittleEndian.Uint32(resp[16:20])&flagsAsync == 0 || !s.usedEnc.Load() {
+			return resp
+		}
 	}
 	if cmd := binary.LittleEndian.Uint16(resp[12:14]); !force && (cmd == cmdNegotiate || cmd == cmdSessionSetup) {
 		return resp

@@ -37,7 +37,7 @@ func TestCryptRoundTrip(t *testing.T) {
 	// conn.seal: Signatur geloescht, Negotiate/SessionSetup im Klartext
 	c := newConn(NewServer())
 	s := &session{}
-	s.enc, s.dec = srvEnc, srvDec
+	s.enc, s.dec, s.mustEnc = srvEnc, srvDec, true
 	c.sessions[0x42] = s
 	r := append([]byte(nil), msg...)
 	binary.LittleEndian.PutUint16(r[12:14], cmdRead)

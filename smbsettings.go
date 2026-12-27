@@ -245,8 +245,10 @@ func loadSMBSettingsRaw(ctx context.Context, st store.Store, standby bool) (smbS
 		return c, err
 	}
 	c.Mode = m
-	c.NoEncrypt = os.Getenv("CS_SMB_ENCRYPT") == "0"
-	c.NoSigning = os.Getenv("CS_SMB_SIGNING") == "0" // only for trusted networks; with encryption on, signing is not used anyway
+	// 0.89.0: the default is the fastest mode in full mode too (new installations; saved settings stay as they are).
+	// CS_SMB_ENCRYPT=1 / CS_SMB_SIGNING=1 demand it from every client; a client may always demand both by itself.
+	c.NoEncrypt = os.Getenv("CS_SMB_ENCRYPT") != "1"
+	c.NoSigning = os.Getenv("CS_SMB_SIGNING") != "1" // with encryption on, signing is not used anyway
 	c.Trace = os.Getenv("CS_SMB_TRACE") == "1"
 	// first start without parameters: Windows network discovery (WSD) and Bonjour/macOS on, Time Machine off
 	// team.cfg (CS_* keys) can change these defaults: CS_SMB_DISCOVERY=wsd|off, CS_SMB_MACOS=1|0, CS_SMB_TIMEMACHINE=1|0
@@ -263,14 +265,19 @@ func loadSMBSettingsRaw(ctx context.Context, st store.Store, standby bool) (smbS
 	}
 	// SMB Direct (Linux, Windows x64 for first tests): CS_SMB_DIRECT=0 off (default on),
 	// CS_SMB_DIRECT_LISTEN=addr:port (default :5445, RoCE: addr:445),
-	// CS_SMB_DIRECT_PLAIN=1 without signing/encryption (isolated storage networks only)
+	// CS_SMB_DIRECT_PLAIN without signing/encryption: default 1, but 0 when signing or encryption is demanded over TCP
 	if v := strings.ToLower(strings.TrimSpace(os.Getenv("CS_SMB_DIRECT"))); v == "0" || v == "off" || v == "no" {
 		c.DirectOff = true
 	}
 	if v := strings.TrimSpace(os.Getenv("CS_SMB_DIRECT_LISTEN")); directListenOK(v) {
 		c.DirectListen = v
 	}
-	c.DirectPlain = strings.TrimSpace(os.Getenv("CS_SMB_DIRECT_PLAIN")) == "1"
+	switch strings.TrimSpace(os.Getenv("CS_SMB_DIRECT_PLAIN")) {
+	case "1":
+		c.DirectPlain = true
+	case "":
+		c.DirectPlain = c.NoEncrypt && c.NoSigning
+	}
 	// transfer settings per client system: auto (default), osx, linux, windows, off
 	if v := strings.ToLower(strings.TrimSpace(os.Getenv("CS_SMB_TUNING"))); v != "auto" && smb.TuningOK(v) {
 		c.Tuning = v
@@ -1056,6 +1063,7 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 		smbC.mu.Lock()
 		c := smbC.cfg
 		smbC.mu.Unlock()
+		old := c
 		c.MacOS, c.TimeMachine, c.MacModel = in.MacOS, in.MacOS && in.TimeMachine, in.MacModel
 		c.Mode, c.NoEncrypt, c.Name, c.Workgroup, c.ShowDot, c.Trace = m, !in.Encrypt, in.Name, in.Workgroup, in.ShowDot, in.Trace
 		c.ZFSOff = in.ZFSOff
@@ -1075,6 +1083,9 @@ func smbRoutes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
 		}
 		if in.Signing != nil {
 			c.NoSigning = !*in.Signing
+		}
+		if old.DirectPlain && c.DirectPlain && (old.NoEncrypt && !c.NoEncrypt || old.NoSigning && !c.NoSigning) {
+			c.DirectPlain = false // protection switched on: SMB Direct must not stay open next to it (can be set again afterwards)
 		}
 		if in.Tuning != nil {
 			v := strings.ToLower(strings.TrimSpace(*in.Tuning))

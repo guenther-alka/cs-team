@@ -510,6 +510,22 @@ func fileIDOffset(cmd uint16) int {
 	return -1
 }
 
+// treeOfHeader: TreeId of a request, 0 if the header holds an AsyncId instead
+func treeOfHeader(raw []byte) uint32 {
+	if binary.LittleEndian.Uint32(raw[16:20])&flagsAsync != 0 {
+		return 0
+	}
+	return binary.LittleEndian.Uint32(raw[36:40])
+}
+
+// prevOr: a related element without its own TreeId uses the one of the element before it
+func prevOr(t uint32, related bool, prev uint32) uint32 {
+	if related && (t == 0 || t == ^uint32(0)) {
+		return prev
+	}
+	return t
+}
+
 // processFrame: verarbeitet eine Direct-TCP-Nachricht, die ein einzelner SMB2-Befehl oder eine
 // Compound-Kette (NextCommand != 0, MS-SMB2 3.3.5.2.7) sein kann. Je Element: eigene Signaturpruefung
 // (bei 3.1.1 signiert Windows jedes Element einzeln, ueber genau seine Laenge inkl. Fuellbytes),
@@ -533,7 +549,7 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 	}
 	if len(msg) >= 64 && binary.LittleEndian.Uint16(msg[12:14]) == cmdCancel && binary.LittleEndian.Uint32(msg[20:24]) == 0 {
 		sess := binary.LittleEndian.Uint64(msg[40:48]) // wie im Compound-Pfad: Signatur/Verschluesselung pruefen, sonst still verwerfen
-		if !enc && cn.encrypted(sess) {
+		if !enc && cn.needEnc(sess, treeOfHeader(msg)) {
 			return []byte{}, ""
 		}
 		if key := cn.signKey(sess); key != nil && !enc && !(cn.unsignedOK() && binary.LittleEndian.Uint32(msg[16:20])&flagsSigned == 0) && (binary.LittleEndian.Uint32(msg[16:20])&flagsSigned == 0 || !cn.verifyIn(msg, key)) {
@@ -572,13 +588,19 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 			sess = prevSess
 		}
 		// SMB 3.1.1: Anfragen einer signierten Sitzung muessen gueltig signiert sein
-		if c := binary.LittleEndian.Uint16(raw[12:14]); !enc && c != cmdNegotiate && c != cmdSessionSetup && cn.encrypted(sess) {
+		deny := false
+		if c := binary.LittleEndian.Uint16(raw[12:14]); !enc && c != cmdNegotiate && c != cmdSessionSetup && cn.needEnc(sess, prevOr(treeOfHeader(raw), related, prevTree)) {
 			return nil, fmt.Sprintf("unencrypted request on encrypted session (cmd 0x%04x)", c)
 		}
 		if key := cn.signKey(sess); key != nil && !enc && !(cn.unsignedOK() && flags&flagsSigned == 0) {
-			if flags&flagsSigned == 0 || !cn.verifyIn(raw, key) {
-				return nil, fmt.Sprintf("bad or missing signature (cmd 0x%04x next=%d mid=%d flags 0x%08x len %d)",
-					binary.LittleEndian.Uint16(raw[12:14]), next, binary.LittleEndian.Uint64(raw[24:32]), flags, len(raw))
+			c := binary.LittleEndian.Uint16(raw[12:14])
+			if flags&flagsSigned == 0 {
+				deny = true // MS-SMB2 3.3.5.2.4: this request fails, the connection stays (macOS 12 sends one request unsigned)
+			} else if !cn.verifyIn(raw, key) {
+				return nil, fmt.Sprintf("bad signature (cmd 0x%04x next=%d mid=%d flags 0x%08x len %d)",
+					c, next, binary.LittleEndian.Uint64(raw[24:32]), flags, len(raw))
+			} else {
+				cn.noteSigned(c)
 			}
 		}
 		// Arbeitskopie: verwandte Werte einsetzen, NextCommand fuer die Befehlslogik loeschen
@@ -590,6 +612,9 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 		}
 		binary.LittleEndian.PutUint32(el[20:24], 0)
 		cmd := binary.LittleEndian.Uint16(el[12:14])
+		if enc && !cn.noteEnc(sess, prevOr(treeOfHeader(raw), related, prevTree)) {
+			return nil, "encryption over SMB Direct not possible with this client"
+		}
 		if related {
 			binary.LittleEndian.PutUint64(el[40:48], sess)
 			if t := binary.LittleEndian.Uint32(el[36:40]); t == 0 || t == ^uint32(0) {
@@ -609,7 +634,9 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 			}
 		}
 		if cmd == cmdCancel { // keine Antwort; beendet ggf. eine wartende ChangeNotify-Anfrage
-			cn.cancel(el)
+			if !deny {
+				cn.cancel(el)
+			}
 			if next == 0 {
 				break
 			}
@@ -617,7 +644,12 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 			continue
 		}
 		var resp []byte
-		if related && prevStatus != statusSuccess {
+		if deny {
+			if trace {
+				log.Printf("smb trace %s: unsigned request refused (cmd 0x%04x mid=%d)", ra, cmd, binary.LittleEndian.Uint64(el[24:32]))
+			}
+			resp = append(header(cmd, statusAccessDenied, binary.LittleEndian.Uint64(el[24:32]), binary.LittleEndian.Uint32(el[36:40]), sess), errorBody()...)
+		} else if related && prevStatus != statusSuccess {
 			// MS-SMB2 3.3.5.2.7.2: scheitert ein Glied, bekommen alle verwandten Folgeglieder denselben Fehler
 			resp = append(header(cmd, prevStatus, binary.LittleEndian.Uint64(el[24:32]),
 				binary.LittleEndian.Uint32(el[36:40]), sess), errorBody()...)
@@ -653,6 +685,9 @@ func (s *Server) processFrame(cn *conn, msg []byte, ra string, enc bool) ([]byte
 			prevTree = t
 		}
 		prevStatus = st
+		if enc && cmd == cmdTreeConnect && st == statusSuccess {
+			cn.noteEnc(sess, prevTree) // a tree connected encrypted stays encrypted
+		}
 		if cmd == cmdCreate && st == statusSuccess && len(resp) >= 64+80 {
 			copy(prevFile[:], resp[64+64:64+80])
 			haveFile = true

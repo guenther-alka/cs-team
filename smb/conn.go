@@ -38,12 +38,15 @@ type session struct {
 	// Verschluesselung (crypt.go): nil = Sitzung unverschluesselt; nonce zaehlt die gesendeten Nachrichten
 	enc, dec cipher.AEAD
 	nonce    atomic.Uint64
+	mustEnc  bool        // the server demands encryption (Server.Encrypt); without it only encrypted requests get encrypted answers
+	usedEnc  atomic.Bool // the client sent an encrypted request
 }
 
 type tree struct {
 	root  string // echter Dateisystempfad der Freigabe
 	isIPC bool   // IPC$ (2026-12-05, Schritt 4): kein Dateisystem, nur \PIPE\lsarpc (lsarpc.go) darunter
 	sh    *Share // Freigabe (shares.go), nil bei IPC$
+	enc   atomic.Bool // the client uses this tree encrypted: unencrypted requests for it are refused from then on
 }
 
 type openFile struct {
@@ -109,6 +112,8 @@ type conn struct {
 	sigAlg  atomic.Uint32 // ausgehandeltes Signierverfahren (sign.go), 0 oder 1 = AES-CMAC, 2 = AES-GMAC
 
 	signReq  atomic.Bool // the client demands signing (direct.go rdmaFaster)
+	signAll  atomic.Bool // it demands signing and really signs: from then on every request must be signed (unsignedOK)
+	encReq   atomic.Bool // the client uses encryption although the server does not demand it (direct.go rdmaFaster)
 	hint     clientHint  // operating system of the client (clienthint.go)
 	tuned    atomic.Pointer[profile] // transfer settings for it (tuning.go)
 	firstEnc atomic.Bool // nur fuer Trace: erste verschluesselte Anfrage gemeldet
@@ -184,8 +189,11 @@ func (c *conn) sessionSetup311(msg []byte, h parsedHeader) []byte {
 		s.preauth = pre
 		if len(s.sessionKey) == 16 {
 			s.signingKey = signingKey311(s.sessionKey, pre)
-			if bt == nil && c.s.Encrypt && !c.plain() && c.cipher == cipherAES128GCM && len(resp) >= 64+4 {
-				s.enc, s.dec = cipherKeys311(s.sessionKey, pre)
+			if bt == nil && c.cipher == cipherAES128GCM {
+				s.enc, s.dec = cipherKeys311(s.sessionKey, pre) // always: the client may demand encryption by itself
+			}
+			if s.dec != nil && bt == nil && c.s.Encrypt && !c.plain() && len(resp) >= 64+4 {
+				s.mustEnc = true
 				f := binary.LittleEndian.Uint16(resp[66:68])
 				binary.LittleEndian.PutUint16(resp[66:68], f|sessFlagEncrypt)
 				if trace {
