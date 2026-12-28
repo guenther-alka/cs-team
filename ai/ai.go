@@ -315,7 +315,9 @@ var errEmpty = errors.New("empty answer")
 // Ausgabegrenze an; ist sie aufgebraucht, antwortet die API mit Erfolg und leerem Text (content null, finish_reason length). cs-team braucht kein Denken.
 var thinkOffMark = "deepseek"
 
-func isThinkOff(c Config) bool { return c.Provider != "anthropic" && strings.Contains(hostOf(c), thinkOffMark) }
+func isThinkOff(c Config) bool {
+	return c.Provider == "ollama" || c.Provider != "anthropic" && strings.Contains(hostOf(c), thinkOffMark)
+}
 
 // nonEmpty: ein leerer Antworttext ist ein Fehler (mit dem Grund des Anbieters), kein Erfolg.
 func nonEmpty(out, finish string) (string, error) {
@@ -342,7 +344,11 @@ func (s *Svc) complete1(ctx context.Context, c Config, system string, ms []msg) 
 }
 
 func (s *Svc) call(ctx context.Context, c Config, system string, ms []msg, noThink bool) (string, error) {
-	cl := chat.SafeClient(c.Private, 120*time.Second)
+	tmo := 120 * time.Second
+	if c.Provider == "ollama" { // Modell auf dem eigenen Rechner ohne Grafikkarte: allein das Lesen der Anfrage dauert Minuten
+		tmo = 600 * time.Second
+	}
+	cl := chat.SafeClient(c.Private, tmo)
 	var body []byte
 	req, rerr := http.NewRequestWithContext(ctx, "POST", c.endpoint(), nil)
 	if rerr != nil { // ungueltige Adresse: Fehler statt nil-Zugriff
@@ -381,7 +387,9 @@ func (s *Svc) call(ctx context.Context, c Config, system string, ms []msg, noThi
 			lim = "max_completion_tokens"
 		}
 		req2 := map[string]any{"model": c.Model, lim: c.MaxTokens, "messages": arr}
-		if noThink {
+		if noThink && c.Provider == "ollama" { // Ollama: OpenAI-Pfad kennt nur reasoning_effort
+			req2["reasoning_effort"] = "none"
+		} else if noThink {
 			req2["thinking"] = map[string]string{"type": "disabled"}
 		}
 		body, _ = json.Marshal(req2)
@@ -688,6 +696,9 @@ func (s *Svc) chat(w http.ResponseWriter, r *http.Request) {
 	tmo := 130 * time.Second
 	if in.Web {
 		tmo = 190 * time.Second // Websuche mit mehreren Anfragen dauert laenger
+	}
+	if c.Provider == "ollama" {
+		tmo = 610 * time.Second // Modell auf dem eigenen Rechner, siehe call
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), tmo)
 	defer cancel()

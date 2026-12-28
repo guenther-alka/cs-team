@@ -4,7 +4,7 @@ LDAP directory, team collaboration and an SMB (SMB Direct on Linux and Windows f
 
 **Manual (PDF):** [English](https://www.napp-it.org/pdf/cs-team_en.pdf) · [Deutsch](https://www.napp-it.org/pdf/cs-team_de.pdf)
 
-**Current release:** [0.89.0](https://github.com/guenther-alka/cs-team/releases/tag/v0.89.0) - fastest mode is the default in full mode too (signing and encryption on demand), fix for stalled transfers on Linux servers with kernel 6.17/6.18 (Proxmox VE 9), faster overwriting of large files with macOS and Linux clients. SMB Direct (RDMA) server on Linux and, for first tests, on Windows 11 Pro for Workstations; see [CHANGELOG.md](CHANGELOG.md).
+**Current release:** [0.89.1](https://github.com/guenther-alka/cs-team/releases/tag/v0.89.1) - AI assistant works with local Ollama models without a graphics card; since 0.89.0: fastest mode is the default in full mode too (signing and encryption on demand), fix for stalled transfers on Linux servers with kernel 6.17/6.18 (Proxmox VE 9), faster overwriting of large files with macOS and Linux clients. SMB Direct (RDMA) server on Linux and, for first tests, on Windows 11 Pro for Workstations; see [CHANGELOG.md](CHANGELOG.md).
 · Changes: [CHANGELOG.md](CHANGELOG.md)
 · Part of [napp-it 4ai](https://napp-it.org) ([cs-tools](https://www.napp-it.org/cs-tools_en.html)); managed in the napp-it CS web GUI or standalone.
 
@@ -26,6 +26,11 @@ LDAP directory, team collaboration and an SMB (SMB Direct on Linux and Windows f
 
 **ACLs and users from Windows clients:** via Windows Explorer *Properties > Security*.  
 **From Linux clients:** `smbcacls` (names) or `getcifsacl` / `setcifsacl` (SIDs), manual 16.19.
+
+## Changes in 0.89.1
+
+- **AI assistant with a local Ollama model:** thinking is switched off. Reasoning models such as Qwen 3.5 used their whole output for thinking before, the answer was empty or took minutes (over 60 s instead of 5 s for one sentence on an i7-6700 without a graphics card).
+- **Time limit for Ollama 600 s** (was 120 s): a computer without a graphics card needs about a minute just to read a longer question. Other providers are unchanged.
 
 ## Changes in 0.89.0
 
