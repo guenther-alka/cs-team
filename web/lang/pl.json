@@ -1428,5 +1428,10 @@
  "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "Wczytać ponownie plik ACL {0}? Niezapisane zmiany zostaną odrzucone.",
  "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "ACL dodatkowego udziału znajduje się w samym udziale (.csteam/acl.json) i jest przenoszona z kopią zapasową, synchronizacją i migawkami.",
  "Achtung": "Uwaga",
- "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Nie jest replikowane (poza folderem danych, wymaga własnego zadania replikacji):"
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Nie jest replikowane (poza folderem danych, wymaga własnego zadania replikacji):",
+  "Darstellung": "Wygląd",
+  "Hell": "Jasny",
+  "Dunkel": "Ciemny",
+  "Automatisch (wie das Betriebssystem)": "Automatycznie (jak system operacyjny)",
+  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "Dotyczy wszystkich użytkowników oraz strony logowania."
 }

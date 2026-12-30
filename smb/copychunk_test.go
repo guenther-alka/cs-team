@@ -80,7 +80,7 @@ func ccOut(resp []byte) []byte {
 func (e *ccEnv) key(t *testing.T) []byte {
 	t.Helper()
 	resp := e.c.handleIoctl(ccMsg(fsctlRequestResumeKey, e.srcID, nil, 64), e.h)
-	if ccStatus(resp) != 0 || len(ccOut(resp)) != 28 {
+	if ccStatus(resp) != 0 || len(ccOut(resp)) != 32 {
 		t.Fatalf("Fortsetzungsschluessel: Status %x, %d Byte", ccStatus(resp), len(ccOut(resp)))
 	}
 	return ccOut(resp)[:24]

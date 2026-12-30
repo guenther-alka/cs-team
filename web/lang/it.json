@@ -1428,5 +1428,10 @@
  "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "Rileggere il file ACL {0}? Le modifiche non ancora salvate vengono scartate.",
  "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "L’ACL di una condivisione aggiuntiva si trova nella condivisione stessa (.csteam/acl.json) e segue backup, sincronizzazioni e snapshot.",
  "Achtung": "Attenzione",
- "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Non replicato (fuori dalla cartella dati, serve un proprio job di replica):"
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Non replicato (fuori dalla cartella dati, serve un proprio job di replica):",
+  "Darstellung": "Aspetto",
+  "Hell": "Chiaro",
+  "Dunkel": "Scuro",
+  "Automatisch (wie das Betriebssystem)": "Automatico (come il sistema operativo)",
+  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "Vale per tutti gli utenti e per la pagina di accesso."
 }

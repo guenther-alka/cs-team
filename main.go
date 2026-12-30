@@ -134,7 +134,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.89.1" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.90.0" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -680,6 +680,7 @@ func routes(st store.Store, a *auth.Auth) http.Handler {
 			w.Write([]byte("[]"))
 		})))
 	}
+	mux.HandleFunc("GET /theme.js", func(w http.ResponseWriter, r *http.Request) { themeJS(w, cfg.Theme()) }) // light/dark/auto, also for the sign-in page (theme.go)
 	mux.Handle("/", a.Public(http.FileServerFS(web)))
 	return logMW(secHeaders(haSvc.Guard(mux)))
 }

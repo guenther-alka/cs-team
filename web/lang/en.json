@@ -1426,5 +1426,10 @@
  "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "Read ACL file {0} again? Changes not yet saved are discarded.",
  "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "The ACL of an additional share is stored inside the share (.csteam/acl.json) and travels with its backup, sync and snapshots.",
  "Achtung": "Warning",
- "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Not replicated (outside the data folder, needs its own replication job):"
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Not replicated (outside the data folder, needs its own replication job):",
+  "Darstellung": "Appearance",
+  "Hell": "Light",
+  "Dunkel": "Dark",
+  "Automatisch (wie das Betriebssystem)": "Automatic (as the operating system)",
+  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "Applies to all users and to the sign-in page."
 }

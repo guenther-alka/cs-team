@@ -55,6 +55,7 @@ type stored struct {
 	TrashDays *int       `json:"trashDays,omitempty"` // Papierkorb: Tage (0 = aus)
 	PubDays   *int       `json:"pubDays,omitempty"`   // längste Gültigkeit öffentlicher Datei-Links: Tage (0 = unbegrenzt erlaubt; 0.60)
 	LoginMode *string    `json:"loginMode,omitempty"` // Anmeldung an cs-team: "" = normal, "admins", "usermenu" (0.79.2)
+	Theme     string     `json:"theme,omitempty"`     // Darstellung: "" = hell, "dark", "auto" (wie das System) (0.90)
 	Enf2FA    *bool      `json:"enf2fa,omitempty"`    // Zwei-Faktor-Anmeldung für Admin-Konten verlangen (0.60)
 	ClosedDays *int      `json:"closedDays,omitempty"` // Aufbewahrung abgeschlossener Aufgaben: Tage (0 = unbegrenzt)
 	Privacy   string     `json:"privacy,omitempty"`   // zusätzlicher Datenschutzhinweis (an die Hinweise zu KI und Videochat angehängt)
@@ -196,6 +197,35 @@ func (s *Settings) setLoginMode(m string) error {
 	defer s.mu.Unlock()
 	n := s.cur
 	n.LoginMode = &m
+	b, _ := json.Marshal(n)
+	if _, err := s.St.Put(context.Background(), settingsKey, b, ""); err != nil {
+		return err
+	}
+	s.cur = n
+	return nil
+}
+
+// Theme (0.90): Darstellung der Oberflaeche fuer alle Benutzer: "light" (Vorgabe), "dark" oder "auto" (wie das Betriebssystem).
+func (s *Settings) Theme() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.cur.Theme == "" {
+		return "light"
+	}
+	return s.cur.Theme
+}
+
+func (s *Settings) setTheme(m string) error {
+	if m != "light" && m != "dark" && m != "auto" {
+		return errors.New("theme: light, dark or auto")
+	}
+	if m == "light" {
+		m = ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := s.cur
+	n.Theme = m
 	b, _ := json.Marshal(n)
 	if _, err := s.St.Put(context.Background(), settingsKey, b, ""); err != nil {
 		return err
@@ -596,6 +626,7 @@ func (s *Settings) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handl
 			"pubMaxDays": s.PubMaxDays(),
 			"enforce2fa": s.Enforce2FA(),
 			"loginMode": s.LoginMode(),
+			"theme":     s.Theme(),
 			"privacy":   own.Privacy,
 			"rtc":       map[string]any{"on": rtc.On, "stun": rtc.Stun, "turn": rtc.Turn, "secretSet": rtc.Secret != "", "defStun": DefaultSTUN},
 			"identity": map[string]any{
@@ -648,6 +679,16 @@ func (s *Settings) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handl
 			return
 		}
 		if err := s.setLoginMode(in.Mode); err != nil {
+			http.Error(w, err.Error(), 400)
+		}
+	}))
+	mux.Handle("POST /api/settings/theme", admin(func(w http.ResponseWriter, r *http.Request) { // 0.90: light / dark / auto
+		var in struct{ Mode string }
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&in) != nil {
+			http.Error(w, "bad json", 400)
+			return
+		}
+		if err := s.setTheme(in.Mode); err != nil {
 			http.Error(w, err.Error(), 400)
 		}
 	}))

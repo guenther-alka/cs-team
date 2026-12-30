@@ -1425,5 +1425,10 @@
  "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.",
  "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.",
  "Achtung": "Achtung",
- "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):"
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):",
+  "Darstellung": "Darstellung",
+  "Hell": "Hell",
+  "Dunkel": "Dunkel",
+  "Automatisch (wie das Betriebssystem)": "Automatisch (wie das Betriebssystem)",
+  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "Gilt für alle Benutzer, auch für die Anmeldeseite."
 }

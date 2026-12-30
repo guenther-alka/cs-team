@@ -1428,5 +1428,10 @@
  "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "ACL dosyası {0} yeniden okunsun mu? Henüz kaydedilmemiş değişiklikler atılır.",
  "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "Ek bir paylaşımın ACL’si paylaşımın içinde durur (.csteam/acl.json) ve yedek, eşitleme ve anlık görüntülerle birlikte taşınır.",
  "Achtung": "Dikkat",
- "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Çoğaltılmıyor (veri klasörü dışında, kendi çoğaltma işi gerekir):"
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "Çoğaltılmıyor (veri klasörü dışında, kendi çoğaltma işi gerekir):",
+  "Darstellung": "Görünüm",
+  "Hell": "Açık",
+  "Dunkel": "Koyu",
+  "Automatisch (wie das Betriebssystem)": "Otomatik (işletim sistemi gibi)",
+  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "Tüm kullanıcılar ve oturum açma sayfası için geçerlidir."
 }

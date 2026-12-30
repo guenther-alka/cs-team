@@ -1428,5 +1428,10 @@
  "ACL-Datei {0} neu einlesen? Noch nicht gespeicherte Änderungen werden verworfen.": "ACL ファイル {0} を読み直しますか？ 未保存の変更は破棄されます。",
  "Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.": "追加の共有の ACL は共有内 (.csteam/acl.json) に保存され、バックアップ・同期・スナップショットと一緒に移動します。",
  "Achtung": "注意",
- "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "レプリケーションされません（データフォルダー外のため、専用のレプリケーションジョブが必要です）："
+ "Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):": "レプリケーションされません（データフォルダー外のため、専用のレプリケーションジョブが必要です）：",
+  "Darstellung": "外観",
+  "Hell": "ライト",
+  "Dunkel": "ダーク",
+  "Automatisch (wie das Betriebssystem)": "自動（オペレーティングシステムに合わせる）",
+  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "すべてのユーザーとサインインページに適用されます。"
 }

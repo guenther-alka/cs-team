@@ -77,7 +77,7 @@ async function colorDlg(title,cur,note,auto,pl,mv){
   for(const [val,lb] of [[false,t('Termine')],[true,t('Plan (Quartale, Anzeige im Jahr)')]]){const l=document.createElement('label');l.style.marginRight='12px';const r=document.createElement('input');r.type='radio';r.name='cdpl';r.checked=val==pv;r.onchange=()=>{pv=val;};l.append(r,' '+lb);ar.append(l);}
   el.append(ar);}
  row.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center';
- const sw=[];const mark=()=>{sw.forEach(b=>{b.style.outline=b.dataset.c==v?'3px solid #222':'none';b.style.outlineOffset='1px';});};
+ const sw=[];const mark=()=>{sw.forEach(b=>{b.style.outline=b.dataset.c==v?'3px solid var(--text)':'none';b.style.outlineOffset='1px';});};
  for(const c of ['',...PALETTE]){const b=document.createElement('button');b.type='button';b.dataset.c=c;
   b.style.cssText='width:'+(c?'28px':'auto')+';height:28px;border-radius:6px;border:1px solid #888;cursor:pointer;background:'+(c||auto||'#ccc')+(c?'':';color:#fff;padding:0 8px');
   b.textContent=c?'':t('automatisch');b.title=c||t('automatisch');b.onclick=()=>{v=c;if(c)pick.value=c;mark();};sw.push(b);row.append(b);}
@@ -202,7 +202,7 @@ function wcBar(){const b=$('#wcbar');if(!b)return;b.innerHTML='';
   if(wcAct){mk('\u2197',()=>window.open(wcUrl(wcAct),'webcraft_'+wcAct),false,t('In neuem Fenster öffnen'));mk('\u00d7',()=>wcClose(wcAct),false,t('App schließen (nicht gespeicherte Änderungen gehen verloren)'));}
   if(wcMsg){const m=document.createElement('span');m.className='muted';m.textContent=wcMsg;b.append(m);}
   if(wcAct&&wcGpu){const m=document.createElement('span');m.className='muted';m.textContent=t('Kein WebGPU in diesem Browser: der Editor startet im WebGL-Modus. Startet er nicht, bitte Chrome oder Edge verwenden.');b.append(m);}
-  if(wcAct&&wc32){const m=document.createElement('span');m.className='muted';m.style.color='#b45309';m.textContent=t('32-Bit-Browser: die Apps brauchen viel Speicher und starten oft nicht (out of memory). Bitte 64-Bit-Firefox, Chrome oder Edge verwenden.');b.append(m);}}
+  if(wcAct&&wc32){const m=document.createElement('span');m.className='muted';m.style.color='var(--warn)';m.textContent=t('32-Bit-Browser: die Apps brauchen viel Speicher und starten oft nicht (out of memory). Bitte 64-Bit-Firefox, Chrome oder Edge verwenden.');b.append(m);}}
 function wcShow(key){const box=$('#wcfr');if(!box)return;
   if(!wcOpen.includes(key)){const f=document.createElement('iframe');f.id='wcf_'+key;f.src=wcUrl(key);f.setAttribute('allow','clipboard-read; clipboard-write; fullscreen');f.title=WCN[key]||key;box.append(f);wcOpen.push(key);}
   wcAct=key;box.querySelectorAll('iframe').forEach(f=>f.style.display=f.id=='wcf_'+key?'block':'none');document.body.classList.add('wc');wcBar();}
@@ -321,10 +321,10 @@ const contactBind=(url,done)=>{$('#cgo').onclick=async()=>{const m=$('#cmail').v
   const b={mail:m,mail2:m2};if(ce)b.chat=c;
   if(await api('POST',url,b)){const cn=document.querySelectorAll('.cnt');if(cn.length){const off=[...cn].filter(x=>!x.checked).map(x=>x.dataset.k);if(await api('POST','/api/me/notify',{off}))me.notifyOff=off;}done(m,c,m2.toLowerCase()==m.toLowerCase()?'':m2);alert(t('Gespeichert'));}};};
 const modeSel=(id,v,opts,dis)=>'<select id="'+id+'"'+(dis?' disabled':'')+'>'+opts.map(o=>'<option value="'+o[0]+'"'+(o[0]==v?' selected':'')+'>'+esc(t(o[1]))+'</option>').join('')+'</select>';
-const chatModes=(p,g,dis)=>'<div class="row">'+t('Chat: ')+modeSel(p+'c',g.chat||'member',[['member','Mitglieder schreiben'],['admin','nur Admins schreiben'],['off','aus']],dis)+' &nbsp; '+
-  t('Kanäle anlegen: ')+modeSel(p+'k',g.chans||'admin',[['admin','nur Admins'],['member','jedes Mitglied'],['off','niemand']],dis)+' &nbsp; '+
-  t('Nachricht senden: ')+modeSel(p+'m',g.msg||'admin',[['admin','nur Admins'],['member','jedes Mitglied'],['off','aus']],dis)+' &nbsp; '+
-  t('Aufgaben anlegen: ')+modeSel(p+'t',g.tasks||'member',[['member','jedes Mitglied'],['admin','nur Admins'],['off','aus']],dis)+'</div>'+
+const chatModes=(p,g,dis)=>'<div class="row">'+'<span class="nw">'+t('Chat: ')+modeSel(p+'c',g.chat||'member',[['member','Mitglieder schreiben'],['admin','nur Admins schreiben'],['off','aus']],dis)+'</span>'+
+  '<span class="nw">'+t('Kanäle anlegen: ')+modeSel(p+'k',g.chans||'admin',[['admin','nur Admins'],['member','jedes Mitglied'],['off','niemand']],dis)+'</span>'+
+  '<span class="nw">'+t('Nachricht senden: ')+modeSel(p+'m',g.msg||'admin',[['admin','nur Admins'],['member','jedes Mitglied'],['off','aus']],dis)+'</span>'+
+  '<span class="nw">'+t('Aufgaben anlegen: ')+modeSel(p+'t',g.tasks||'member',[['member','jedes Mitglied'],['admin','nur Admins'],['off','aus']],dis)+'</span>'+'</div>'+
   '<div class="row">'+t('Aufbewahrung Chat (Tage): ')+'<input id="'+p+'d" type="number" min="0" max="36500" style="width:90px" value="'+(g.chatDays||0)+'"'+(dis?' disabled':'')+'> <span class="muted">'+t('(0 = unbegrenzt; ältere Chat-Nachrichten der Gruppe werden automatisch gelöscht)')+'</span></div>';
 const chatVals=p=>({chat:$('#'+p+'c').value,chans:$('#'+p+'k').value,msg:$('#'+p+'m').value,tasks:$('#'+p+'t').value,chatDays:Math.max(0,Math.round(+$('#'+p+'d').value)||0)});
 const chatDaysOK=p=>{const d=Math.max(0,Math.round(+$('#'+p+'d').value)||0);if(d>0&&d<7){alert(t('Aufbewahrung: 0 (aus) oder mindestens 7 Tage.'));return false;}return true;};
@@ -846,7 +846,7 @@ async function ctDraw(){
    '<div class="row">'+esc(t('Gruppen'))+': <select id="ctg" multiple size="4" style="min-width:160px;vertical-align:top">'+gs.map(g=>'<option value="'+esc(g.g)+'">'+esc(g.g)+'</option>').join('')+'</select> <span class="muted">'+esc(t('keine Auswahl = alle'))+'</span> &nbsp; '+esc(t('Kanal'))+': <input id="ctc" style="width:110px" placeholder="allgemein"></div>'+
    '<div class="row">'+esc(t('Autoren'))+': <input id="ctu" style="width:240px" placeholder="bob, carl"> &nbsp; '+esc(t('von'))+' <input id="ctf" type="date"> '+esc(t('bis'))+' <input id="ctt" type="date"></div>'+
    '<div class="row">'+esc(t('Suchbegriffe'))+': <input id="ctw" style="width:300px" placeholder="'+esc(t('mit Komma getrennt'))+'"> <label><input type="checkbox" id="cta"> '+esc(t('alle Begriffe'))+'</label> &nbsp; '+esc(t('Zusammenhang ± Nachrichten'))+': <input id="ctx" type="number" min="0" max="10" value="2" style="width:50px"></div>'+
-   '<div class="row"><button class="pr" id="cts" style="padding:7px 16px;background:#2b6fd4;color:#fff;border:1px solid #2b6fd4;border-radius:6px;cursor:pointer">'+esc(t('Suchen'))+'</button></div></div>'+
+   '<div class="row"><button class="pr" id="cts" >'+esc(t('Suchen'))+'</button></div></div>'+
    '<div id="ctres"></div>'+
    '<div id="ctlog"></div>';
   ctLog();
@@ -863,11 +863,11 @@ function ctShow(){
     h+='<div class="muted"><a href="#" data-sa="1">'+esc(t('alle markieren'))+'</a> &middot; <a href="#" data-sa="0">'+esc(t('keine'))+'</a>'+Object.keys(r.users).sort().map(u=>' &middot; <a href="#" data-su="'+esc(u)+'">'+esc(t('nur {0}',u))+'</a>').join('')+'</div>';
     let last='';
     r.hits.forEach(x=>{const k=x.g+'/'+x.c;if(k!=last){h+='<h4 style="margin:10px 0 4px">'+esc(k)+'</h4>';last=k;}
-      h+='<div class="row" style="display:flex;gap:8px;align-items:flex-start;'+(x.ctx?'color:#889':'')+'">'+(x.ctx?'<span style="width:16px"></span>':'<input type="checkbox" data-h="'+esc(ctKey(x))+'"'+(CT.sel[ctKey(x)]?' checked':'')+'>')+
+      h+='<div class="row" style="display:flex;gap:8px;align-items:flex-start;'+(x.ctx?'color:var(--text2)':'')+'">'+(x.ctx?'<span style="width:16px"></span>':'<input type="checkbox" data-h="'+esc(ctKey(x))+'"'+(CT.sel[ctKey(x)]?' checked':'')+'>')+
         '<span style="white-space:nowrap;font-size:12px">'+esc(new Date(x.time).toLocaleString(LOC,{dateStyle:'short',timeStyle:'short'}))+'</span><b>'+esc(x.by)+'</b><span style="white-space:pre-wrap;word-break:break-word">'+esc(x.t||'')+(x.att?' <span class="muted">&#128206; '+esc(x.att.name)+'</span>':'')+'</span></div>';});
     h+='<div class="wg" style="margin-top:12px"><b>'+esc(t('{0} Nachrichten ausgewählt',nsel))+'</b>'+
       '<div class="row"><input id="ctp" type="password" autocomplete="current-password" placeholder="'+esc(t('Passwort zur Bestätigung (mit 2FA: Code direkt anhängen)'))+'" style="width:240px"> '+
-      '<button id="ctex"'+(nsel?'':' disabled')+'>'+esc(t('Beweis sichern (ZIP)'))+'</button> '+(CT.info.ai?'<button id="ctai"'+(nsel?'':' disabled')+'>'+esc(t('KI-Auswertung…'))+'</button> ':'')+'<button id="ctdl"'+(nsel?'':' disabled')+' style="color:#b00020">'+esc(t('Löschen…'))+'</button></div>'+
+      '<button id="ctex"'+(nsel?'':' disabled')+'>'+esc(t('Beweis sichern (ZIP)'))+'</button> '+(CT.info.ai?'<button id="ctai"'+(nsel?'':' disabled')+'>'+esc(t('KI-Auswertung…'))+'</button> ':'')+'<button id="ctdl"'+(nsel?'':' disabled')+' style="color:var(--err)">'+esc(t('Löschen…'))+'</button></div>'+
       '<div id="ctout"></div></div>';
   }
   box.innerHTML=h;
@@ -889,7 +889,7 @@ async function ctExport(){
 function ctAI(){
   $('#ctout').innerHTML='<div class="row">'+esc(t('Frage (leer = neutrale Zusammenfassung und Hinweise auf Mobbing)'))+'<br><textarea id="ctq" rows="2" style="width:100%;box-sizing:border-box"></textarea></div>'+
    '<div class="wwarn"><label><input type="checkbox" id="ctqc"> '+esc(t('Ich bestätige: die ausgewählten Nachrichten werden an den eingestellten KI-Anbieter gesendet. Die KI liefert nur eine Einschätzung, keine Entscheidung.'))+'</label></div>'+
-   '<div class="row"><button id="ctqg">'+esc(t('Auswerten'))+'</button></div><pre id="ctqr" style="white-space:pre-wrap;background:#fff;border:1px solid #d6d9de;border-radius:8px;padding:8px 12px;display:none"></pre>';
+   '<div class="row"><button id="ctqg">'+esc(t('Auswerten'))+'</button></div><pre id="ctqr" style="white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:none"></pre>';
   $('#ctqg').onclick=async()=>{if(!$('#ctqc').checked){alert(t('Bitte bestätigen.'));return;}if(!ackOK('ai')&&!await needAck('ai'))return;$('#ctqg').disabled=true;
     const r=await J('POST','/api/ai/review',{reason:CT.reason,refs:ctRefs(),question:$('#ctq').value,confirm:true,lang:(typeof LOC!='undefined'?LOC:'de').slice(0,2)});$('#ctqg').disabled=false;
     if(r){const p=$('#ctqr');p.style.display='block';p.textContent=r.reply;ctLog();}};}
@@ -904,7 +904,7 @@ function ctDelete(){
     const none=CT.info.snapshot=='none';
     $('#ctdp').innerHTML='<div class="wsum">'+esc(t('{0} Nachrichten werden gelöscht, davon {1} mit Anhang.',pl.count,pl.atts))+' '+Object.keys(pl.users).sort().map(u=>esc(u)+' '+pl.users[u]).join(', ')+'</div>'+
       '<div class="wwarn">'+esc(t('Nicht rückgängig zu machen. Sichern Sie vorher bei Bedarf den Beweis (ZIP). Ein Snapshot enthält die gelöschten Nachrichten, bis er vernichtet wird.'))+'<br><label><input type="checkbox" id="ctns"> '+esc(none?t('Ohne Snapshot ausführen (auf eigene Verantwortung)'):t('Ohne Snapshot ausführen (die Inhalte sollen nirgends verbleiben)'))+'</label>'+(none?'':'<br><span class="muted">'+esc(t('Sonst wird vorher ein Snapshot angelegt: {0}',CT.info.dataset||''))+'</span>')+'</div>'+
-      '<div class="row"><button id="ctgo" style="color:#fff;background:#b00020;border:1px solid #b00020;border-radius:6px;padding:7px 16px;cursor:pointer">'+esc(t('Jetzt endgültig löschen'))+'</button></div>';
+      '<div class="row"><button id="ctgo" style="color:#fff;background:var(--danger);border-color:transparent;padding:7px 16px;cursor:pointer">'+esc(t('Jetzt endgültig löschen'))+'</button></div>';
     $('#ctgo').onclick=async()=>{const pw=$('#ctp').value;if(!pw){alert(t('Passwort zur Bestätigung'));return;}
       const ns=$('#ctns').checked;if(none&&!ns){alert(t('Kein Snapshot möglich (kein ZFS-Dataset erkannt und CS_SNAPSHOT_CMD nicht gesetzt).'));return;}
       $('#ctgo').disabled=true;const r=await J('POST','/api/routines/chat/delete/run',{...P,hash:pl.hash,password:pw,noSnapshot:ns});
@@ -1210,7 +1210,7 @@ S.cal={
     return new Promise(res=>{
       const o=document.createElement('div');
       o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:9999';
-      o.innerHTML='<div class="panel" style="background:#fff;padding:14px 16px;max-width:420px;margin:0"><div>'+esc(msg)+'</div><div class="row"><button data-s="one">'+t('Nur dieser Termin')+'</button> <button data-s="following">'+t('Dieser und folgende')+'</button> <button data-s="all">'+t('Alle Termine der Serie')+'</button> <button data-s="">'+t('Abbrechen')+'</button></div><div class="muted">'+t('Bei „Alle Termine der Serie“ entfallen zuvor einzeln geänderte Termine der Serie.')+'</div></div>';
+      o.innerHTML='<div class="panel" style="background:var(--card);padding:14px 16px;max-width:420px;margin:0"><div>'+esc(msg)+'</div><div class="row"><button data-s="one">'+t('Nur dieser Termin')+'</button> <button data-s="following">'+t('Dieser und folgende')+'</button> <button data-s="all">'+t('Alle Termine der Serie')+'</button> <button data-s="">'+t('Abbrechen')+'</button></div><div class="muted">'+t('Bei „Alle Termine der Serie“ entfallen zuvor einzeln geänderte Termine der Serie.')+'</div></div>';
       const done=v=>{document.removeEventListener('keydown',kd,true);o.remove();res(v||null);};
       const kd=ev=>{if(ev.key=='Escape'){ev.stopPropagation();done('');}};
       document.addEventListener('keydown',kd,true);
@@ -1287,14 +1287,14 @@ S.cal={
   bar(){
     const c=this.barCal();if(!c)return '';
     let x='<div class="row muted" id="cbar">'+t('Kalender: ')+'<b>'+esc(c.name)+'</b>';
-    if(c.scope!='user'&&!c.sub)x+=' &nbsp; <span>'+(c.mode=='off'?'<span style="color:#c0392b">'+t('nicht freigegeben')+'</span>':t('Freigabe: ')+(c.mode=='rw'?t('alle Berechtigten dürfen eintragen'):t('die Berechtigten lesen')))+'</span>';
+    if(c.scope!='user'&&!c.sub)x+=' &nbsp; <span>'+(c.mode=='off'?'<span style="color:var(--err)">'+t('nicht freigegeben')+'</span>':t('Freigabe: ')+(c.mode=='rw'?t('alle Berechtigten dürfen eintragen'):t('die Berechtigten lesen')))+'</span>';
     x+=' &nbsp; <a href="/api/cal/'+encodeURIComponent(c.id)+'/export.ics" download>'+t('Exportieren (.ics)')+'</a>';
     if(this.planable(c))x+=' &nbsp; '+t('Art: ')+'<select id="cbpl"><option value="0"'+(c.plan?'':' selected')+'>'+t('Termine')+'</option><option value="1"'+(c.plan?' selected':'')+'>'+t('Plan (Quartale, Anzeige im Jahr)')+'</option></select>';   // Termine <-> Plan
     if(c.manage)x+=' &nbsp; <button id="cbed" type="button">'+t('Bearbeiten')+'</button>';
     if(c.write&&!c.sub)x+=' &nbsp; <button id="cimp" type="button">'+t('Importieren (.ics)')+'</button><input id="cimpf" type="file" accept=".ics,text/calendar" style="display:none">';
     if(c.sub){
       x+=' &nbsp; '+(c.fetched?t('Abo: zuletzt aktualisiert {0}',fmtDT(c.fetched*1000)):t('Abo: noch nicht abgerufen'));
-      if(c.suberr)x+=' &nbsp; <span style="color:#c0392b">'+t('Abo-Fehler: {0}',esc(c.suberr))+'</span>';
+      if(c.suberr)x+=' &nbsp; <span style="color:var(--err)">'+t('Abo-Fehler: {0}',esc(c.suberr))+'</span>';
       if(c.manage)x+=' <button id="crf" type="button">'+t('Jetzt aktualisieren')+'</button>';
     }
     return x+'</div>';
@@ -1570,7 +1570,7 @@ function docSection(type){
       const owner=d.owner==me.name;
       $('#main').innerHTML='<div id="bar"><b>'+esc(d.name)+'</b> <span class="muted">'+t('Besitzer ')+esc(d.owner)+(d.rw?'':' · '+t('nur lesen'))+(d.ro?' ('+t('schreibgeschützt')+')':'')+'</span> '+
         '<span id="xwo" data-wc="'+(WC[type=='sheet'?'calc':'text']?WC[type=='sheet'?'calc':'text'].key:'')+'"></span>'+
-        ' <span class="panel" style="display:inline-block;margin:0 0 0 8px;padding:3px 8px">'+t('Export: ')+'<select id="xf">'+exportFormats(type)+'</select> '+
+        ' <span class="xbar">'+t('Export: ')+'<select id="xf">'+exportFormats(type)+'</select> '+
         '<button id="xd">'+t('Download')+'</button> <button id="xt">&rarr; Files</button>'+(WC[type=='sheet'?'calc':'text']?' <button id="xw" title="'+esc(t('In die Zwischenablage kopieren und die App öffnen'))+'">&rarr; '+WCN[WC[type=='sheet'?'calc':'text'].key]+'</button>':'')+'</span>'+
         (owner?'<details class="panel"><summary>'+t('Teilen')+'</summary>'+sharePanel(d)+'</details>':'')+
         ((owner||me.admin)?'<details class="panel" id="hist"><summary>'+t('Verlauf')+'</summary><div id="histb"></div></details>':'')+
@@ -1990,7 +1990,7 @@ function sendSel(force){
 }
 function selLock(now){clearTimeout(selT);if(!drw||dtype!='sheet')return;if(now)sendSel();else selT=setTimeout(sendSel,sc.drag?300:100);}
 function selRelease(){clearTimeout(selT);if(selHeld){selHeld=false;selSig='';send({t:'lockr',rc:[]});}}
-function sheetHint(m){const s=$('#sstat');if(!s)return;sheetHint.m=m;sheetHint.until=Date.now()+4000;s.textContent=m;s.style.color='#b45309';clearTimeout(sheetHint.t);sheetHint.t=setTimeout(updSel,4100);}
+function sheetHint(m){const s=$('#sstat');if(!s)return;sheetHint.m=m;sheetHint.until=Date.now()+4000;s.textContent=m;s.style.color='var(--warn)';clearTimeout(sheetHint.t);sheetHint.t=setTimeout(updSel,4100);}
 sheetHint.until=0;
 function updSel(){
   const g=$('#grid');if(!g)return;const R=rectOf(),ak=ckey(sc.c,sc.r);
@@ -2001,7 +2001,7 @@ function updSel(){
   let cnt=0,sum=0,mn=Infinity,mx=-Infinity,cells=0;
   if(R.c1!=R.c2||R.r1!=R.r2)for(let c=R.c1;c<=R.c2;c++)for(let r=R.r1;r<=R.r2;r++){cells++;const x=valOf(ckey(c,r));if(typeof x=='number'){cnt++;sum+=x;mn=Math.min(mn,x);mx=Math.max(mx,x);}}
   $('#sstat').textContent=cells&&cnt?t('Summe: ')+fmtNum(sum)+' · '+t('Mittelwert: ')+fmtNum(sum/cnt)+' · '+t('Anzahl: ')+cnt+' · '+t('Min: ')+fmtNum(mn)+' · '+t('Max: ')+fmtNum(mx):(cells?cells+' '+t('Zellen'):'');
-  const ss=$('#sstat');if(sheetHint.until>Date.now()){ss.textContent=sheetHint.m;ss.style.color='#b45309';}else ss.style.color='';
+  const ss=$('#sstat');if(sheetHint.until>Date.now()){ss.textContent=sheetHint.m;ss.style.color='var(--warn)';}else ss.style.color='';
   selLock(false);
 }
 function lockCell(k){const td=cellEl(k);if(!td)return;const by=lockedBy(k);td.classList.toggle('locked',!!by);td.title=by?t('{0} schreibt gerade',by):'';}
@@ -2231,7 +2231,7 @@ function delP(k){items[k]=Object.assign({},items[k],{v:'',r:'',f:'',del:true});s
 const rangeKeys=s=>{const ks=paras().map(x=>x[0]),i=ks.indexOf(s.k),j=ks.indexOf(s.k2);return i<0||j<0||j<i?null:ks.slice(i,j+1);};
 let thT=null;
 function textHint(m){const box=document.getElementById('doc');if(!box)return;let h=document.getElementById('thint');
-  if(!h){h=document.createElement('div');h.id='thint';h.className='muted';h.style.cssText='color:#b26a00;min-height:1.2em';box.insertAdjacentElement('beforebegin',h);}
+  if(!h){h=document.createElement('div');h.id='thint';h.className='muted';h.style.cssText='color:var(--warn);min-height:1.2em';box.insertAdjacentElement('beforebegin',h);}
   h.textContent=m;clearTimeout(thT);thT=setTimeout(()=>{h.textContent='';},4500);}
 function busy(ks){const b=ks.map(lockedBy).find(Boolean);if(b){textHint(t('Nicht möglich: ein Absatz in der Markierung wird gerade von {0} bearbeitet.',b));return true;}return false;}
 /* Rückgängig/Wiederholen (eigener Verlauf; der Browser-Verlauf ist abgeschaltet, weil er das DOM kennt, nicht das Absatzmodell) */
@@ -2704,7 +2704,7 @@ S.files={
       const pubExp='<div class="row">'+t('Gültig für: ')+'<select id="pd">'+(f.pub?'<option value="">'+t('(unverändert)')+'</option>':'')+po.map(x=>'<option value="'+x[0]+'"'+(!f.pub&&x[0]==pdef?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select>'+
         (f.pub?' <span class="muted">'+(f.exp?t('Läuft ab am {0}',new Date(f.exp*1000).toLocaleDateString(LOC,{dateStyle:'medium'})):t('Läuft nicht ab (unbegrenzt)'))+'</span>':'')+'</div>';
       const pubRows='<div class="row"><label><input id="sp" type="checkbox" '+(f.pub?'checked':'')+'>'+t(' öffentlicher Link (jeder mit dem Link kann lesen)')+'</label></div>'+pubExp+(pub?'<div class="row"><input id="pl" style="width:calc(100% - 90px)" readonly value="'+esc(pub)+'"> <button id="pcp" type="button">'+t('Kopieren')+'</button></div><div class="muted">'+t('Der Link enthält ein zufälliges Token. Haken entfernen macht ihn ungültig.')+'</div>':'');
-      h+='<div class="panel" style="background:#fff"><b>'+t('Teilen')+'</b>'+(g?'<div class="muted">'+t('Zugriff regelt die Gruppe (Mitglieder lesen{0}).',f.rw?t(', du darfst schreiben'):'')+'</div>'+pubRows+'<button id="ss">'+t('Speichern')+'</button>':sharePanel(f,pubRows))+'</div>';
+      h+='<div class="panel" style="background:var(--card)"><b>'+t('Teilen')+'</b>'+(g?'<div class="muted">'+t('Zugriff regelt die Gruppe (Mitglieder lesen{0}).',f.rw?t(', du darfst schreiben'):'')+'</div>'+pubRows+'<button id="ss">'+t('Speichern')+'</button>':sharePanel(f,pubRows))+'</div>';
     }
     d.innerHTML=h;d.style.display='';
     if($('#fdel'))$('#fdel').onclick=()=>this.del();
@@ -2864,7 +2864,7 @@ function chSide(){
   s.innerHTML='<h4>'+esc(o.name)+'</h4>'+o.chans.map(c=>{const u=chUn(o.name,c.name)&&!(o.name==CH.g&&c.name==CH.c&&!document.hidden);
     const canDel=c.name!='allgemein'&&!c.dm&&(o.adm||c.by==me.name);
     return '<div class="cc'+(c.name==CH.c?' act':'')+(u?' un':'')+'" data-c="'+esc(c.name)+'">'+(c.dm?'@ '+esc(c.dm):'# '+esc(c.name))+(u?'<span class="n">●</span>':'')+(canDel?'<button class="x" data-x="'+esc(c.name)+'" title="'+t('löschen')+'">[x]</button>':'')+'</div>';}).join('')+
-    (o.make?'<div class="cc" id="chnew" style="color:#2563eb">+ '+t('Kanal')+'</div>':'')+(o.dm&&o.dm!='off'?'<div class="cc" id="chdm" style="color:#2563eb">+ 1:1</div>':'');
+    (o.make?'<div class="cc" id="chnew" style="color:var(--link)">+ '+t('Kanal')+'</div>':'')+(o.dm&&o.dm!='off'?'<div class="cc" id="chdm" style="color:var(--link)">+ 1:1</div>':'');
   s.onclick=async e=>{
     const x=e.target.closest('[data-x]');
     if(x){e.stopPropagation();const n=x.dataset.x;if(await uiAsk(t('Kanal {0} löschen? (Alle Nachrichten gehen verloren.)',n)))chSend({t:'rmchan',g:CH.g,name:n});return;}
@@ -2973,7 +2973,7 @@ async function chPollNew(){
   el.innerHTML='<input class="uidin pq" maxlength="200" placeholder="'+esc(t('Frage'))+'"><div class="pos"></div><button type="button" class="poa">+ '+esc(t('Antwort hinzufügen'))+'</button>'+
    '<label style="display:block;margin-top:10px"><input type="checkbox" class="pm"> '+esc(t('Mehrfachauswahl'))+'</label>'+
    '<label style="display:block;margin-top:4px"><input type="checkbox" class="pa"> '+esc(t('Anonym'))+'</label><div class="muted pah" style="font-size:12px;display:none">'+esc(t('Anonyme Stimmen können nicht geändert werden'))+'</div>'+
-   '<label style="display:block;margin-top:10px">'+esc(t('Ende (optional)'))+' <input type="datetime-local" class="pe"></label><div class="perr" style="color:#c0392b;margin-top:8px"></div>';
+   '<label style="display:block;margin-top:10px">'+esc(t('Ende (optional)'))+' <input type="datetime-local" class="pe"></label><div class="perr" style="color:var(--err);margin-top:8px"></div>';
   const q=s=>el.querySelector(s),os=q('.pos'),add=()=>{const x=document.createElement('input');x.className='uidin';x.maxLength=100;x.placeholder=t('Antwort {0}',os.children.length+1);os.append(x);};
   add();add();q('.poa').onclick=()=>{if(os.children.length<10)add();};
   q('.pa').onchange=e=>{q('.pah').style.display=e.target.checked?'':'none';};
@@ -3439,7 +3439,7 @@ function tkDraw(x){
     return '<div class="tkm'+(m.done?' dn':'')+(ov?' ov':'')+'"><label><input type="checkbox" data-mile="'+m.id+'"'+(m.done?' checked':'')+(mine||own?'':' disabled')+'> '+esc(m.text)+'</label>'+(m.due?' <small>'+tkDate(m.due)+'</small>':'')+'</div>';}).join('');
   $('#tkhead').innerHTML='<div class="tkh"><h3>'+esc(x.title)+'</h3><span class="tkst st-'+x.status+'">'+esc(tkStat(x.status))+'</span>'+(tkOver(x)?' <span class="tkst st-over">'+t('überfällig')+'</span>':'')+'</div>'+
     '<div class="muted tkmeta">'+t('Auftraggeber')+': <b>'+esc(x.by)+'</b> · '+t('Bearbeiter')+': <b>'+esc(x.assignee||t('frei'))+'</b>'+(x.req?' · <b>'+t('Anfrage')+'</b>':'')+(x.group?' · '+t('Gruppe')+': '+esc(x.group):'')+
-    ' · '+t('Priorität')+': '+esc(tkPrio(x.prio))+(x.due?' · '+t('Fällig')+': <b'+(x.due<tkToday()&&tkLive(x)?' style="color:#dc2626"':'')+'>'+tkDate(x.due)+'</b>':'')+(x.repeat?' · '+t('Wiederholung')+': '+esc(tkRep(x.repeat)):'')+
+    ' · '+t('Priorität')+': '+esc(tkPrio(x.prio))+(x.due?' · '+t('Fällig')+': <b'+(x.due<tkToday()&&tkLive(x)?' style="color:var(--err)"':'')+'>'+tkDate(x.due)+'</b>':'')+(x.repeat?' · '+t('Wiederholung')+': '+esc(tkRep(x.repeat)):'')+
     ((x.watch||[]).length?' · '+t('Beteiligte')+': '+esc(x.watch.join(', ')):'')+'</div>'+
     '<div class="row">'+b+'</div>'+(x.desc?'<div class="tkdesc">'+chFmt(x.desc)+'</div>':'')+
     (miles?'<div class="panel"><b>'+t('Meilensteine')+'</b>'+miles+'</div>':'')+
@@ -3790,19 +3790,19 @@ function haPanel(h,nr){
     const y=st.sync||{},when=y.lastOk&&!/^0001/.test(y.lastOk)?new Date(y.lastOk).toLocaleString():'-';
     const line=(k,v)=>'<tr><td>'+k+'</td><td>'+esc(v)+'</td></tr>';
     return '<div class="panel"><b>'+t('Hochverfügbarkeit / Failover')+'</b>'+
-     (st.conflict?'<div class="row" style="color:#b00020"><b>'+t('Konflikt: Schreiben gesperrt')+'</b> '+esc(st.conflict)+'</div>':'')+
+     (st.conflict?'<div class="row" style="color:var(--err)"><b>'+t('Konflikt: Schreiben gesperrt')+'</b> '+esc(st.conflict)+'</div>':'')+
      '<table class="tbl" style="margin-top:6px">'+line(t('Modus'),mname[st.mode]||st.mode)+line(t('Epoche'),st.epoch||'-')+
      (st.vip?line(t('Dienst-IP'),st.vip):'')+
      line(t('Secondary-Modus'),st.secondary=='readonly'?t('nur lesen'):t('nur Sync (Reserve)'))+
      line(t(st.mode=='standby'?'Zuletzt empfangen':'Zuletzt gesendet'),when)+
      (y.error?line(t('Letzter Fehler'),y.error):'')+(y.peerDown?line(t('Partner'),t('antwortet nicht')):'')+'</table>'+
-     ((nr||[]).length?'<div class="row" style="color:#b00020"><b>'+t('Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):')+'</b> '+nr.map(esc).join(', ')+'</div>':'')+
+     ((nr||[]).length?'<div class="row" style="color:var(--err)"><b>'+t('Nicht repliziert (außerhalb des Datenordners, eigener Replikationsjob nötig):')+'</b> '+nr.map(esc).join(', ')+'</div>':'')+
      (rows?'<table class="tbl" style="margin-top:6px"><tr><th>'+t('Name')+'</th><th>'+t('Adresse')+'</th><th>'+t('Schnittstelle')+'</th><th>'+t('Zustand')+'</th></tr>'+rows+'</table>':'')+
      '<div class="muted row">'+t('Die HA-Einrichtung kommt aus dem Start (team.cfg bzw. napp-it-Menü) und ist auf beiden Hosts gleich. cs-team repliziert selbst: keinen eigenen Replikationsjob anlegen.')+'</div></div>';
   }
   return '<div class="panel"><b>'+t('Hochverfügbarkeit / Failover')+'</b> <small class="muted">'+t('Modus')+': '+esc(mname[st.mode]||st.mode)+(st.epoch?' · '+t('Epoche')+' '+st.epoch:'')+(st.name?' · '+esc(st.name):'')+'</small>'+
-   (st.conflict?'<div class="row" style="color:#b00020"><b>'+t('Konflikt: Schreiben gesperrt')+'</b> '+esc(st.conflict)+'</div>':'')+
-   (st.vip?'<div class="row"'+(/^error/.test(st.vip)?' style="color:#b00020"':'')+'><b>'+t('Dienst-IP')+':</b> '+esc(st.vip)+'</div>':'')+
+   (st.conflict?'<div class="row" style="color:var(--err)"><b>'+t('Konflikt: Schreiben gesperrt')+'</b> '+esc(st.conflict)+'</div>':'')+
+   (st.vip?'<div class="row"'+(/^error/.test(st.vip)?' style="color:var(--err)"':'')+'><b>'+t('Dienst-IP')+':</b> '+esc(st.vip)+'</div>':'')+
    '<div class="muted row">'+t('Der Modus kommt aus dem Start (CS_FAILOVER) und wird hier nur angezeigt; Hochstufen im napp-it-Menü System > Services > cs-team. Die Dienst-IP (z. B. 192.168.2.50) setzt und entfernt der Primary selbst.')+'</div>'+
    '<div class="row" style="border-left:3px solid #c80;padding-left:8px"><b>'+t('Hinweis')+':</b> '+t('Den ZFS-Replikationsjob Primary → Secondary selbst anlegen (nach dem Hochstufen umkehren).')+'</div>'+
    (rows?'<table class="tbl" style="margin-top:6px"><tr><th>'+t('Name')+'</th><th>'+t('Adresse')+'</th><th>'+t('Schnittstelle')+'</th><th>'+t('Zustand')+'</th></tr>'+rows+'</table>':'<div class="muted row">'+t('Noch keine HA-Gruppe angelegt.')+'</div>')+
@@ -3819,11 +3819,11 @@ function oidcPanel(o){
    (o.form?'':'<div class="row">'+t('Das Anmeldeformular ist aus (CS_LOGIN_FORM=0): OIDC ist nicht möglich.')+'</div>')+
    '<div class="row">'+(o.redirect?t('Rücksprungadresse (beim Anbieter eintragen): ')+'<code>'+esc(o.redirect)+'</code>':'<b>'+t('Es fehlt eine öffentliche Adresse mit https:// (Pfad, oben). Ohne sie bleibt OIDC aus.')+'</b>')+'</div>'+
    '<div class="row"><b>Google</b>'+st(o.googleOn)+'<br><input id="soi_gid" style="width:330px" autocomplete="off" placeholder="'+esc(t('Google Client-ID'))+'" value="'+esc(o.googleId||'')+'"> '+
-    '<input id="soi_gsec" type="password" autocomplete="new-password" style="width:260px" placeholder="'+esc(t('Google Client-Secret (leer = unverändert)'))+(o.googleSet?' ✓':'')+'"> '+
+    '<input id="soi_gsec" type="password" autocomplete="new-password" style="width:330px" placeholder="'+esc(t('Google Client-Secret (leer = unverändert)'))+(o.googleSet?' ✓':'')+'"> '+
     '<button id="soigclr" type="button">'+t('Entfernen')+'</button></div>'+
-   '<div class="row"><b>Microsoft</b>'+st(o.msOn)+'<br><input id="soi_mt" style="width:260px" autocomplete="off" placeholder="'+esc(t('Microsoft Mandanten-ID'))+'" value="'+esc(o.msTenant||'')+'"> '+
+   '<div class="row"><b>Microsoft</b>'+st(o.msOn)+'<br><input id="soi_mt" style="width:330px" autocomplete="off" placeholder="'+esc(t('Microsoft Mandanten-ID'))+'" value="'+esc(o.msTenant||'')+'"> '+
     '<input id="soi_mid" style="width:330px" autocomplete="off" placeholder="'+esc(t('Microsoft Client-ID'))+'" value="'+esc(o.msId||'')+'"> '+
-    '<input id="soi_msec" type="password" autocomplete="new-password" style="width:260px" placeholder="'+esc(t('Microsoft Client-Secret (leer = unverändert)'))+(o.msSet?' ✓':'')+'"> '+
+    '<input id="soi_msec" type="password" autocomplete="new-password" style="width:330px" placeholder="'+esc(t('Microsoft Client-Secret (leer = unverändert)'))+(o.msSet?' ✓':'')+'"> '+
     '<button id="soimclr" type="button">'+t('Entfernen')+'</button></div>'+
    ((o.env||[]).length?'<div class="row muted">'+t('Aus den Startparametern: {0}',esc(o.env.join(', ')))+'</div>':'')+
    '<div class="row"><button id="soisave" type="button">'+t('OIDC speichern')+'</button></div></div>';
@@ -3837,17 +3837,17 @@ function idPanel(i){
   const warn=e.unencrypted?t('Achtung: {0} überträgt Passwörter ohne TLS. Bitte ldaps:// oder StartTLS verwenden.',esc(e.url||'')):'';
   return '<div class="panel"><b>'+t('Anmeldung (Konten und Verzeichnis)')+'</b> <small class="muted">'+t('Ohne Verzeichnis melden sich Benutzer mit ihrem cs-team-Namen an. Mit Verzeichnis zusätzlich mit name@Namensraum (Active Directory, LDAP, OpenLDAP, Samba). Änderungen gelten sofort.')+'</small>'+
    '<div class="row muted">'+t('Verzeichnisbenutzer erhalten ein Spiegelkonto ohne @ (peter.pan); Anmeldung mit peter.pan oder peter.pan@schule.de. Lokale Konten gleichen Namens werden nie übernommen.')+'</div>'+
-   '<div class="row"><input id="sidre" style="width:170px" placeholder="'+t('Namensraum (schule.de)')+'" value="'+esc(i.realm||'')+'"> '+
-    '<input id="siddef" style="width:230px" placeholder="'+t('Anzeige-Namensraum (wie angemeldet wird)')+'" value="'+esc(i.defaultRealm||'')+'"> '+
+   '<div class="row"><input id="sidre" style="width:230px" placeholder="'+t('Namensraum (schule.de)')+'" value="'+esc(i.realm||'')+'"> '+
+    '<input id="siddef" style="width:330px" placeholder="'+t('Anzeige-Namensraum (wie angemeldet wird)')+'" value="'+esc(i.defaultRealm||'')+'"> '+
     '<small class="muted">'+t('Angemeldet wird mit name@Namensraum. Ohne eigene Suchbasis wird der Namensraum aus DC=… gebildet.')+'</small></div>'+
-   '<div class="row"><input id="sidurl" style="width:260px" placeholder="'+t('Verzeichnisadresse (ldaps://dc.schule.de:636)')+'" value="'+esc(i.url||'')+'"> '+
+   '<div class="row"><input id="sidurl" style="width:360px" placeholder="'+t('Verzeichnisadresse (ldaps://dc.schule.de:636)')+'" value="'+esc(i.url||'')+'"> '+
     '<label><input type="checkbox" id="sidttls"'+(i.startTls?' checked':'')+'> '+t('StartTLS (für ldap://)')+'</label></div>'+
-   '<div class="row"><input id="sidbase" style="width:290px" placeholder="'+t('Suchbasis (DC=schule,DC=de)')+'" value="'+esc(i.base||'')+'"> '+
-    '<input id="sidbdn" style="width:290px" placeholder="'+t('Dienstkonto für die Gruppensuche (CN=svc,DC=schule,DC=de)')+'" value="'+esc(i.bindDn||'')+'"></div>'+
-   '<div class="row"><input id="sidbpw" type="password" autocomplete="new-password" style="width:260px" placeholder="'+(i.bindPwSet?t('Passwort des Dienstkontos – leer lassen = unverändert'):t('Passwort des Dienstkontos'))+'">'+
+   '<div class="row"><input id="sidbase" style="width:360px" placeholder="'+t('Suchbasis (DC=schule,DC=de)')+'" value="'+esc(i.base||'')+'"> '+
+    '<input id="sidbdn" style="width:440px" placeholder="'+t('Dienstkonto für die Gruppensuche (CN=svc,DC=schule,DC=de)')+'" value="'+esc(i.bindDn||'')+'"></div>'+
+   '<div class="row"><input id="sidbpw" type="password" autocomplete="new-password" style="width:400px" placeholder="'+(i.bindPwSet?t('Passwort des Dienstkontos – leer lassen = unverändert'):t('Passwort des Dienstkontos'))+'">'+
     (i.bindPwSet?' <label><input type="checkbox" id="sidbwx"> '+t('Passwort löschen')+'</label>':'')+'</div>'+
-   '<div class="row"><input id="sidadm" style="width:310px" placeholder="'+t('Aufnahme-Gruppen (durch Komma getrennt, leer = alle Benutzer)')+'" value="'+esc((i.admit||[]).join(', '))+'"> '+
-    '<input id="sidgrp" style="width:190px" placeholder="'+t('cs-team-Gruppe der Verzeichnisbenutzer')+'" value="'+esc(i.group||'')+'"></div>'+
+   '<div class="row"><input id="sidadm" style="width:470px" placeholder="'+t('Aufnahme-Gruppen (durch Komma getrennt, leer = alle Benutzer)')+'" value="'+esc((i.admit||[]).join(', '))+'"> '+
+    '<input id="sidgrp" style="width:310px" placeholder="'+t('cs-team-Gruppe der Verzeichnisbenutzer')+'" value="'+esc(i.group||'')+'"></div>'+
    '<div class="row"><input id="sidcache" type="number" min="0" max="365" style="width:80px" value="'+(i.cacheDays||0)+'"> '+t('Tage, die eine Anmeldung ohne erreichbares Verzeichnis gilt (0 = kein Zwischenspeicher). Ein im Verzeichnis geändertes Passwort gilt sofort, das alte höchstens bis zum Ablauf.')+'</div>'+
    '<div class="muted row">'+t('Ist die Verzeichnisanbindung abgeschaltet (Adresse leer), melden sich Spiegelkonten bis zum Ablauf dieser Frist mit dem zuletzt gültigen Passwort an.')+'</div>'+
    '<div class="row"><button id="sidconv" type="button">'+t('Spiegelkonten in lokale Konten umwandeln')+'</button></div>'+
@@ -3868,7 +3868,7 @@ function aiProvRow(p,v){   // eine Anbieter-Einheit: Anbieter wählen (Popup fra
     '<button type="button" id="aild'+p+'">'+t('Modelle laden')+'</button> <small class="muted" id="aims'+p+'"></small></div>'+
    '<details id="aiadv'+p+'"><summary>'+t('Erweitert')+'</summary>'+
    '<div class="row">'+modeSel('aip_'+p,prov,[['anthropic','Anthropic (Claude)'],['openai',t('OpenAI-kompatibel (OpenAI, OpenRouter …)')],['ollama','Ollama']],false)+'</div>'+
-   '<div class="row"><input id="aiep'+p+'" style="width:380px" placeholder="'+t('Endpunkt (leer = Standard)')+(v.def?': '+esc(v.def):'')+'" value="'+esc(v.endpoint||'')+'"> '+
+   '<div class="row"><input id="aiep'+p+'" style="width:520px" placeholder="'+t('Endpunkt (leer = Standard)')+(v.def?': '+esc(v.def):'')+'" value="'+esc(v.endpoint||'')+'"> '+
     '<span id="aiipw'+p+'" style="'+(pre&&pre.local?'':'display:none')+'"><input id="aiip'+p+'" style="width:170px" placeholder="IP:Port" value="'+esc(ipv)+'"> <small class="muted">'+t('Adresse des Rechners (IP:Port)')+'</small></span></div>'+
    '<div class="row"><input id="aikey'+p+'" type="password" style="width:300px" autocomplete="new-password" placeholder="'+(v.keySet?t('Schlüssel gesetzt – leer lassen = unverändert'):t('API-Schlüssel'))+'">'+(v.keySet?' <label><input type="checkbox" id="aikx'+p+'"> '+t('Schlüssel löschen')+'</label>':'')+
     ' <small class="muted">'+t('Der Schlüssel wird je Zielrechner gemerkt und nie angezeigt.')+'</small></div></details>';
@@ -3916,7 +3916,7 @@ function aiPopup(p,q){   // Abfrage des Schlüssels (bei eigenen Rechnern IP:Por
     $('#apok').onclick=async()=>{apply();msg.textContent=t('prüfe …');$('#apok').disabled=true;
       const r=await aiLoad(p);$('#apok').disabled=false;
       if(r.ok){aiSum(p,'✓ '+t('Schlüssel geprüft'));g('aikb').style.display='';done(true);return;}
-      msg.innerHTML='<span style="color:#c5221f">'+esc(t('Prüfung fehlgeschlagen: {0}',r.msg))+'</span>';
+      msg.innerHTML='<span style="color:var(--err)">'+esc(t('Prüfung fehlgeschlagen: {0}',r.msg))+'</span>';
       if(!/HTTP 40[13]/.test(r.msg))$('#apskip').style.display='';};
     $('#apskip').onclick=()=>{apply();aiSum(p,t('Schlüssel nicht geprüft'));g('aikb').style.display='';aiSetModels(p,[]);done(true);};
     o.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.tagName=='INPUT')$('#apok').click();});
@@ -3973,9 +3973,9 @@ function smbPanel(o,s){
     const ztip=zrec.acltype=='nfsv4'?t('Empfohlen für SMB mit ACLs: acltype=nfsv4, aclmode=passthrough, aclinherit=passthrough. Damit bleiben Windows- und macOS-ACLs erhalten und werden an neue Dateien vererbt. Abweichende Werte sind gelb markiert.'):t('Empfohlen unter Linux: acltype=posix. NFSv4-ACLs kennt ZFS unter Linux nicht (der Wert wirkt dort wie off); aclmode und aclinherit betreffen nur NFSv4-ACLs. Abweichende Werte sind gelb markiert.');
     const zhd=p=>p+'<br><small style="font-weight:normal" title="'+esc(ztip)+'">('+(zrec[p]?t('empfohlen')+': '+zrec[p]:t('nur bei nfsv4-ACLs'))+')</small>';
     const zsel=(x,p)=>{const z=x.zfs;if(!z)return '';const v=z[p];if(v=='-'||!zv[p]||p=='acltype'&&z.acltypeFixed)return esc(v);const l=zv[p].includes(v)?zv[p]:[v].concat(zv[p]);
-      return '<select class="smbzfs" data-ds="'+esc(z.dataset)+'" data-p="'+p+'"'+(zrec[p]&&v!=zrec[p]?' style="background:#fff3a0"':'')+'>'+l.map(k=>'<option'+(k==v?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>';};
+      return '<select class="smbzfs" data-ds="'+esc(z.dataset)+'" data-p="'+p+'"'+(zrec[p]&&v!=zrec[p]?' style="background:var(--mark)"':'')+'>'+l.map(k=>'<option'+(k==v?' selected':'')+'>'+esc(k)+'</option>').join('')+'</select>';};
     const wmsg={zfsskip:t('ZFS-Freigabe nicht übernommen: Name oder Pfad belegt, Ordner fehlt oder Überlappung'),zfsname:t('ZFS-Freigabe nicht übernommen: Name ungültig (1-32 Zeichen A-Z a-z 0-9 . _ -) oder wie die cs-team-Freigabe'),zfsused:t('ZFS-Freigabe nicht übernommen: Name ist schon vergeben'),zfsoverlap:t('ZFS-Freigabe nicht übernommen: dateibasierte Freigaben dürfen sich nicht überlappen'),zfsoff:t('Übernahme aus ZFS ist ausgeschaltet'),missing:t('Pfad fehlt'),notdir:t('Pfad ist kein Ordner'),unreadable:t('Pfad nicht lesbar'),notwritable:t('Pfad nicht beschreibbar'),aclnotwritable:t('ACL-Ordner nicht beschreibbar')};
-    const wtd=x=>(x.warn||[]).map(c=>'<div style="color:#b00020;font-size:.9em" title="'+esc(t('Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.'))+'">⚠ '+esc(wmsg[c]||c)+'</div>').join('');
+    const wtd=x=>(x.warn||[]).map(c=>'<div style="color:var(--err);font-size:.9em" title="'+esc(t('Nach einem Pool-Umzug Einhängepunkt, Besitzer und Rechte prüfen.'))+'">⚠ '+esc(wmsg[c]||c)+'</div>').join('');
     const td=h=>'<td style="padding-right:14px">'+h+'</td>';
     shr='<div class="panel"><b>'+t('Freigaben')+'</b><table style="border-collapse:collapse"><tr>'+[t('Name'),t('Pfad'),t('Modus'),zhd('acltype'),zhd('aclmode'),zhd('aclinherit'),t('ZFS-Snaps (sichtbar)')].concat(s.macos&&s.timeMachine?[t('Time Machine')]:[],['']).map(h=>'<th align="left">'+h+'</th>').join('')+'</tr>'+
     s.shares.map(x=>'<tr>'+td(esc(x.name)+(x.zfsShare?' <span class="muted">(zfs)</span>':''))+td(esc(x.path)+wtd(x))+td(x.host?esc({rw:t('lesen/schreiben'),read:t('nur lesen'),'rw+guest':t('lesen/schreiben')+' + '+t('Gast'),'read+guest':t('nur lesen')+' + '+t('Gast')}[x.mode]||x.mode):'<select class="smbshmode" data-n="'+esc(x.name)+'" data-p="'+esc(x.path)+'" data-new="'+(x.new?1:'')+'">'+Object.keys(ml).filter(k=>!(x.fixed&&k=='guest')).map(k=>'<option value="'+k+'"'+(k==x.mode?' selected':'')+'>'+esc(ml[k])+'</option>').join('')+'</select>')+
@@ -3985,7 +3985,7 @@ function smbPanel(o,s){
       '<div id="smbshnew" style="display:none"><div class="row">'+t('Name')+': <input id="smbshn" maxlength="32" style="width:120px"> '+t('Pfad')+': <input id="smbshp" style="width:260px" placeholder="/pool/ordner"> '+t('Modus')+': <select id="smbshm">'+Object.keys(ml).map(k=>'<option value="'+k+'">'+esc(ml[k])+'</option>').join('')+'</select> <button type="button" id="smbshsave">'+t('Anlegen')+'</button></div>'+
       '<div class="muted row">'+t('Sofort wirksam. Der Ordner muss vorhanden sein; dateibasierte Freigaben dürfen sich nicht überlappen. Das Konto guest kommt nur an Gast-Freigaben.')+'</div></div></div>';
   }
-  if(shr&&s.guestOff)shr+='<div class="panel" style="color:#b00020">'+esc(t('Es gibt Gast-Freigaben, aber das Konto guest ist ausgeschaltet (unter Benutzer einschalten).'))+'</div>';
+  if(shr&&s.guestOff)shr+='<div class="panel" style="color:var(--err)">'+esc(t('Es gibt Gast-Freigaben, aber das Konto guest ist ausgeschaltet (unter Benutzer einschalten).'))+'</div>';
   if(shr&&s.mode=='osaccounts')shr=shr.slice(0,shr.indexOf('<div class="row"><a href="#" id="smbshadd"'))+'<div class="muted row">'+t('Neue Freigaben lassen sich nur beim eigenen cs-team-SMB-Server anlegen; beim Betriebssystem-SMB wird die Liste nur angezeigt.')+'</div></div>';   // Host-SMB: Liste nur anzeigen (0.82.8)
   let osa='';
   if(s.mode=='osaccounts'&&o.enabled){
@@ -4003,8 +4003,8 @@ function smbPanel(o,s){
     '<div class="muted row">'+t('Die Rechte liegen in .smb-acl*.json-Dateien, mit Prüfsumme und Backups. Beim Wiederherstellen wird die aktuelle Datei als .pre-restore gesichert.')+'</div>'+
     '<div class="row">'+t('Backups behalten (Anzahl, 0 = keine)')+': <input id="acl_keep" type="number" min="0" max="50" style="width:60px" value="'+(abk.keep||0)+'"> '+t('Abstand')+': <select id="acl_hours"><option value="1"'+(abk.hours==1?' selected':'')+'>'+t('stündlich')+'</option><option value="24"'+(abk.hours!=1?' selected':'')+'>'+t('täglich')+'</option></select> <button id="acl_save" type="button">'+t('Speichern')+'</button> <button id="acl_check" type="button">'+t('Jetzt prüfen')+'</button> <button id="acl_clean" type="button">'+t('Leere Einträge entfernen')+'</button> <button id="acl_mirror" type="button">'+t('In Betriebssystem übertragen')+'</button></div>'+
     (afl.length?'<table style="border-collapse:collapse;width:100%"><tr>'+['Freigabe','Datei','Größe','geändert','Status','Backup'].map(h=>'<th style="text-align:left;padding:2px 8px">'+t(h)+'</th>').join('')+'</tr>'+
-      afl.map((f,i)=>{const td=x=>'<td style="padding:2px 8px;border-bottom:1px solid #ddd;vertical-align:top">'+x+'</td>';
-        const st=!f.exists?t('noch keine ACL-Datei'):(f.ok?t('in Ordnung')+(f.deep?' ('+t('{0} ACLs',f.entries||0)+')':'')+(f.journal?' · '+t('Journal {0} KB',Math.round(f.journal/102.4)/10):'')+(f.note?' · '+esc(f.note):''):'<b style="color:#b00020">'+t('Achtung')+'</b>: '+esc(f.err||''));
+      afl.map((f,i)=>{const td=x=>'<td style="padding:2px 8px;border-bottom:1px solid var(--line);vertical-align:top">'+x+'</td>';
+        const st=!f.exists?t('noch keine ACL-Datei'):(f.ok?t('in Ordnung')+(f.deep?' ('+t('{0} ACLs',f.entries||0)+')':'')+(f.journal?' · '+t('Journal {0} KB',Math.round(f.journal/102.4)/10):'')+(f.note?' · '+esc(f.note):''):'<b style="color:var(--err)">'+t('Achtung')+'</b>: '+esc(f.err||''));
         const bk=f.backups||[];
         const bs=bk.length?'<select id="acl_b'+i+'">'+bk.map(b=>'<option value="'+esc(b.name)+'">'+esc(b.name)+' · '+esc(String(b.time||'').replace('T',' ').slice(0,16))+'</option>').join('')+'</select> <button type="button" class="acl_rest" data-i="'+i+'">'+t('Wiederherstellen')+'</button>':t('keine Backups');
         return '<tr>'+td(esc(f.share||''))+td('<code>'+esc(f.path||'')+'</code>')+td(Math.round((f.bytes||0)/1024*10)/10+' KB')+td(esc(String(f.modified||'').replace('T',' ').slice(0,16)))+td(st)+td(bs+' <button type="button" class="acl_reload" data-i="'+i+'">'+t('ACL-Datei neu laden')+'</button>')+'</tr>';}).join('')+'</table><div class="muted row">'+t('Die ACL einer weiteren Freigabe liegt in der Freigabe selbst (.csteam/acl.json) und wandert mit Backup, Sync und Snapshot mit.')+'<br><b>'+t('Nach einem Restore von teamdata (CS_DIR) cs-team neu starten.')+'</b></div>':'<div class="row muted">'+t('noch keine ACL-Datei')+'</div>')+
@@ -4037,7 +4037,7 @@ function smbPanel(o,s){
       '<option value="internal"'+sel('internal')+'>'+t('cs-team-SMB aktiv (eigener Server)')+'</option>'+
       '<option value=""'+sel('')+'>'+t('aus')+'</option></select></div>'+(s.mode=='osaccounts'?'<div class="muted row">'+t('Mitglieder exportierter Gruppen erhalten ein Betriebssystem-Konto, Passwort bei der nächsten Anmeldung an cs-team. Wer aus dem Export fällt, wird gesperrt, nie gelöscht.')+'</div>':'')+host+
     '<div class="muted row">'+t('Der eigene SMB-Server startet und stoppt sofort. Der Wechsel von oder zu Betriebssystem-Konten wird erst nach einem Neustart von cs-team wirksam.')+'</div>'+
-    (s.restartNeeded?'<div class="row"><b>'+t('Neustart von cs-team nötig, damit die Betriebsart wirksam wird.')+'</b></div>':'')+(s.cfgChanged?'<div class="row" style="color:#b00020"><b>'+t('Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.')+'</b></div>':'')+st+
+    (s.restartNeeded?'<div class="row"><b>'+t('Neustart von cs-team nötig, damit die Betriebsart wirksam wird.')+'</b></div>':'')+(s.cfgChanged?'<div class="row" style="color:var(--err)"><b>'+t('Neustart von cs-team nötig: Die gespeicherten SMB-Einstellungen oder die Domänen-SID wurden von außen geändert.')+'</b></div>':'')+st+
     cb('smbenc',s.encrypt,'SMB3-Verschlüsselung für alle Clients erzwingen (aus = schneller, ein Client kann sie trotzdem anfordern)')+
     cb('smbsign',s.signing,'SMB-Signierung für alle Clients verlangen (aus = schneller, ein Client kann sie trotzdem anfordern)')+
     (!s.encrypt&&!s.signing?'<div class="muted row">'+t('Schnellster Modus: Daten gehen ohne Signierung und Verschlüsselung über das Netz, nur für vertrauenswürdige Netze. Windows 11 verlangt Signierung von sich aus, bis man es am Client abschaltet.')+'</div>':'')+
@@ -4119,6 +4119,9 @@ S.set={
          '<div class="row"><input id="sf2" style="width:300px" placeholder="'+t('Absender')+' ('+t('leer = wie oben')+')" value="'+esc(al.from||'')+'"> <button id="stest2" type="button">'+t('Speichern + Testmail über Server 2')+'</button></div></details>')(c.alt||{})+'</div>'+
        '<div class="row"><button id="ssaveMail">'+t('Speichern')+'</button> <button id="stest">'+t('Speichern + Testmail an mich')+'</button></div>';
     P.basics=
+       '<div class="panel"><b>'+t('Darstellung')+'</b>'+
+       '<div class="row"><select id="stheme">'+[['light','Hell'],['dark','Dunkel'],['auto','Automatisch (wie das Betriebssystem)']].map(x=>'<option value="'+x[0]+'"'+((c.theme||'light')==x[0]?' selected':'')+'>'+esc(t(x[1]))+'</option>').join('')+'</select></div>'+
+       '<div class="muted">'+t('Gilt für alle Benutzer, auch für die Anmeldeseite.')+'</div></div>'+
        '<div class="panel"><b>'+t('Anmeldung an cs-team')+'</b>'+
        '<div class="row"><select id="slmode">'+[['regular','Normal (alle Benutzer)'],['admins','Nur Admins'],['usermenu','Nur Benutzermenü']].map(x=>'<option value="'+x[0]+'"'+((c.loginMode||'regular')==x[0]?' selected':'')+'>'+esc(t(x[1]))+'</option>').join('')+'</select></div>'+
        '<div class="muted">'+t('Nur Admins: nur globale Admins melden sich an (auch WebDAV/CalDAV), z. B. bei Wartung. Nur Benutzermenü: andere sehen nur ihre Konto-Seite. SMB ist nicht betroffen.')+'</div></div>'+
@@ -4190,7 +4193,7 @@ S.set={
       const r=await J('GET','/api/filesusage'),bx=$('#usagebox');if(!r)return;
       const pc=x=>r.quota?Math.round(x*100/r.quota)+' %':'';
       bx.innerHTML='<table class="ftab"><tr><th>'+t('Besitzer')+'</th><th>'+t('Dateien')+'</th><th>'+t('Belegt')+'</th><th>'+t('davon Papierkorb')+'</th><th>'+(r.quota?t('Kontingent'):'')+'</th></tr>'+
-        r.rows.map(x=>'<tr class="fr"'+(r.quota&&x.bytes>=r.quota?' style="color:#c5221f"':'')+'><td>'+esc(x.owner.startsWith('@')?t('Gruppenordner')+' '+x.owner.slice(1):x.owner)+'</td><td>'+x.files+'</td><td>'+fmtSize(x.bytes)+'</td><td>'+(x.trash?fmtSize(x.trash)+' ('+x.trashItems+')':'–')+'</td><td>'+pc(x.bytes)+'</td></tr>').join('')+
+        r.rows.map(x=>'<tr class="fr"'+(r.quota&&x.bytes>=r.quota?' style="color:var(--err)"':'')+'><td>'+esc(x.owner.startsWith('@')?t('Gruppenordner')+' '+x.owner.slice(1):x.owner)+'</td><td>'+x.files+'</td><td>'+fmtSize(x.bytes)+'</td><td>'+(x.trash?fmtSize(x.trash)+' ('+x.trashItems+')':'–')+'</td><td>'+pc(x.bytes)+'</td></tr>').join('')+
         '<tr class="fr"><td><b>'+t('Summe')+'</b></td><td>'+r.rows.reduce((a,x)=>a+x.files,0)+'</td><td><b>'+fmtSize(r.rows.reduce((a,x)=>a+x.bytes,0))+'</b></td><td>'+fmtSize(r.rows.reduce((a,x)=>a+x.trash,0))+'</td><td></td></tr></table>';
     };
     $('#sidconv').onclick=async()=>{   // Abschied vom Verzeichnis (0.72): Spiegelkonten werden lokale Konten, das zuletzt gueltige Passwort bleibt
@@ -4202,6 +4205,7 @@ S.set={
     const saveBasics=async()=>{
       const b={public:$('#sb').value,private:$('#sv').checked};
       if(!await api('POST','/api/settings',b))return false;this.cfg=(await J('GET','/api/settings'))||{};
+      {const th=$('#stheme').value;if(th!=(c.theme||'light')){if(!await api('POST','/api/settings/theme',{mode:th}))return false;this.cfg.theme=th;if(window.csTheme)csTheme(th);}}
       const vo=vdCollect();if(!vo)return false;
       if(!await api('POST','/api/settings/video',{options:vo}))return false;
       const qm=Math.round(+$('#sq').value);if(!(qm>=0)){alert(t('Kontingent: Zahl in MB (0 = unbegrenzt).'));return false;}
@@ -4272,7 +4276,7 @@ S.set={
     });
     if($('#lv_go')){
       let lv=null;
-      const td=x=>'<td style="padding:2px 8px;border-bottom:1px solid #ddd;vertical-align:top">'+x+'</td>',th=x=>'<th style="text-align:left;padding:2px 8px">'+t(x)+'</th>';
+      const td=x=>'<td style="padding:2px 8px;border-bottom:1px solid var(--line);vertical-align:top">'+x+'</td>',th=x=>'<th style="text-align:left;padding:2px 8px">'+t(x)+'</th>';
       const tm=s=>esc(String(s||'').replace('T',' ').slice(0,19));
       const draw=r=>{
         lv=r;const ss=r.sessions||[],ff=r.files||[];
@@ -4295,14 +4299,14 @@ S.set={
       const load=async(l)=>{const r=await J('GET','/api/settings/smb/live'+(l?'?log=1':''));if(r)draw(r);};
       $('#lv_go').onclick=()=>load(true);
       const tick=setInterval(()=>{if(!$('#lv_go')){clearInterval(tick);return;}if($('#lv_auto').checked)load(false);},5000);
-      load(true);
+      fetch('/api/settings/smb/live?log=1').then(r=>r.ok?r.json():null).then(r=>{if(r)draw(r);}).catch(()=>{});   // no message when SMB is off (0.90)
     }
     if($('#as_go')){
       const kt={allow:'Erlauben',deny:'Verweigern',owner:'Besitzer',group:'Gruppe',sid:'Konto fehlt',path:'Datei fehlt'};
       const show=async(mode)=>{
         const u=$('#as_user').value.trim();if(mode==='user'&&!u){alert(t('Benutzer')+'?');return;}
         const r=await J('GET','/api/settings/smb/aclscan?mode='+mode+'&user='+encodeURIComponent(u));if(!r)return;
-        const rows=r.rows||[],td=x=>'<td style="padding:2px 8px;border-bottom:1px solid #ddd;vertical-align:top">'+x+'</td>';
+        const rows=r.rows||[],td=x=>'<td style="padding:2px 8px;border-bottom:1px solid var(--line);vertical-align:top">'+x+'</td>';
         $('#as_res').innerHTML='<div class="muted row">'+t('{0} Treffer',r.total)+' · '+t('{0} ACLs',r.entries)+(r.truncated?' · '+t('Liste gekürzt'):'')+'</div>'+(rows.length?'<table style="border-collapse:collapse;font-size:90%"><tr>'+[t('Freigabe'),t('Pfad'),t('Art'),t('Konto'),t('Rechte'),t('über')].map(x=>'<th style="text-align:left;padding:2px 8px">'+x+'</th>').join('')+'</tr>'+rows.map(x=>'<tr>'+td(esc(x.share))+td(esc(x.path))+td(t(kt[x.kind]||x.kind)+(x.inherited?' ('+t('geerbt')+')':''))+td(esc(x.subject||''))+td(esc(x.rights||''))+td(esc(x.via||''))+'</tr>').join('')+'</table>':'<div class="row">'+t('keine Treffer')+'</div>');
       };
       $('#as_go').onclick=()=>show('user');$('#as_orph').onclick=()=>show('orphan');
@@ -4319,7 +4323,7 @@ S.set={
       const qs=()=>{const v=x=>encodeURIComponent($(x).value.trim());return 'from='+v('#af_from')+'&to='+v('#af_to')+'&user='+v('#af_user')+'&share='+v('#af_share')+'&q='+v('#af_q')+'&op='+v('#af_op')+'&fail='+($('#af_fail').checked?1:0);};
       const run=async o=>{
         off=Math.max(0,o);const r=await J('GET','/api/settings/smb/audit?'+qs()+'&offset='+off+'&limit=200');if(!r)return;
-        const rows=r.rows||[],td=x=>'<td style="padding:2px 8px;border-bottom:1px solid #ddd;vertical-align:top">'+x+'</td>';
+        const rows=r.rows||[],td=x=>'<td style="padding:2px 8px;border-bottom:1px solid var(--line);vertical-align:top">'+x+'</td>';
         $('#af_info').textContent=t('{0} Treffer',r.total)+(r.dropped?' · '+t('{0} verworfen',r.dropped):'');
         $('#af_res').innerHTML=rows.length?'<table style="border-collapse:collapse;font-size:90%"><tr>'+[t('Zeit'),t('Benutzer'),t('Adresse'),t('Freigabe'),t('Aktion'),t('Pfad'),t('Ergebnis')].map(x=>'<th style="text-align:left;padding:2px 8px">'+x+'</th>').join('')+'</tr>'+
           rows.map(e=>'<tr>'+td(esc((e.t||'').replace('T',' ').replace(/[+-]\d\d:\d\d$|Z$/,'')))+td(esc(e.user||''))+td(esc(e.ip||''))+td(esc(e.share||''))+td(esc(e.op))+td(esc(e.path||'')+(e.dest?' → '+esc(e.dest):''))+td(e.result=='ok'?'ok':'<b>'+esc(e.result)+'</b>')+'</tr>').join('')+'</table>'+
@@ -4547,19 +4551,19 @@ async function showLogin(){
   }
   if(me.lmode=='admins'){   // Anmeldemodus: nur Admins - Nicht-Admins sehen nur diesen Hinweis
     document.querySelectorAll('#nav button').forEach(b=>b.style.display='none');$('#left').style.display='none';
-    $('#main').innerHTML='<div class="panel" style="border-color:#c5221f;max-width:520px">'+t('Die Anmeldung an cs-team ist derzeit nur für Admins möglich.')+'</div>';
+    $('#main').innerHTML='<div class="panel" style="border-color:var(--err);max-width:520px">'+t('Die Anmeldung an cs-team ist derzeit nur für Admins möglich.')+'</div>';
     return;
   }
   if(me.lmode=='usermenu'){   // Anmeldemodus: nur Benutzermenue (Konto-Seite)
     document.querySelectorAll('#nav button').forEach(b=>b.style.display='none');$('#left').style.display='none';
     S.users.home();
-    $('#main').insertAdjacentHTML('afterbegin','<div class="panel" style="border-color:#c5221f">'+t('Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).')+'</div>');
+    $('#main').insertAdjacentHTML('afterbegin','<div class="panel" style="border-color:var(--err)">'+t('Die Anmeldung an cs-team ist derzeit auf das Benutzermenü beschränkt (Passwort, Zwei-Faktor, eigene Daten).')+'</div>');
     return;
   }
   if(me.need2fa){   // Admin-Konto ohne Zwei-Faktor bei gesetzter Pflicht: nur die Konto-Seite, bis es eingerichtet ist
     document.querySelectorAll('#nav button').forEach(b=>b.style.display='none');$('#left').style.display='none';
     S.users.home();
-    $('#main').insertAdjacentHTML('afterbegin','<div class="panel" style="border-color:#c5221f">'+t('Für Admin-Konten ist die Zwei-Faktor-Anmeldung vorgeschrieben. Bitte richte sie jetzt ein; bis dahin ist nur diese Seite erreichbar.')+'</div>');
+    $('#main').insertAdjacentHTML('afterbegin','<div class="panel" style="border-color:var(--err)">'+t('Für Admin-Konten ist die Zwei-Faktor-Anmeldung vorgeschrieben. Bitte richte sie jetzt ein; bis dahin ist nur diese Seite erreichbar.')+'</div>');
     return;
   }
   allUsers=(await J('GET','/api/users'))||[];

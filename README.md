@@ -4,7 +4,7 @@ LDAP directory, team collaboration and an SMB (SMB Direct on Linux and Windows f
 
 **Manual (PDF):** [English](https://www.napp-it.org/pdf/cs-team_en.pdf) · [Deutsch](https://www.napp-it.org/pdf/cs-team_de.pdf)
 
-**Current release:** [0.89.1](https://github.com/guenther-alka/cs-team/releases/tag/v0.89.1) - AI assistant works with local Ollama models without a graphics card; since 0.89.0: fastest mode is the default in full mode too (signing and encryption on demand), fix for stalled transfers on Linux servers with kernel 6.17/6.18 (Proxmox VE 9), faster overwriting of large files with macOS and Linux clients. SMB Direct (RDMA) server on Linux and, for first tests, on Windows 11 Pro for Workstations; see [CHANGELOG.md](CHANGELOG.md).
+**Current release:** [0.90.0](https://github.com/guenther-alka/cs-team/releases/tag/v0.90.0) - new look with light, dark and automatic mode; since 0.89.1: AI assistant works with local Ollama models without a graphics card; since 0.89.0: fastest mode is the default in full mode too (signing and encryption on demand), fix for stalled transfers on Linux servers with kernel 6.17/6.18 (Proxmox VE 9), faster overwriting of large files with macOS and Linux clients. SMB Direct (RDMA) server on Linux and, for first tests, on Windows 11 Pro for Workstations; see [CHANGELOG.md](CHANGELOG.md).
 · Changes: [CHANGELOG.md](CHANGELOG.md)
 · Part of [napp-it 4ai](https://napp-it.org) ([cs-tools](https://www.napp-it.org/cs-tools_en.html)); managed in the napp-it CS web GUI or standalone.
 
@@ -26,6 +26,13 @@ LDAP directory, team collaboration and an SMB (SMB Direct on Linux and Windows f
 
 **ACLs and users from Windows clients:** via Windows Explorer *Properties > Security*.  
 **From Linux clients:** `smbcacls` (names) or `getcifsacl` / `setcifsacl` (SIDs), manual 16.19.
+
+## Changes in 0.90.0
+
+- **New look, the same as the napp-it cs web GUI:** light by default, dark or automatic (as the operating system) in Settings > Basics > Appearance. The setting applies to all users and to the sign-in page. Before, the colors always followed the operating system.
+- **Clearer layout:** lines of a readable length, no line breaks between a label and its field, texts shown as a sheet of paper, wider fields in the settings, better use of small windows and phones.
+- **Fixed:** with the SMB server off every visit of Settings showed the message "the internal SMB server is not running".
+- **Fixed:** server-side copy with Samba's `smbclient` (`scopy`): the answer with the resume key was 4 bytes shorter than that of Windows and was refused.
 
 ## Changes in 0.89.1
 

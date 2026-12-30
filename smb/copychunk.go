@@ -59,7 +59,11 @@ func (c *conn) handleResumeKey(fid [16]byte, maxOut int, h parsedHeader) []byte 
 	if maxOut < ccResumeKeyLen+4 {
 		return fail(cmdIoctl, statusBufferTooSmall, h)
 	}
-	out := make([]byte, ccResumeKeyLen+4)
+	n := ccResumeKeyLen + 8 // wie Windows: nach ContextLength noch 4 Byte; Samba (smbclient scopy) liest sie und lehnt 28 Byte ab
+	if maxOut < n {
+		n = ccResumeKeyLen + 4
+	}
+	out := make([]byte, n)
 	copy(out, c.resumeKey(fid))
 	return append(header(cmdIoctl, statusSuccess, h.messageID, h.treeID, h.sessionID), ioctlBody(fsctlRequestResumeKey, fid, out)...)
 }
