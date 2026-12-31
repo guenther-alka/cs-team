@@ -4067,19 +4067,42 @@ function smbPanel(o,s){
 }
 /* ---------- Einstellungen (Titel "cs-team", nur globale Admins; seit 2026-12-04 mit Reitern AI/OIDC/Mail/Basics/SMB) ---------- */
 S.set={
-  items:[{k:'cur',label:'Aktuell'},{k:'cfg',label:'Einstellungen'}],cfg:{},
+  items:[{k:'cur',label:'Aktuell'},{k:'cfg',label:'Einstellungen'},{k:'upd',label:'Update'}],cfg:{},
   canAdd:()=>false,
   tab:'basics',   // Reiter im Hauptfenster (2026-12-04); links nur noch Aktuell/Einstellungen wie vor der Umstellung
   async load(){
-    this.items=[{k:'cur',label:t('Aktuell')},{k:'cfg',label:t('Einstellungen')}];
+    this.items=[{k:'cur',label:t('Aktuell')},{k:'cfg',label:t('Einstellungen')},{k:'upd',label:t('Update')}];
     setList(this.items);
     this.cfg=(await J('GET','/api/settings'))||{};this.ai=(await J('GET','/api/ai/settings'))||{};this.ais=(await J('GET','/api/ai/search-settings'))||{};
     this.oidc=(await J('GET','/api/settings/oidc'))||{};this.ha=(await J('GET','/api/ha'))||{};this.osa=(await J('GET','/api/osaccounts'))||{};this.smbs=(await J('GET','/api/settings/smb'))||{};
     AIP=((await J('GET','/api/ai/providers'))||{}).presets||[];
   },
   home(){this.select('cfg');},
+  // Update (0.91): installierte und neueste Version (GitHub wird erst beim Klick gefragt), Aenderungen in neuem Fenster, "Jetzt aktualisieren" (update.go)
+  async update(){
+    sel='upd';setList(this.items);upd();$('#main').className='';
+    $('#main').innerHTML='<h2>'+esc(t('Update'))+'</h2><div class="panel"><p class="muted">'+esc(t('Neueste Version'))+' ...</p></div>';
+    const r=await J('GET','/api/settings/update');if(!r||sel!='upd')return;
+    const row=(a,b)=>'<tr><td style="padding:4px 28px 4px 0">'+esc(a)+'</td><td style="padding:4px 0">'+b+'</td></tr>';
+    $('#main').innerHTML='<h2>'+esc(t('Update'))+'</h2><div class="panel"><table>'+
+      row(t('Installierte Version'),'<b>'+esc(r.version)+'</b> <small class="muted">'+esc(r.platform)+'</small>')+
+      row(t('Neueste Version'),r.latest?'<b>'+esc(r.latest)+'</b>':'-')+'</table>'+
+      '<div class="row"><a href="https://github.com/guenther-alka/cs-team/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">'+esc(t('\u00c4nderungen ansehen'))+'</a></div>'+
+      (r.error?'<p>'+esc(t('Die neueste Version ist nicht erreichbar: {0}',r.error))+'</p>':!r.newer?'<p>'+esc(t('cs-team ist aktuell.'))+'</p>':
+       r.ha?'<p>'+esc(t('Bei Hochverf\u00fcgbarkeit bitte jeden Rechner einzeln aktualisieren, zum Beispiel in napp-it cs unter About > CS Tools Download.'))+'</p>':
+       '<div class="row"><button id="updgo">'+esc(t('Jetzt aktualisieren'))+'</button> <span id="updst" role="status"></span></div>'+
+       '<p class="muted">'+esc(t('Das Programm wird von GitHub geladen und gepr\u00fcft, danach startet cs-team neu. SMB-Verbindungen sind einige Sekunden unterbrochen. Die bisherige Version bleibt als {0} erhalten.',r.old))+(r.users?' <b>'+esc(t('{0} SMB-Benutzer sind gerade angemeldet.',r.users))+'</b>':'')+'</p>')+'</div>';
+    if($('#updgo'))$('#updgo').onclick=async()=>{
+      const st=$('#updst');$('#updgo').disabled=true;st.textContent=t('Wird geladen und gepr\u00fcft ...');
+      const x=await J('POST','/api/settings/update',{version:r.latest});if(!x||!x.ok){st.textContent='';$('#updgo').disabled=false;return;}
+      st.textContent=t('cs-team startet neu ...');await new Promise(f=>setTimeout(f,4000));
+      for(let i=0;i<60;i++){try{if((await fetch('/theme.js?u='+i,{cache:'no-store'})).ok){location.reload();return;}}catch(e){}await new Promise(f=>setTimeout(f,1000));}
+      st.textContent=t('cs-team antwortet noch nicht. Bitte das Protokoll team.log pr\u00fcfen.');
+    };
+  },
   select(k){
     if(k=='cur'){go('today');return;}
+    if(k=='upd'){this.update();return;}
     if(['basics','accounts','ha','ai','oidc','mail','smb','shares','audit'].includes(k))this.tab=k;   // Speichern-Knöpfe rufen select(<eigener Reiter>) auf, um den Reiter aktiv zu halten
     sel='cfg';setList(this.items);upd();$('#main').className='';
     const c=this.cfg,a=this.ai||{},v=x=>esc(c[x]||'');

@@ -1433,5 +1433,17 @@
   "Hell": "浅色",
   "Dunkel": "深色",
   "Automatisch (wie das Betriebssystem)": "自动（跟随操作系统）",
-  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "适用于所有用户和登录页面。"
+  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "适用于所有用户和登录页面。",
+  "Update": "更新",
+  "Installierte Version": "已安装版本",
+  "Neueste Version": "最新版本",
+  "Änderungen ansehen": "查看更改",
+  "cs-team ist aktuell.": "cs-team 已是最新版本。",
+  "Das Programm wird von GitHub geladen und geprüft, danach startet cs-team neu. SMB-Verbindungen sind einige Sekunden unterbrochen. Die bisherige Version bleibt als {0} erhalten.": "程序将从 GitHub 下载并校验，然后 cs-team 重新启动。SMB 连接会中断几秒钟。当前版本保留为 {0}。",
+  "{0} SMB-Benutzer sind gerade angemeldet.": "当前有 {0} 个 SMB 用户已登录。",
+  "Wird geladen und geprüft ...": "正在下载并校验 ...",
+  "cs-team startet neu ...": "cs-team 正在重新启动 ...",
+  "Die neueste Version ist nicht erreichbar: {0}": "无法获取最新版本：{0}",
+  "Bei Hochverfügbarkeit bitte jeden Rechner einzeln aktualisieren, zum Beispiel in napp-it cs unter About > CS Tools Download.": "使用高可用性时，请分别更新每台主机，例如在 napp-it cs 的 About > CS Tools Download 中。",
+  "cs-team antwortet noch nicht. Bitte das Protokoll team.log prüfen.": "cs-team 尚未响应。请检查日志 team.log。"
 }

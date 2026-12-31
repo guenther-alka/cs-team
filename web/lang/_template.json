@@ -1430,5 +1430,17 @@
   "Hell": "Hell",
   "Dunkel": "Dunkel",
   "Automatisch (wie das Betriebssystem)": "Automatisch (wie das Betriebssystem)",
-  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "Gilt für alle Benutzer, auch für die Anmeldeseite."
+  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "Gilt für alle Benutzer, auch für die Anmeldeseite.",
+  "Update": "Update",
+  "Installierte Version": "Installierte Version",
+  "Neueste Version": "Neueste Version",
+  "Änderungen ansehen": "Änderungen ansehen",
+  "cs-team ist aktuell.": "cs-team ist aktuell.",
+  "Das Programm wird von GitHub geladen und geprüft, danach startet cs-team neu. SMB-Verbindungen sind einige Sekunden unterbrochen. Die bisherige Version bleibt als {0} erhalten.": "Das Programm wird von GitHub geladen und geprüft, danach startet cs-team neu. SMB-Verbindungen sind einige Sekunden unterbrochen. Die bisherige Version bleibt als {0} erhalten.",
+  "{0} SMB-Benutzer sind gerade angemeldet.": "{0} SMB-Benutzer sind gerade angemeldet.",
+  "Wird geladen und geprüft ...": "Wird geladen und geprüft ...",
+  "cs-team startet neu ...": "cs-team startet neu ...",
+  "Die neueste Version ist nicht erreichbar: {0}": "Die neueste Version ist nicht erreichbar: {0}",
+  "Bei Hochverfügbarkeit bitte jeden Rechner einzeln aktualisieren, zum Beispiel in napp-it cs unter About > CS Tools Download.": "Bei Hochverfügbarkeit bitte jeden Rechner einzeln aktualisieren, zum Beispiel in napp-it cs unter About > CS Tools Download.",
+  "cs-team antwortet noch nicht. Bitte das Protokoll team.log prüfen.": "cs-team antwortet noch nicht. Bitte das Protokoll team.log prüfen."
 }

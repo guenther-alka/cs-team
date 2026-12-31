@@ -1433,5 +1433,17 @@
   "Hell": "فاتح",
   "Dunkel": "داكن",
   "Automatisch (wie das Betriebssystem)": "تلقائي (مثل نظام التشغيل)",
-  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "ينطبق على جميع المستخدمين وعلى صفحة تسجيل الدخول."
+  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "ينطبق على جميع المستخدمين وعلى صفحة تسجيل الدخول.",
+  "Update": "تحديث",
+  "Installierte Version": "الإصدار المثبّت",
+  "Neueste Version": "أحدث إصدار",
+  "Änderungen ansehen": "عرض التغييرات",
+  "cs-team ist aktuell.": "cs-team محدّث.",
+  "Das Programm wird von GitHub geladen und geprüft, danach startet cs-team neu. SMB-Verbindungen sind einige Sekunden unterbrochen. Die bisherige Version bleibt als {0} erhalten.": "يتم تنزيل البرنامج من GitHub والتحقق منه، ثم يُعاد تشغيل cs-team. تنقطع اتصالات SMB لبضع ثوانٍ. يبقى الإصدار الحالي محفوظًا باسم {0}.",
+  "{0} SMB-Benutzer sind gerade angemeldet.": "{0} من مستخدمي SMB مسجّلون الآن.",
+  "Wird geladen und geprüft ...": "جارٍ التنزيل والتحقق ...",
+  "cs-team startet neu ...": "جارٍ إعادة تشغيل cs-team ...",
+  "Die neueste Version ist nicht erreichbar: {0}": "لا يمكن الوصول إلى أحدث إصدار: {0}",
+  "Bei Hochverfügbarkeit bitte jeden Rechner einzeln aktualisieren, zum Beispiel in napp-it cs unter About > CS Tools Download.": "مع التوافر العالي يرجى تحديث كل مضيف على حدة، مثلًا في napp-it cs ضمن About > CS Tools Download.",
+  "cs-team antwortet noch nicht. Bitte das Protokoll team.log prüfen.": "لا يستجيب cs-team بعد. يرجى فحص السجل team.log."
 }

@@ -1433,5 +1433,17 @@
   "Hell": "Jasny",
   "Dunkel": "Ciemny",
   "Automatisch (wie das Betriebssystem)": "Automatycznie (jak system operacyjny)",
-  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "Dotyczy wszystkich użytkowników oraz strony logowania."
+  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "Dotyczy wszystkich użytkowników oraz strony logowania.",
+  "Update": "Aktualizacja",
+  "Installierte Version": "Zainstalowana wersja",
+  "Neueste Version": "Najnowsza wersja",
+  "Änderungen ansehen": "Zobacz zmiany",
+  "cs-team ist aktuell.": "cs-team jest aktualny.",
+  "Das Programm wird von GitHub geladen und geprüft, danach startet cs-team neu. SMB-Verbindungen sind einige Sekunden unterbrochen. Die bisherige Version bleibt als {0} erhalten.": "Program jest pobierany z GitHub i sprawdzany, potem cs-team uruchamia się ponownie. Połączenia SMB są przerwane na kilka sekund. Obecna wersja pozostaje jako {0}.",
+  "{0} SMB-Benutzer sind gerade angemeldet.": "Zalogowani użytkownicy SMB: {0}.",
+  "Wird geladen und geprüft ...": "Pobieranie i sprawdzanie ...",
+  "cs-team startet neu ...": "cs-team uruchamia się ponownie ...",
+  "Die neueste Version ist nicht erreichbar: {0}": "Najnowsza wersja jest niedostępna: {0}",
+  "Bei Hochverfügbarkeit bitte jeden Rechner einzeln aktualisieren, zum Beispiel in napp-it cs unter About > CS Tools Download.": "Przy wysokiej dostępności należy aktualizować każdy host osobno, na przykład w napp-it cs, About > CS Tools Download.",
+  "cs-team antwortet noch nicht. Bitte das Protokoll team.log prüfen.": "cs-team jeszcze nie odpowiada. Proszę sprawdzić dziennik team.log."
 }

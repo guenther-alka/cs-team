@@ -1433,5 +1433,17 @@
   "Hell": "Світле",
   "Dunkel": "Темне",
   "Automatisch (wie das Betriebssystem)": "Автоматично (як в операційній системі)",
-  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "Діє для всіх користувачів і для сторінки входу."
+  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "Діє для всіх користувачів і для сторінки входу.",
+  "Update": "Оновлення",
+  "Installierte Version": "Встановлена версія",
+  "Neueste Version": "Найновіша версія",
+  "Änderungen ansehen": "Переглянути зміни",
+  "cs-team ist aktuell.": "cs-team в актуальному стані.",
+  "Das Programm wird von GitHub geladen und geprüft, danach startet cs-team neu. SMB-Verbindungen sind einige Sekunden unterbrochen. Die bisherige Version bleibt als {0} erhalten.": "Програма завантажується з GitHub і перевіряється, потім cs-team перезапускається. З’єднання SMB перериваються на кілька секунд. Поточна версія зберігається як {0}.",
+  "{0} SMB-Benutzer sind gerade angemeldet.": "Зараз підключено користувачів SMB: {0}.",
+  "Wird geladen und geprüft ...": "Завантаження та перевірка ...",
+  "cs-team startet neu ...": "cs-team перезапускається ...",
+  "Die neueste Version ist nicht erreichbar: {0}": "Найновіша версія недоступна: {0}",
+  "Bei Hochverfügbarkeit bitte jeden Rechner einzeln aktualisieren, zum Beispiel in napp-it cs unter About > CS Tools Download.": "За високої доступності оновлюйте кожен вузол окремо, наприклад у napp-it cs, About > CS Tools Download.",
+  "cs-team antwortet noch nicht. Bitte das Protokoll team.log prüfen.": "cs-team поки не відповідає. Перевірте журнал team.log."
 }

@@ -1433,5 +1433,17 @@
   "Hell": "ライト",
   "Dunkel": "ダーク",
   "Automatisch (wie das Betriebssystem)": "自動（オペレーティングシステムに合わせる）",
-  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "すべてのユーザーとサインインページに適用されます。"
+  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "すべてのユーザーとサインインページに適用されます。",
+  "Update": "更新",
+  "Installierte Version": "インストール済みのバージョン",
+  "Neueste Version": "最新バージョン",
+  "Änderungen ansehen": "変更内容を見る",
+  "cs-team ist aktuell.": "cs-team は最新です。",
+  "Das Programm wird von GitHub geladen und geprüft, danach startet cs-team neu. SMB-Verbindungen sind einige Sekunden unterbrochen. Die bisherige Version bleibt als {0} erhalten.": "プログラムを GitHub からダウンロードして検証し、その後 cs-team を再起動します。SMB 接続は数秒間中断されます。現在のバージョンは {0} として保存されます。",
+  "{0} SMB-Benutzer sind gerade angemeldet.": "現在 {0} 人の SMB ユーザーがサインインしています。",
+  "Wird geladen und geprüft ...": "ダウンロードと検証中 ...",
+  "cs-team startet neu ...": "cs-team を再起動しています ...",
+  "Die neueste Version ist nicht erreichbar: {0}": "最新バージョンを取得できません: {0}",
+  "Bei Hochverfügbarkeit bitte jeden Rechner einzeln aktualisieren, zum Beispiel in napp-it cs unter About > CS Tools Download.": "高可用性の場合は各ホストを個別に更新してください。例: napp-it cs の About > CS Tools Download。",
+  "cs-team antwortet noch nicht. Bitte das Protokoll team.log prüfen.": "cs-team がまだ応答しません。ログ team.log を確認してください。"
 }

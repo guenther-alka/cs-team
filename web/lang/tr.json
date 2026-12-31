@@ -1433,5 +1433,17 @@
   "Hell": "Açık",
   "Dunkel": "Koyu",
   "Automatisch (wie das Betriebssystem)": "Otomatik (işletim sistemi gibi)",
-  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "Tüm kullanıcılar ve oturum açma sayfası için geçerlidir."
+  "Gilt für alle Benutzer, auch für die Anmeldeseite.": "Tüm kullanıcılar ve oturum açma sayfası için geçerlidir.",
+  "Update": "Güncelleme",
+  "Installierte Version": "Yüklü sürüm",
+  "Neueste Version": "En yeni sürüm",
+  "Änderungen ansehen": "Değişiklikleri göster",
+  "cs-team ist aktuell.": "cs-team güncel.",
+  "Das Programm wird von GitHub geladen und geprüft, danach startet cs-team neu. SMB-Verbindungen sind einige Sekunden unterbrochen. Die bisherige Version bleibt als {0} erhalten.": "Program GitHub’dan indirilir ve denetlenir, ardından cs-team yeniden başlar. SMB bağlantıları birkaç saniye kesilir. Mevcut sürüm {0} olarak saklanır.",
+  "{0} SMB-Benutzer sind gerade angemeldet.": "Şu anda {0} SMB kullanıcısı oturum açmış durumda.",
+  "Wird geladen und geprüft ...": "İndiriliyor ve denetleniyor ...",
+  "cs-team startet neu ...": "cs-team yeniden başlıyor ...",
+  "Die neueste Version ist nicht erreichbar: {0}": "En yeni sürüme ulaşılamıyor: {0}",
+  "Bei Hochverfügbarkeit bitte jeden Rechner einzeln aktualisieren, zum Beispiel in napp-it cs unter About > CS Tools Download.": "Yüksek erişilebilirlikte her sunucuyu ayrı ayrı güncelleyin, örneğin napp-it cs içinde About > CS Tools Download.",
+  "cs-team antwortet noch nicht. Bitte das Protokoll team.log prüfen.": "cs-team henüz yanıt vermiyor. Lütfen team.log günlüğünü denetleyin."
 }

@@ -134,7 +134,7 @@ func notifyUser(m *chat.Mailer, user, kind, subj, text string) {
 	}
 }
 
-const version = "0.90.0" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
+const version = "0.91.0" // Zaehlung neu ab 0.50.0 (0.1x waren die ersten Tests, 1.0 folgt, wenn es ausgereifter ist)
 
 var started = time.Now()
 
@@ -165,6 +165,7 @@ func main() {
 			return
 		}
 	}
+	updWait() // Windows, after an update: the old process ends first (update_windows.go)
 	rdmaProviders()
 	if len(os.Args) == 1 || (len(os.Args) == 2 && os.Args[1] == "simple") { // second start from the same folder: "already running"
 		singleInstance()
@@ -384,7 +385,11 @@ func main() {
 		defer safe.Recover("main.go:315")
 		c := make(chan os.Signal, 1)
 		signal.Notify(c, os.Interrupt, syscall.SIGTERM)
-		<-c
+		after := func() {}
+		select {
+		case <-c:
+		case after = <-stopReq: // restart after an update (update.go)
+		}
 		go func() { <-c; os.Exit(1) }() // a second signal ends at once (the last sync may wait for the peer)
 		smb.FlushAclStores() // 0.83.5: ausstehende ACL-Aenderungen schreiben
 		smbC.shutdown()
@@ -398,6 +403,7 @@ func main() {
 				log.Println("ha: last sync:", err)
 			}
 		}
+		after()
 		os.Exit(0)
 	}()
 	if smbOnly() { // anonymous SMB server: SMB only, no HTTP(S) listener; Ctrl+C / SIGTERM ends it (goroutine above)
