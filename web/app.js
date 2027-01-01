@@ -3518,8 +3518,8 @@ function tkForm(x){
 /* ---------- Heute: Termine, Aufgaben und Neuigkeiten auf einen Blick (nur Anzeige, es wird nichts gespeichert) ---------- */
 S.today={
   items:[],info:'Termine, Aufgaben und Neuigkeiten',canAdd:()=>false,
-  async load(){this.items=[{k:'cur',label:t('Aktuell')}].concat(me.admin?[{k:'set',label:t('Einstellungen')}]:[]);setList(this.items);},
-  select(k){if(k=='set'){go('set');return;}this.home();},   // Aktuell = Hauptbereich mit Heute, naechste 7 Tage, Aufgaben, Neuigkeiten
+  async load(){this.items=[{k:'cur',label:t('Aktuell')}].concat(me.admin?[{k:'cfg',label:t('Einstellungen')},{k:'upd',label:t('Update')}]:[]);setList(this.items);},   // dieselben Punkte wie in S.set
+  select(k){if(k=='upd'){const p=go('set');touched=true;p.then(()=>{if(sec=='set')S.set.select(k);});return;}if(k!='cur'){go('set');return;}this.home();},   // Aktuell = Hauptbereich mit Heute, naechste 7 Tage, Aufgaben, Neuigkeiten
   async home(){
     sel='cur';setList(this.items);
     const m=$('#main');m.className='';
@@ -4555,7 +4555,7 @@ async function showLogin(){
   me=(r0&&r0.ok?await r0.json().catch(()=>null):null)||(await J('GET','/api/me'))||me;me.ackT=Date.now();
   await initLang(me.lang);
   if(me.loginForm)await oidcProvs();
-  $('#who').textContent=me.name+' ('+(me.admin?t('Globaler Admin'):(me.adminOf||[]).length?t('Gruppen-Admin'):t('Benutzer'))+')';
+  {const r=me.admin?t('Globaler Admin'):(me.adminOf||[]).length?t('Gruppen-Admin'):t('Benutzer'),w=$('#who');w.innerHTML=esc(me.name)+'<span> ('+esc(r)+')</span>';w.title=me.name+' ('+r+')';}   // wenig Platz: nur der Name
   $('#logout').onclick=async()=>{
     if(me.loginForm){await fetch('/api/logout',{method:'POST'}).catch(()=>{});location.href='/';return;}   // Formular-Anmeldung: Sitzung beenden
     // Basic Auth: ungültige Zugangsdaten an /logout überschreiben die gemerkten, dann neu laden -> Login-Dialog
