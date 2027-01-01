@@ -88,7 +88,7 @@ func initLogRotation() {
 		}
 		path = filepath.Join(filepath.Dir(confFile), "team.log")
 	}
-	if fi, err := os.Stderr.Stat(); err == nil && fi.Mode()&os.ModeCharDevice != 0 {
+	if fi, err := os.Stderr.Stat(); err == nil && fi.Mode()&os.ModeCharDevice != 0 && !isNull(fi) {
 		return // Terminal: Ausgabe bleibt sichtbar
 	}
 	mb, err := strconv.Atoi(os.Getenv("CS_LOG_MAX_MB"))
@@ -105,4 +105,10 @@ func initLogRotation() {
 		return
 	}
 	log.SetOutput(io.Writer(w))
+}
+
+// isNull: started with "> /dev/null" is no terminal, the log goes to team.log (0.91.0).
+func isNull(fi os.FileInfo) bool {
+	n, err := os.Stat(os.DevNull)
+	return err == nil && os.SameFile(fi, n)
 }

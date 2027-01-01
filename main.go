@@ -163,6 +163,8 @@ func main() {
 		case "start", "stop", "enable", "disable": // Linux: background start and systemd autostart (service_linux.go)
 			serviceCmd(os.Args[1:])
 			return
+		case "alert": // another program of this computer has a message for the admins (alert.go)
+			os.Exit(alertCmd(os.Args[2:]))
 		}
 	}
 	updWait() // Windows, after an update: the old process ends first (update_windows.go)
@@ -412,6 +414,11 @@ func main() {
 		select {}
 	}
 	haRun(haCfg, haRepl, st, a, handler)
+	if haStandby { // the chat of a secondary is read only
+		alertStart(alertMailer, nil)
+	} else {
+		alertStart(alertMailer, haChat)
+	}
 	log.Println("cs-team listening on", addr)
 	// Timeouts gegen Slowloris; kein Read-/WriteTimeout, weil WebSocket, Datei-Up-/Downloads und WebDAV lange laufen dÃƒÆ’Ã‚Â¼rfen.
 	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second, MaxHeaderBytes: 64 << 10}
@@ -530,6 +537,7 @@ func routes(st store.Store, a *auth.Auth) http.Handler {
 	} // abgelaufene EintrÃƒÆ’Ã‚Â¤ge im Papierkorb entfernen
 	cs.Cfg = cfg // Videochat-Server aus den Einstellungen
 	mailer := &chat.Mailer{St: st, Chat: cs, Cfg: cfg}
+	alertMailer = mailer
 	cb.Mail, cb.MailOK = mailer.Invite, mailer.MailEnabled
 	auth.SendMail, auth.MailOK = mailer.SendOne, mailer.MailEnabled
 	auth.PublicURL = cfg.PublicURL

@@ -564,17 +564,26 @@ func (m *Mailer) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler
 // Notify schickt eine kurze Nachricht an einen einzelnen Benutzer (E-Mail und/oder Chat-Adresse, soweit hinterlegt und
 // eingerichtet). Wird von den Aufgaben benutzt; Fehler werden ignoriert (Hinweis in der App gibt es ohnehin).
 func (m *Mailer) Notify(ctx context.Context, user, subject, text string) {
+	m.NotifyResult(ctx, user, subject, text)
+}
+
+// NotifyResult: like Notify, tells which ways worked (alert.go).
+func (m *Mailer) NotifyResult(ctx context.Context, user, subject, text string) (mail, hooked bool, err error) {
 	_, chat, ok := auth.ContactOf(user)
 	if !ok {
 		return
 	}
 	subject = noCRLF(subject)
 	if mails := auth.MailsOf(user); len(mails) > 0 && m.smtp().Enabled() { // primäre und alternative Adresse (0.71)
-		m.smtp().Send(mails, subject, text, "")
+		err = m.smtp().Send(mails, subject, text, "")
+		mail = err == nil
 	}
 	if chat != "" {
-		hook(ctx, safeClient(m.allowPrivate()), chat, subject, text)
+		e := hook(ctx, safeClient(m.allowPrivate()), chat, subject, text)
+		hooked = e == nil
+		err = errors.Join(err, e)
 	}
+	return
 }
 
 // Invite verschickt eine Termineinladung/-änderung/-absage (iMIP) per E-Mail; false = Mailversand nicht eingerichtet.
